@@ -120,3 +120,25 @@ describe('category stageColors', () => {
 		);
 	});
 });
+
+describe('category starterContent', () => {
+	it('saves, loads, and clears starterContent in category metadata', async () => {
+		await app.categories().createCategory('main', 'jobs', 'Jobs');
+		const starter = '- **Company:** \n- **Role:** \n- **Link:** ';
+		const saved = await app.categories().saveCategoryMetadata('main', 'jobs', {
+			starterContent: starter,
+		});
+		expect(saved.starterContent).toBe(starter);
+
+		const loaded = await app.categories().loadCategoryMetadata('main', 'jobs');
+		expect(loaded.starterContent).toBe(starter);
+
+		const cleared = await app.categories().saveCategoryMetadata('main', 'jobs', {
+			starterContent: undefined,
+		});
+		expect(cleared.starterContent).toBeUndefined();
+
+		const reloaded = await app.categories().loadCategoryMetadata('main', 'jobs');
+		expect(reloaded.starterContent).toBeUndefined();
+	});
+});

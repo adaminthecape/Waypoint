@@ -20,6 +20,7 @@ const {
 	instances,
 	stages,
 	stageColors,
+	starterContent,
 	focusedTaskId,
 	focusedTask,
 	focusedAllowedTransitions,
@@ -227,6 +228,7 @@ async function handleCreateTask(payload: {
 		<AddTaskDialog
 			:open="addTaskOpen"
 			:initial-stage="stages[0]"
+			:starter-content="starterContent"
 			:loading="creatingTask"
 			:error="createTaskError"
 			@submit="handleCreateTask"

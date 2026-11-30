@@ -6,11 +6,13 @@ const props = withDefaults(
 	defineProps<{
 		open: boolean;
 		initialStage?: string;
+		starterContent?: string;
 		loading?: boolean;
 		error?: string | null;
 	}>(),
 	{
 		initialStage: 'pending',
+		starterContent: '',
 		loading: false,
 		error: null,
 	},
@@ -31,7 +33,7 @@ watch(
 		if (!isOpen) {
 			return;
 		}
-		content.value = '';
+		content.value = props.starterContent ?? '';
 		openAfterCreate.value = false;
 		await nextTick();
 		contentInputRef.value?.focus();

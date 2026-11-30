@@ -1,6 +1,6 @@
 {
-	"name": "agent-pipeline",
-	"version": "0.1.0",
+	"name": "waypoint",
+	"version": "0.1.1",
 	"private": true,
 	"workspaces": [
 		"frontend",

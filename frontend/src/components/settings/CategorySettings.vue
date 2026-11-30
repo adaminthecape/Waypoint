@@ -53,6 +53,7 @@ const emit = defineEmits<{
 const title = ref('');
 const description = ref('');
 const frequency = ref('');
+const starterContent = ref('');
 const stages = ref<string[]>([...DEFAULT_STAGES]);
 const transitions = ref<Record<string, string[]> | undefined>(undefined);
 const sidebarStages = ref<string[] | undefined>(undefined);
@@ -63,6 +64,7 @@ function syncFromMetadata(meta: DeepReadonly<CategoryMetadata> | null): void {
 	title.value = meta?.title ?? '';
 	description.value = meta?.description ?? '';
 	frequency.value = meta?.frequency ?? '';
+	starterContent.value = meta?.starterContent ?? '';
 	stages.value = meta?.stages && meta.stages.length > 0 ? [...meta.stages] : [...DEFAULT_STAGES];
 	transitions.value = meta?.transitions
 		? Object.fromEntries(
@@ -128,11 +130,13 @@ function handleSave(): void {
 	}
 	const trimmedDesc = description.value.trim();
 	const trimmedFreq = frequency.value.trim();
+	const hasStarterContent = starterContent.value.trim().length > 0;
 	emit('save', {
 		name: props.categoryId,
 		title: title.value.trim(),
 		...(trimmedDesc ? { description: trimmedDesc } : { description: undefined }),
 		...(trimmedFreq ? { frequency: trimmedFreq } : { frequency: undefined }),
+		...(hasStarterContent ? { starterContent: starterContent.value } : { starterContent: undefined }),
 		stages: [...stages.value],
 		transitions: transitions.value
 			? Object.fromEntries(
@@ -235,6 +239,19 @@ function handleConfirmClearReminders(): void {
 								placeholder="Describe what tasks in this category represent"
 								:disabled="isBusy"
 							/>
+						</label>
+
+						<label class="field full-width">
+							<span>Starter Content (optional)</span>
+							<textarea
+								v-model="starterContent"
+								rows="4"
+								placeholder="- **Company:** &#10;- **Role:** &#10;- **Link:** &#10;- **Notes:** "
+								:disabled="isBusy"
+							/>
+							<small class="field-hint">
+								Pre-fills the Content box when clicking Add Task in this category.
+							</small>
 						</label>
 					</div>
 				</section>
@@ -479,6 +496,11 @@ function handleConfirmClearReminders(): void {
 .field span {
 	color: var(--text-h);
 	font-weight: 500;
+}
+
+.field-hint {
+	font-size: 0.8rem;
+	opacity: 0.8;
 }
 
 .field input,

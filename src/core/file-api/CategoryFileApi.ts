@@ -29,6 +29,7 @@ export const categoryMetadataSchema = z
 			.refine((value) => !/[\r\n]/.test(value), 'must be a single line'),
 		description: z.string().optional(),
 		frequency: z.string().optional(),
+		starterContent: z.string().optional(),
 		stages: z
 			.array(stageNameSchema)
 			.min(1, 'must have at least one stage')

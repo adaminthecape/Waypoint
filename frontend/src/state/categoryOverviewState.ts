@@ -24,6 +24,7 @@ const stages = computed<readonly Stage[]>(() => resolveCategoryStages(metadata.v
 const stageColors = computed<Record<string, string>>(() => ({
 	...(metadata.value?.stageColors ?? {}),
 }));
+const starterContent = computed(() => metadata.value?.starterContent ?? '');
 const focusedTask = computed<InstanceSummary | null>(() => {
 	if (!focusedTaskId.value) {
 		return null;
@@ -201,6 +202,7 @@ export function useCategoryOverviewState() {
 		instances: readonly(instances),
 		stages,
 		stageColors,
+		starterContent,
 		focusedTaskId: readonly(focusedTaskId),
 		focusedTask,
 		focusedAllowedTransitions,
