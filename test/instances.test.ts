@@ -136,6 +136,10 @@ describe('App instance API', () => {
 		expect(text).toMatch(/## Content\n[\s\S]*First thought[\s\S]*Second thought/);
 		expect(await logAuditNotes(ws)).toContain('added content');
 		expect(await app.instances().findInstanceRef('main', 'garden', BASE_ID)).toEqual(created);
+
+		const summaries = await app.instances().listInstances('main', 'garden');
+		expect(summaries).toHaveLength(1);
+		expect(summaries[0].content).toBe('First thought\n\nSecond thought');
 	});
 
 	it('lists summaries of pending instances with the category title', async () => {
@@ -169,6 +173,7 @@ describe('listInstances', () => {
 				stage: 'pending',
 				title: 'Garden',
 				intent: 'Water the ferns',
+				content: '',
 			},
 		]);
 		expect(created).toMatchObject({ id: BASE_ID });

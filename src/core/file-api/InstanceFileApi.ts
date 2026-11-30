@@ -175,6 +175,7 @@ export class InstanceFileApi {
 			stage: file.stage,
 			title: doc.extractHeadingTitle(),
 			intent: doc.extractIntentSection(),
+			content: doc.extractContentSection(),
 		};
 	}
 

@@ -26,7 +26,7 @@ const emit = defineEmits<{
 		@keydown.enter.prevent="emit('open', instance.id)"
 		@keydown.space.prevent="emit('focus', instance.id)"
 	>
-		<div class="card-title">{{ instance.title || instance.id }}</div>
+		<div v-if="instance.content" class="card-title">{{ instance.content }}</div>
 		<p v-if="instance.intent" class="card-intent">{{ instance.intent }}</p>
 		<div class="card-meta">
 			<code class="card-id">{{ instance.id }}</code>
@@ -69,6 +69,10 @@ const emit = defineEmits<{
 	color: var(--text-h);
 	line-height: 1.3;
 	word-break: break-word;
+	display: -webkit-box;
+	-webkit-line-clamp: 3;
+	-webkit-box-orient: vertical;
+	overflow: hidden;
 }
 
 .card-intent {

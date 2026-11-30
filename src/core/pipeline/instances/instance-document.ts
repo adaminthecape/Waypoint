@@ -1,6 +1,7 @@
 import {
 	extractHeadingTitle,
 	extractIntentSection,
+	extractContentSection,
 	type InstanceMeta,
 	parseMetadataBlock,
 	HEADER_BLOCK_PATTERN,
@@ -46,6 +47,10 @@ export class InstanceDocument {
 
 	extractIntentSection(): string {
 		return extractIntentSection(this.text);
+	}
+
+	extractContentSection(): string {
+		return extractContentSection(this.text);
 	}
 
 	parseMetadata(): InstanceMeta {

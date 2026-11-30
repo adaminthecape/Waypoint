@@ -48,14 +48,39 @@ export function extractHeadingTitle(text: string): string {
 }
 
 /**
+ * Extracts the trimmed body of a `## heading` section from the document.
+ * Returns an empty string if the section is not found.
+ * @param text The full text of the document.
+ * @param heading The section heading to extract (without `## `).
+ * @returns The trimmed section content, or an empty string if not found.
+ */
+export function extractSection(text: string, heading: string): string {
+	const { lines } = getEolAndLines(text);
+	const section = findSection(lines, heading);
+	if (!section) {
+		return '';
+	}
+	return lines.slice(section.start + 1, section.end).join('\n').trim();
+}
+
+/**
  * Extracts the content of the `## Intent` section from the document.
  * Returns an empty string if the section is not found.
  * @param text The full text of the document.
  * @returns The content of the Intent section, or an empty string if not found.
  */
 export function extractIntentSection(text: string): string {
-	const intentMatch = /^## Intent\s*\n([\s\S]*?)(?=\n## |\n$)/m.exec(text);
-	return intentMatch?.[1].trim() ?? '';
+	return extractSection(text, 'Intent');
+}
+
+/**
+ * Extracts the content of the `## Content` section from the document.
+ * Returns an empty string if the section is not found.
+ * @param text The full text of the document.
+ * @returns The content of the Content section, or an empty string if not found.
+ */
+export function extractContentSection(text: string): string {
+	return extractSection(text, 'Content');
 }
 
 /**

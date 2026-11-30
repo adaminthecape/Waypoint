@@ -15,4 +15,5 @@ export interface InstanceSummary {
 	stage: InstanceFile['stage'];
 	title: string;
 	intent: string;
+	content: string;
 }

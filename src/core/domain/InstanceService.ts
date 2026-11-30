@@ -42,13 +42,7 @@ export class InstanceService {
 		const summaries: InstanceSummary[] = [];
 		for (const file of files) {
 			const doc = await this.getInstanceDocument(wid, file.category, file.stage, file.id);
-			summaries.push({
-				id: file.id,
-				category: file.category,
-				stage: file.stage,
-				title: doc.extractHeadingTitle(),
-				intent: doc.extractIntentSection(),
-			});
+			summaries.push(this.adm.instance(wid, file.category).toInstanceSummary(file, doc));
 		}
 		return summaries.sort((a, b) => a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
 	}
