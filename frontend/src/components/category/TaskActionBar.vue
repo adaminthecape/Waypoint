@@ -2,6 +2,7 @@
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { Stage } from '@core/pipeline/utils.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import TaskContentLabel from '@/components/common/TaskContentLabel.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -39,9 +40,12 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 		<template v-if="task">
 			<div class="focused-info">
 				<span class="focused-label">Focused</span>
-				<span class="focused-title" :title="task.title || task.id">
-					{{ task.title || task.id }}
-				</span>
+				<TaskContentLabel
+					class="focused-title"
+					:content="task.content"
+					:fallback="task.id"
+					show-tooltip
+				/>
 				<span
 					class="focused-stage"
 					:style="stageColors?.[task.stage] ? { borderColor: stageColors[task.stage] } : undefined"

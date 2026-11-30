@@ -39,8 +39,8 @@ const emit = defineEmits<{
 		<aside v-if="open" class="app-sidebar" aria-label="Application sidebar">
 			<header class="sidebar-header">
 				<div class="brand">
-					<img src="/favicon.svg" alt="Agent Pipeline logo" class="brand-logo" />
-					<span class="brand-title">Agent Pipeline</span>
+					<img src="/favicon.svg" alt="Waypoint logo" class="brand-logo" />
+					<span class="brand-title">Waypoint</span>
 				</div>
 				<button
 					type="button"

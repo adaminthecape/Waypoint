@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
+import TaskContentLabel from '@/components/common/TaskContentLabel.vue';
 
 defineProps<{
 	instance: InstanceSummary;
@@ -26,7 +27,7 @@ const emit = defineEmits<{
 		@keydown.enter.prevent="emit('open', instance.id)"
 		@keydown.space.prevent="emit('focus', instance.id)"
 	>
-		<div v-if="instance.content" class="card-title">{{ instance.content }}</div>
+		<TaskContentLabel class="card-title" :content="instance.content" :max-lines="3" />
 		<p v-if="instance.intent" class="card-intent">{{ instance.intent }}</p>
 		<div class="card-meta">
 			<code class="card-id">{{ instance.id }}</code>
@@ -68,11 +69,6 @@ const emit = defineEmits<{
 	font-weight: 500;
 	color: var(--text-h);
 	line-height: 1.3;
-	word-break: break-word;
-	display: -webkit-box;
-	-webkit-line-clamp: 3;
-	-webkit-box-orient: vertical;
-	overflow: hidden;
 }
 
 .card-intent {
