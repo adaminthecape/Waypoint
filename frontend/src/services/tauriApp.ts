@@ -1,0 +1,40 @@
+import { inject, type App as VueApp, type InjectionKey } from 'vue';
+import { createTauriApp, type TauriApp } from '@tauri/composition.js';
+import type { App } from '@core/domain/AppService.js';
+
+/** Injection key for the singleton TauriApp promise provided at app startup. */
+export const TAURI_APP_KEY: InjectionKey<Promise<TauriApp>> = Symbol('TauriApp');
+
+let cachedInstancePromise: Promise<TauriApp> | null = null;
+
+/**
+ * Returns the singleton TauriApp container, initializing it once on first call.
+ * Resets the cached promise if initialization fails so callers can retry.
+ */
+export function getTauriApp(): Promise<TauriApp> {
+	if (!cachedInstancePromise) {
+		cachedInstancePromise = createTauriApp().catch((err) => {
+			cachedInstancePromise = null;
+			throw err;
+		});
+	}
+	return cachedInstancePromise;
+}
+
+/** Convenience accessor for the core `App` domain service. */
+export async function getCoreApp(): Promise<App> {
+	const { app } = await getTauriApp();
+	return app;
+}
+
+/** Registers the TauriApp container on the Vue application instance. */
+export function provideTauriApp(vueApp: VueApp): Promise<TauriApp> {
+	const instancePromise = getTauriApp();
+	vueApp.provide(TAURI_APP_KEY, instancePromise);
+	return instancePromise;
+}
+
+/** Retrieves the injected TauriApp promise inside a Vue component setup context. */
+export function useTauriApp(): Promise<TauriApp> {
+	return inject(TAURI_APP_KEY) ?? getTauriApp();
+}

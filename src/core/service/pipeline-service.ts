@@ -1,0 +1,410 @@
+import {
+	AppConfigStore,
+	AppSettings,
+	AppVoiceSettings,
+	type VoiceSettings,
+	type WorkspaceConfig,
+} from '../config/app-config.js';
+import type { WorkspaceRegistry } from '../config/workspace-config.js';
+import { transitionInstance, type TransitionResult } from '../pipeline/transitions.js';
+import { AgentOrchestrator } from '../llm/orchestrator.js';
+import {
+	type AgentRuntime,
+	type ReasoningSummary,
+	type ToolEvent,
+} from '../llm/runner.js';
+import { assertThinkingLevel, type ThinkingLevel } from '../llm/thinking.js';
+import type { ChatHistoryTurn } from '../pipeline/chat-history.js';
+import { openAiLlmClient, type LlmClient } from '../llm/openai.js';
+import { choiceList, DEFAULT_PROVIDERS, FALLBACK_MODELS } from './catalog.js';
+import { PipelineError, formatZodIssues } from '../utils/errors.js';
+import { assertCategoryName, DEFAULT_STAGES, resolveCategoryStages, Stage } from '../pipeline/utils.js';
+import { InstanceFile, InstanceSummary } from '../pipeline/instances/types.js';
+import { App } from '../domain/AppService.js';
+import { CategoryMetadata, categoryMetadataSchema } from '../file-api/CategoryFileApi.js';
+
+export interface PipelineServiceDeps {
+	config: AppConfigStore;
+	workspaces: WorkspaceRegistry;
+	loadAgents: () => Promise<AgentRuntime>;
+	app: App;
+	llm?: LlmClient;
+}
+
+export interface ListOptions {
+	category?: string;
+	stage?: string;
+}
+
+export interface WorkspaceList {
+	selected?: string;
+	workspaces: WorkspaceConfig[];
+}
+
+export interface SettingsSummary {
+	workspace?: string;
+	provider: string;
+	model: string;
+	speechEnabled: boolean;
+	thinking: ThinkingLevel;
+	voice: VoiceSettings;
+}
+
+export interface ProviderChoices {
+	current: string;
+	/** The saved integrations, or the default providers when none are saved. Always includes `current`. */
+	providers: string[];
+}
+
+export interface ModelChoices {
+	current: string;
+	/** The provider's models, or the fallback models when they cannot be loaded. Always includes `current`. */
+	models: string[];
+	/** Set when the fallback models are shown instead, with the reason. */
+	reason?: string;
+}
+
+export interface ChatReply {
+	reply: string;
+	toolEvents: ToolEvent[];
+	/** Reasoning spent on this turn, or `null` when the model did not reason. Not saved to history. */
+	reasoning: ReasoningSummary | null;
+}
+
+export interface PipelineService {
+	/** Retrieves the selected workspace ID from the current app settings. Throws if no workspace is selected. */
+	wid: () => Promise<string>;
+	/** Throws if no workspace is selected or the selected one is missing from settings. */
+	ensureWorkspace(): Promise<void>;
+	listCategories(): Promise<CategoryMetadata[]>;
+	createCategory(
+		name: string,
+		title: string,
+		template?: string,
+		options?: { stages?: Stage[]; transitions?: Record<string, Stage[]> },
+	): Promise<CategoryMetadata>;
+	/** The Markdown copied into each new instance of the category. */
+	getCategoryTemplate(name: string): Promise<string>;
+	updateCategoryTemplate(name: string, template: string): Promise<void>;
+	createInstance(category: string): Promise<InstanceFile>;
+	createNote(input: { category: string; text: string }): Promise<InstanceFile>;
+	appendToInstance(input: { category: string; id: string; text: string }): Promise<void>;
+	listInstances(options?: ListOptions): Promise<InstanceSummary[]>;
+	/** The full Markdown of one instance file, with its current stage. */
+	getInstanceFile(input: { category: string; id: string }): Promise<{ stage: Stage; text: string }>;
+	transitionInstance(
+		id: string,
+		target: Stage,
+		options?: { category?: string },
+	): Promise<TransitionResult>;
+	/** Sends one message in a chat about an instance. The saved history is the context and is updated on success. */
+	chatWithInstance(input: {
+		category: string;
+		id: string;
+		message: string;
+		/** Overrides the saved default thinking level for this message only. */
+		thinking?: ThinkingLevel;
+	}): Promise<ChatReply>;
+	/** The saved chat history for an instance, oldest first. */
+	getChatHistory(input: { category: string; id: string }): Promise<ChatHistoryTurn[]>;
+	/** Deletes the saved chat history for an instance. */
+	clearChatHistory(input: { category: string; id: string }): Promise<void>;
+	getSettings(): Promise<SettingsSummary>;
+	setProvider(name: string): Promise<void>;
+	setModel(model: string): Promise<void>;
+	setVoiceSpeaker(speaker: string): Promise<void>;
+	setVoiceSpeed(speed: number): Promise<void>;
+	setSpeechEnabled(enabled: boolean): Promise<void>;
+	setThinkingLevel(level: unknown): Promise<void>;
+	/** Model ids offered by the configured provider. Throws if the provider cannot be reached. */
+	listModels(): Promise<string[]>;
+	/** Models to offer in the settings, with fallbacks when the provider cannot list them. Never throws. */
+	modelChoices(): Promise<ModelChoices>;
+	/** Providers to offer in the settings, built from the saved integrations. */
+	listProviders(): Promise<ProviderChoices>;
+	listWorkspaces(): Promise<WorkspaceList>;
+	addWorkspace(input: { name: string; path: string; description?: string }): Promise<void>;
+	selectWorkspace(name: string): Promise<void>;
+}
+
+function requireText(value: string, label: string): string {
+	const trimmed = value.trim();
+	if (trimmed === '') {
+		throw new PipelineError(`${label} cannot be empty.`, 'invalid');
+	}
+	return trimmed;
+}
+
+/** Operations on the workspace and app settings. Invalid input throws `PipelineError` with exit code 2. */
+export function createPipelineService({
+	config,
+	workspaces,
+	loadAgents,
+	app,
+	llm = openAiLlmClient,
+}: PipelineServiceDeps): PipelineService {
+	// Resolved per operation so settings work without a selected workspace.
+	const workspace = () => workspaces.getWorkspaceFileApi();
+	// The selected provider's model ids. Throws if the provider has no base URL or cannot be reached.
+	const providerModels = async (): Promise<string[]> => {
+		const settings = await config.getAgentSettings();
+		if (settings.baseUrl === '') {
+			throw new PipelineError(
+				`Base URL is not set for AI integration "${settings.provider}". Set it in Settings.`,
+			);
+		}
+		return llm.listModels(settings);
+	};
+	return {
+		/**
+		 * Retrieves the name of the currently selected workspace from the workspace
+		 * registry. Throws a `PipelineError` if no workspace is selected.
+		 * The `PipelineService` is intended to work within a given workspace (for most
+		 * operations), so this function ensures that anything that needs a workspace ID
+		 * can retrieve it with type safety, or throw a PipelineError if none selected.
+		 */
+		async wid() {
+			const wid = await workspaces.getSelectedId();
+			if (!wid) {
+				throw new PipelineError('No workspace selected.', 'invalid');
+			}
+			return wid;
+		},
+
+		async ensureWorkspace() {
+			// TODO: Remove this if not needed
+			await workspace();
+		},
+
+		async listCategories() {
+			return app.listCategories(await this.wid());
+		},
+
+		async createCategory(name, title, template, options) {
+			const wid = await this.wid();
+			const trimmedName = name.trim();
+			const metadataInput: CategoryMetadata = {
+				title: title.trim(),
+				...(options?.stages !== undefined ? { stages: options.stages } : {}),
+				...(options?.transitions !== undefined ? { transitions: options.transitions } : {}),
+			};
+			const parsed = categoryMetadataSchema.safeParse({ name: trimmedName, ...metadataInput });
+			if (!parsed.success) {
+				throw new PipelineError(`Invalid category metadata: ${formatZodIssues(parsed.error)}`, 'invalid');
+			}
+			await app.addCategory(wid, trimmedName, {
+				metadata: {
+					title: parsed.data.title,
+					...(parsed.data.stages !== undefined ? { stages: parsed.data.stages } : {}),
+					...(parsed.data.transitions !== undefined ? { transitions: parsed.data.transitions } : {}),
+				},
+				template: template?.trim(),
+			});
+			const category = await app.categories().loadCategory(wid, trimmedName);
+			if (!category) {
+				throw new PipelineError(`Failed to load new category "${trimmedName}".`, 'invalid');
+			}
+			return category;
+		},
+
+		async getCategoryTemplate(name) {
+			const wid = await this.wid();
+			return (await app.categories().loadCategoryTemplate(wid, name)) ?? '';
+		},
+
+		async updateCategoryTemplate(name, template) {
+			const wid = await this.wid();
+			await app.categories().saveCategoryTemplate(wid, name, template);
+		},
+
+		async createInstance(category) {
+			assertCategoryName(category);
+			const wid = await this.wid();
+			const created = await app.categories().createInstance(wid, category);
+			await new AgentOrchestrator(app, wid).runStageAgent(created, await loadAgents(), `Created ${created.id}`);
+			return created;
+		},
+
+		async createNote(input) {
+			assertCategoryName(input.category);
+			const text = requireText(input.text, 'Note');
+			const wid = await this.wid();
+			const created = await app.categories().createNote(wid, input.category, text);
+			await new AgentOrchestrator(app, wid).runStageAgent(created, await loadAgents(), `Created ${created.id}`);
+			return created;
+		},
+
+		async appendToInstance(input) {
+			assertCategoryName(input.category);
+			const text = requireText(input.text, 'Text');
+			const wid = await this.wid();
+			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
+			await app.instances().appendContent(wid, input.category, ref.stage, ref.id, text);
+		},
+
+		async listInstances(options = {}) {
+			if (options.category !== undefined) {
+				assertCategoryName(options.category);
+			}
+			const wid = await this.wid();
+			if (options.stage !== undefined) {
+				let validStages: readonly Stage[];
+				if (options.category !== undefined) {
+					const meta = await app.categories().loadCategoryMetadata(wid, options.category);
+					validStages = resolveCategoryStages(meta);
+				} else {
+					const categories = await app.listCategories(wid);
+					const stageSet = new Set<Stage>();
+					for (const cat of categories) {
+						for (const s of resolveCategoryStages(cat)) {
+							stageSet.add(s);
+						}
+					}
+					validStages = stageSet.size > 0 ? Array.from(stageSet) : DEFAULT_STAGES;
+				}
+				if (!validStages.includes(options.stage)) {
+					throw new PipelineError(
+						`Invalid stage "${options.stage}". Use one of: ${validStages.join(', ')}.`,
+						'invalid',
+					);
+				}
+			}
+			return app.instances().listInstances(wid, options.category, options.stage);
+		},
+
+		async transitionInstance(id, target, options = {}) {
+			const wid = await this.wid();
+			return transitionInstance(app, wid, id, target, {
+				category: options.category,
+				agents: await loadAgents(),
+			});
+		},
+
+		async getInstanceFile(input) {
+			assertCategoryName(input.category);
+			const wid = await this.wid();
+			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
+			const doc = await app.instances().getInstanceDocument(wid, input.category, ref.stage, ref.id);
+			return { stage: ref.stage, text: doc.getText() };
+		},
+
+		async chatWithInstance(input) {
+			assertCategoryName(input.category);
+			assertThinkingLevel(input.thinking);
+			const message = requireText(input.message, 'Message');
+			const wid = await this.wid();
+			const runtime = await loadAgents();
+			const orchestrator = new AgentOrchestrator(app, wid);
+			return orchestrator.chatWithInstance(
+				{
+					category: input.category,
+					id: input.id,
+					message,
+					thinking: input.thinking ?? undefined,
+				},
+				runtime,
+			);
+		},
+
+		async getChatHistory(input) {
+			assertCategoryName(input.category);
+			const wid = await this.wid();
+			return new AgentOrchestrator(app, wid).loadChatHistory(input.category, input.id);
+		},
+
+		async clearChatHistory(input) {
+			assertCategoryName(input.category);
+			const wid = await this.wid();
+			await new AgentOrchestrator(app, wid).clearChatHistory(input.category, input.id);
+		},
+
+		async getSettings() {
+			const app = await config.get();
+			const agent = await config.getAgentSettings();
+			return {
+				workspace: app.selected_workspace || undefined,
+				provider: agent.provider,
+				model: agent.model,
+				speechEnabled: app.speech_enabled ?? true,
+				thinking: agent.thinking,
+				voice: AppVoiceSettings.voiceSettingsOf(app),
+			};
+		},
+
+		async setProvider(name) {
+			await config.selectProvider(name);
+		},
+
+		async setThinkingLevel(level) {
+			await config.update((app) => AppSettings.setThinkingLevel(app, level));
+		},
+
+		async setModel(model) {
+			await config.update((app) => AppSettings.setModel(app, model));
+		},
+
+		async setVoiceSpeaker(speaker) {
+			await config.update((app) => AppVoiceSettings.setVoiceSpeaker(app, speaker));
+		},
+
+		async setVoiceSpeed(speed) {
+			await config.update((app) => AppVoiceSettings.setVoiceSpeed(app, speed));
+		},
+
+		async setSpeechEnabled(enabled) {
+			await config.update((app) => AppVoiceSettings.setSpeechEnabled(app, enabled));
+		},
+
+		async listModels() {
+			return providerModels();
+		},
+
+		async modelChoices() {
+			const current = (await config.getAgentSettings()).model;
+			try {
+				const models = await providerModels();
+				if (models.length > 0) return { current, models: choiceList(models, current) };
+				return {
+					current,
+					models: choiceList(FALLBACK_MODELS, current),
+					reason: 'the provider returned no models.',
+				};
+			} catch (err) {
+				return {
+					current,
+					models: choiceList(FALLBACK_MODELS, current),
+					reason: err instanceof Error ? err.message : String(err),
+				};
+			}
+		},
+
+		async listProviders() {
+			const app = await config.get();
+			const current = app.selected_integration ?? '';
+			const saved = Object.keys(app.integrations);
+			return {
+				current,
+				providers: choiceList(saved.length > 0 ? saved : DEFAULT_PROVIDERS, current),
+			};
+		},
+
+		async listWorkspaces() {
+			const app = await config.get();
+			return {
+				selected: app.selected_workspace || undefined,
+				workspaces: await workspaces.list(),
+			};
+		},
+
+		async addWorkspace(input) {
+			const name = requireText(input.name, 'Workspace name');
+			const path = requireText(input.path, 'Workspace path');
+			const description = input.description?.trim() || undefined;
+			await workspaces.add({ name, path, description });
+		},
+
+		async selectWorkspace(name) {
+			await workspaces.select(requireText(name, 'Workspace name'));
+		},
+	};
+}

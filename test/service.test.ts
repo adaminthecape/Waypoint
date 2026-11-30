@@ -1,0 +1,104 @@
+import { afterEach, beforeEach, describe, expect, it } from 'vitest';
+import type { AgentRuntime } from '../src/core/llm/runner.js';
+import { FALLBACK_MODELS } from '../src/core/service/catalog.js';
+import {
+	createPipelineService,
+	type PipelineService,
+} from '../src/core/service/pipeline-service.js';
+import { PipelineError } from '../src/core/utils/errors.js';
+import {
+	getApp,
+	addCategory,
+	createTempWorkspace,
+	removeWorkspace,
+	serviceDeps,
+	workspaceRoot,
+	writeAgentFile,
+} from './helpers.js';
+import { WorkspaceFileApi } from '../src/core/file-api/WorkspaceFileApi.js';
+import { App } from '../src/core/domain/AppService.js';
+
+let ws: WorkspaceFileApi;
+let app: App;
+let service: PipelineService;
+
+const unconfiguredRuntime: AgentRuntime = {
+	provider: 'ollama',
+	baseUrl: '',
+	apiKey: '',
+	model: 'test-model',
+	maxIterations: 1,
+	timeoutMs: 1000,
+	tools: {},
+};
+
+beforeEach(async () => {
+	ws = await createTempWorkspace();
+	app = getApp(workspaceRoot(ws));
+	await addCategory(ws, 'garden', 'Garden');
+	service = createPipelineService(serviceDeps(ws, async () => unconfiguredRuntime));
+});
+
+afterEach(async () => {
+	await removeWorkspace(ws);
+});
+
+describe('provider and model choices', () => {
+	it('offers the default provider and keeps the current one', async () => {
+		const choices = await service.listProviders();
+
+		expect(choices.providers).toEqual(['ollama']);
+		expect(choices.current).toBe('ollama');
+	});
+
+	it('offers the saved integrations, including one selected by name', async () => {
+		const deps = serviceDeps(ws, async () => unconfiguredRuntime);
+		await deps.config.selectProvider('local');
+		const local = createPipelineService(deps);
+
+		const choices = await local.listProviders();
+
+		expect(choices.current).toBe('local');
+		expect(choices.providers).toContain('local');
+	});
+
+	it('falls back to the default models and says why when the provider has no base URL', async () => {
+		const choices = await service.modelChoices();
+
+		expect(choices.models).toEqual(FALLBACK_MODELS);
+		expect(choices.reason).toMatch(/^Base URL is not set/);
+	});
+});
+
+describe('pipeline service', () => {
+	it('trims the name and title of a new category', async () => {
+		const category = await service.createCategory('  health ', '  Health and fitness  ');
+
+		expect(category).toEqual({ name: 'health', title: 'Health and fitness' });
+	});
+
+	it('rejects an unknown stage with exit code 2', async () => {
+		const error = await service.listInstances({ stage: 'bogus' }).catch((err: unknown) => err);
+
+		expect(error).toBeInstanceOf(PipelineError);
+		expect((error as PipelineError).exitCode).toBe(2);
+	});
+
+	it('keeps a created instance when its pending agent fails, and names the instance in the error', async () => {
+		await writeAgentFile(
+			ws,
+			'garden',
+			'pending',
+			'---\nname: helper\ndescription: d\ntools: []\n---\nHelp.\n',
+		);
+
+		const error = await service.createInstance('garden').catch((err: unknown) => err);
+
+		expect(error).toBeInstanceOf(PipelineError);
+		expect((error as PipelineError).message).toMatch(
+			/^Created \S+, but the pending agent failed: /,
+		);
+		const pending = await service.listInstances({ category: 'garden', stage: 'pending' });
+		expect(pending).toHaveLength(1);
+	});
+});

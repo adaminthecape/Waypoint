@@ -1,0 +1,75 @@
+/**
+ * Ports that core code uses to reach storage, settings, credentials, and folders. Core modules
+ * depend only on these interfaces. Implementations live in src/node and can be swapped for
+ * another platform, such as Android or a database.
+ */
+
+export interface DirEntry {
+	name: string;
+	isFile: boolean;
+	isDirectory: boolean;
+}
+
+// Hierarchy:
+// - (constructed on boot) FileSystemInterface
+// - (injected into) -> DataAccessApi
+// - (injected into) -> DataAccessLayer
+// - (injected into) -> WorkspaceFileApi
+// - (injected into) -> AppDataManager
+// - (injected into) -> App
+// - (used by) -> any callers (UI, TUI, etc)
+
+/**
+ * A file store rooted at one workspace folder. Files are addressed by POSIX-style keys relative
+ * to that root, such as `categories/work/data.json`. The root itself is the empty key.
+ */
+export interface FileSystemInterface {
+	/** Throws if the file does not exist. */
+	readText(key: string): Promise<string>;
+	/** Returns null if the file does not exist. */
+	readTextIfExists(key: string): Promise<string | null>;
+	/** Replaces the file's content, creating it if needed. */
+	writeText(key: string, content: string): Promise<void>;
+	/** Creates a new file. Returns false, leaving any existing file untouched. */
+	createTextIfMissing(key: string, content: string): Promise<boolean>;
+	appendText(key: string, content: string): Promise<void>;
+	/** A missing folder lists as empty. */
+	listDirectory(key: string): Promise<DirEntry[]>;
+	ensureDirectory(key: string): Promise<void>;
+	/** Creates one folder. Returns false if it already exists. */
+	createDirectoryIfMissing(key: string): Promise<boolean>;
+	fileExists(key: string): Promise<boolean>;
+	/**
+	 * Renames a file, replacing any file at the destination in one step. Callers check for an
+	 * existing destination first when they must not overwrite.
+	 */
+	moveFile(fromKey: string, toKey: string): Promise<void>;
+	/** Deletes a file or folder tree. A missing path is not an error. */
+	removePath(key: string): Promise<void>;
+}
+
+/** Reads and writes the app-level settings document as JSON. The adapter owns the text format. */
+export interface SettingsStore {
+	/** Returns the saved settings, or null if nothing has been saved yet. */
+	read<T = unknown>(): Promise<T | null>;
+	write<T = unknown>(value: T): Promise<void>;
+}
+
+/** Looks up named values such as API keys. Secrets are referenced by name in settings. */
+export interface CredentialStore {
+	lookup(name: string): Promise<string | undefined>;
+}
+
+export interface FolderLocation {
+	/** The folder that exists, or the nearest existing ancestor of the requested path. */
+	path: string;
+	exists: boolean;
+	isDirectory: boolean;
+}
+
+/** Answers questions about host folders that a workspace path may point at. */
+export interface FolderInspector {
+	nearestExisting(path: string): Promise<FolderLocation>;
+	/** True if a probe file can be created and removed in the folder. */
+	isWritable(folder: string): Promise<boolean>;
+}

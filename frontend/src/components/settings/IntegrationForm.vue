@@ -1,0 +1,361 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import type { Integration } from '@core/config/app-config.js';
+import type { IntegrationPayload, NewIntegrationInput } from '@/state/integrationState.js';
+
+const props = withDefaults(
+	defineProps<{
+		mode: 'add' | 'edit';
+		integrationId?: string;
+		initialValue?: Integration | null;
+		hasExistingKey?: boolean;
+		loading: boolean;
+	}>(),
+	{
+		integrationId: '',
+		initialValue: null,
+		hasExistingKey: false,
+	},
+);
+
+const emit = defineEmits<{
+	add: [payload: NewIntegrationInput];
+	save: [payload: IntegrationPayload];
+	cancel: [];
+}>();
+
+const id = ref('');
+const baseUrl = ref('');
+const apiKeyRef = ref('');
+const apiKey = ref('');
+const model = ref('');
+const maxIterations = ref('');
+const timeoutMs = ref('');
+const selectAfterAdd = ref(true);
+const apiKeyRefTouched = ref(false);
+
+function resetToAddDefaults(): void {
+	id.value = '';
+	baseUrl.value = '';
+	apiKeyRef.value = '';
+	apiKey.value = '';
+	model.value = '';
+	maxIterations.value = '';
+	timeoutMs.value = '';
+	selectAfterAdd.value = true;
+	apiKeyRefTouched.value = false;
+}
+
+function syncFromInitial(value: Integration | null | undefined): void {
+	if (props.mode === 'add') {
+		resetToAddDefaults();
+		return;
+	}
+	id.value = props.integrationId;
+	baseUrl.value = value?.base_url ?? '';
+	apiKeyRef.value = value?.api_key_ref ?? '';
+	apiKey.value = '';
+	model.value = value?.model ?? '';
+	maxIterations.value =
+		value?.runner?.max_iterations !== undefined ? String(value.runner.max_iterations) : '';
+	timeoutMs.value =
+		value?.runner?.timeout_ms !== undefined ? String(value.runner.timeout_ms) : '';
+	apiKeyRefTouched.value = true;
+}
+
+watch(
+	() => [props.mode, props.integrationId, props.initialValue] as const,
+	([, , initial]) => {
+		syncFromInitial(initial);
+	},
+	{ immediate: true },
+);
+
+watch(id, (nextId) => {
+	if (props.mode !== 'add' || apiKeyRefTouched.value) {
+		return;
+	}
+	const trimmed = nextId.trim();
+	apiKeyRef.value = trimmed ? `OPENAI_${trimmed.toUpperCase()}_API_KEY` : '';
+});
+
+function handleApiKeyRefInput(): void {
+	apiKeyRefTouched.value = apiKeyRef.value.trim().length > 0;
+}
+
+function parseOptionalPositiveInt(raw: string): number | undefined {
+	const trimmed = String(raw ?? '').trim();
+	if (!trimmed) {
+		return undefined;
+	}
+	return Number(trimmed);
+}
+
+const isValid = computed(() => {
+	const hasId = props.mode === 'edit' || id.value.trim().length > 0;
+	const hasRequired =
+		hasId && apiKeyRef.value.trim().length > 0 && model.value.trim().length > 0;
+	if (!hasRequired) {
+		return false;
+	}
+	const parsedIterations = parseOptionalPositiveInt(maxIterations.value);
+	if (
+		parsedIterations !== undefined &&
+		(!Number.isInteger(parsedIterations) || parsedIterations <= 0)
+	) {
+		return false;
+	}
+	const parsedTimeout = parseOptionalPositiveInt(timeoutMs.value);
+	if (
+		parsedTimeout !== undefined &&
+		(!Number.isInteger(parsedTimeout) || parsedTimeout <= 0)
+	) {
+		return false;
+	}
+	return true;
+});
+
+function buildIntegrationPayload(): IntegrationPayload {
+	const parsedIterations = parseOptionalPositiveInt(maxIterations.value);
+	const parsedTimeout = parseOptionalPositiveInt(timeoutMs.value);
+	const runner: NonNullable<Integration['runner']> = {};
+	if (parsedIterations !== undefined) {
+		runner.max_iterations = parsedIterations;
+	}
+	if (parsedTimeout !== undefined) {
+		runner.timeout_ms = parsedTimeout;
+	}
+	const trimmedApiKey = apiKey.value.trim();
+	return {
+		base_url: baseUrl.value.trim(),
+		api_key_ref: apiKeyRef.value.trim(),
+		model: model.value.trim(),
+		...(trimmedApiKey ? { apiKey: trimmedApiKey } : {}),
+		...(Object.keys(runner).length > 0 ? { runner } : {}),
+	};
+}
+
+function handleSubmit(): void {
+	if (!isValid.value) {
+		return;
+	}
+	const payload = buildIntegrationPayload();
+	if (props.mode === 'add') {
+		emit('add', {
+			id: id.value.trim(),
+			...payload,
+			select: selectAfterAdd.value,
+		});
+		resetToAddDefaults();
+	} else {
+		emit('save', payload);
+		apiKey.value = '';
+	}
+}
+</script>
+
+<template>
+	<form class="form-grid" @submit.prevent="handleSubmit">
+		<label class="field">
+			<span>Integration ID</span>
+			<input
+				v-if="mode === 'add'"
+				v-model="id"
+				type="text"
+				placeholder="e.g. ollama, openrouter"
+				required
+				:disabled="loading"
+			/>
+			<input v-else :value="integrationId" type="text" disabled />
+		</label>
+
+		<label class="field">
+			<span>Model</span>
+			<input
+				v-model="model"
+				type="text"
+				placeholder="e.g. gemma4:e2b"
+				required
+				:disabled="loading"
+			/>
+		</label>
+
+		<label class="field full-width">
+			<span>Base URL (optional)</span>
+			<input
+				v-model="baseUrl"
+				type="text"
+				placeholder="e.g. http://localhost:11434/v1"
+				:disabled="loading"
+			/>
+		</label>
+
+		<label class="field full-width">
+			<span>API Key Credential Ref</span>
+			<input
+				v-model="apiKeyRef"
+				type="text"
+				placeholder="e.g. OPENAI_OLLAMA_API_KEY"
+				required
+				:disabled="loading"
+				@input="handleApiKeyRefInput"
+			/>
+			<small class="field-hint">
+				Keychain / environment variable name — secrets are never stored in settings.json.
+			</small>
+		</label>
+
+		<label class="field full-width">
+			<span>API Key (stored in system keychain)</span>
+			<input
+				v-model="apiKey"
+				type="password"
+				autocomplete="off"
+				:placeholder="
+					mode === 'edit' && hasExistingKey
+						? 'Saved in keychain — leave blank to keep existing key'
+						: 'Enter API key (optional if set in environment)'
+				"
+				:disabled="loading"
+			/>
+		</label>
+
+		<label class="field">
+			<span>Runner Max Iterations (optional)</span>
+			<input
+				v-model="maxIterations"
+				type="number"
+				min="1"
+				step="1"
+				placeholder="e.g. 6"
+				:disabled="loading"
+			/>
+		</label>
+
+		<label class="field">
+			<span>Runner Timeout ms (optional)</span>
+			<input
+				v-model="timeoutMs"
+				type="number"
+				min="1"
+				step="1"
+				placeholder="e.g. 120000"
+				:disabled="loading"
+			/>
+		</label>
+
+		<label v-if="mode === 'add'" class="checkbox-field full-width">
+			<input v-model="selectAfterAdd" type="checkbox" :disabled="loading" />
+			<span>Select this integration after adding</span>
+		</label>
+
+		<div class="actions full-width">
+			<button type="submit" class="btn-primary" :disabled="loading || !isValid">
+				{{
+					loading
+						? 'Saving...'
+						: mode === 'add'
+							? 'Add Integration'
+							: 'Save Changes'
+				}}
+			</button>
+			<button
+				v-if="mode === 'edit'"
+				type="button"
+				class="btn-secondary"
+				:disabled="loading"
+				@click="emit('cancel')"
+			>
+				Cancel
+			</button>
+		</div>
+	</form>
+</template>
+
+<style scoped>
+.form-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	gap: 0.85rem;
+}
+
+.field {
+	display: flex;
+	flex-direction: column;
+	gap: 0.3rem;
+	font-size: 0.85rem;
+}
+
+.field span {
+	color: var(--text-h);
+	font-weight: 500;
+}
+
+.field input {
+	padding: 0.45rem 0.65rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	font: inherit;
+	font-size: 0.9rem;
+}
+
+.field input:disabled {
+	opacity: 0.65;
+}
+
+.field input:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.field-hint {
+	font-size: 0.78rem;
+	opacity: 0.8;
+}
+
+.full-width {
+	grid-column: 1 / -1;
+}
+
+.checkbox-field {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.85rem;
+	color: var(--text-h);
+}
+
+.actions {
+	display: flex;
+	gap: 0.5rem;
+	justify-content: flex-start;
+}
+
+button {
+	padding: 0.45rem 0.85rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	font: inherit;
+	font-size: 0.88rem;
+	cursor: pointer;
+}
+
+.btn-primary {
+	border-color: var(--accent-border);
+	background: var(--accent-bg);
+	font-weight: 500;
+}
+
+button:hover:not(:disabled) {
+	border-color: var(--accent-border);
+}
+
+button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+</style>

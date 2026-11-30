@@ -1,0 +1,58 @@
+<script setup lang="ts">
+import AppIcon from '@/components/common/AppIcon.vue';
+
+const emit = defineEmits<{
+	open: [];
+}>();
+</script>
+
+<template>
+	<button
+		type="button"
+		class="sidebar-trigger"
+		aria-label="Open sidebar"
+		title="Open sidebar"
+		@click="emit('open')"
+	>
+		<AppIcon name="bars" />
+	</button>
+</template>
+
+<style scoped>
+.sidebar-trigger {
+	position: fixed;
+	bottom: 1rem;
+	left: 1rem;
+	z-index: 40;
+	width: 2.5rem;
+	height: 2.5rem;
+	padding: 0;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	border-radius: 8px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	box-shadow: var(--shadow);
+	cursor: pointer;
+	transition:
+		border-color 0.2s ease,
+		background-color 0.2s ease,
+		transform 0.15s ease;
+}
+
+.sidebar-trigger:hover {
+	border-color: var(--accent-border);
+	background: var(--accent-bg);
+}
+
+.sidebar-trigger:active {
+	transform: scale(0.96);
+}
+
+.sidebar-trigger:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+</style>

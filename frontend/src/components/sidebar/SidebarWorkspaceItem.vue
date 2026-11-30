@@ -1,0 +1,185 @@
+<script setup lang="ts">
+import type { WorkspaceConfig } from '@core/config/app-config.js';
+import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
+import type { InstanceSummary } from '@core/pipeline/instances/types.js';
+import AppIcon from '@/components/common/AppIcon.vue';
+import SidebarCategoryItem from '@/components/sidebar/SidebarCategoryItem.vue';
+import { categoryKey } from '@/state/sidebarState.js';
+
+defineProps<{
+	workspaceId: string;
+	workspace: WorkspaceConfig;
+	highlighted: boolean;
+	highlightedCategoryKey: string | null;
+	highlightedTaskKey: string | null;
+	expanded: boolean;
+	loading: boolean;
+	categories: readonly CategoryMetadata[];
+	expandedCategoryKeys: readonly string[];
+	categoryInstances: Record<string, readonly InstanceSummary[]>;
+	loadingCategories: Record<string, boolean>;
+}>();
+
+const emit = defineEmits<{
+	toggle: [workspaceId: string];
+	selectWorkspace: [workspaceId: string];
+	toggleCategory: [workspaceId: string, categoryId: string];
+	selectCategory: [workspaceId: string, categoryId: string];
+	selectTask: [workspaceId: string, categoryId: string, taskId: string];
+}>();
+
+function catId(category: CategoryMetadata): string {
+	return category.name ?? category.title;
+}
+
+function highlightedTaskForCategory(
+	wid: string,
+	cid: string,
+	highlightedTaskKey: string | null,
+): string | null {
+	if (!highlightedTaskKey) {
+		return null;
+	}
+	const prefix = `${wid}:${cid}:`;
+	return highlightedTaskKey.startsWith(prefix) ? highlightedTaskKey.slice(prefix.length) : null;
+}
+</script>
+
+<template>
+	<div class="sidebar-workspace">
+		<div class="workspace-row" :class="{ highlighted }">
+			<button
+				type="button"
+				class="chevron-btn"
+				:aria-expanded="expanded"
+				:aria-label="expanded ? 'Collapse workspace' : 'Expand workspace'"
+				@click="emit('toggle', workspaceId)"
+			>
+				<AppIcon :name="expanded ? 'chevron-down' : 'chevron-right'" class="chevron" />
+			</button>
+			<button
+				type="button"
+				class="workspace-select"
+				@click="emit('selectWorkspace', workspaceId)"
+			>
+				<AppIcon :name="expanded ? 'folder-open' : 'folder'" class="folder-icon" />
+				<span class="workspace-name">{{ workspace.name }}</span>
+			</button>
+		</div>
+
+		<div v-if="expanded" class="workspace-children">
+			<p v-if="loading" class="sidebar-note">Loading categories...</p>
+			<p v-else-if="categories.length === 0" class="sidebar-note">No categories</p>
+			<SidebarCategoryItem
+				v-for="cat in categories"
+				v-else
+				:key="catId(cat)"
+				:workspace-id="workspaceId"
+				:category="cat"
+				:expanded="expandedCategoryKeys.includes(categoryKey(workspaceId, catId(cat)))"
+				:highlighted="highlightedCategoryKey === categoryKey(workspaceId, catId(cat))"
+				:highlighted-task-id="
+					highlightedTaskForCategory(workspaceId, catId(cat), highlightedTaskKey)
+				"
+				:loading="Boolean(loadingCategories[categoryKey(workspaceId, catId(cat))])"
+				:instances="categoryInstances[categoryKey(workspaceId, catId(cat))] ?? []"
+				@toggle="(wid, cid) => emit('toggleCategory', wid, cid)"
+				@select="(wid, cid) => emit('selectCategory', wid, cid)"
+				@select-task="(wid, cid, tid) => emit('selectTask', wid, cid, tid)"
+			/>
+		</div>
+	</div>
+</template>
+
+<style scoped>
+.sidebar-workspace {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+}
+
+.workspace-row {
+	display: flex;
+	align-items: center;
+	gap: 0.15rem;
+	border-radius: 6px;
+}
+
+.workspace-row:hover,
+.workspace-row.highlighted {
+	background: var(--accent-bg);
+}
+
+.chevron-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.55rem;
+	height: 2rem;
+	padding: 0;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-h);
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.chevron-btn:hover {
+	color: var(--accent);
+}
+
+.workspace-select {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	padding: 0.45rem 0.55rem 0.45rem 0.15rem;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-h);
+	font: inherit;
+	font-size: 0.9rem;
+	font-weight: 500;
+	text-align: left;
+	cursor: pointer;
+}
+
+.workspace-name {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chevron {
+	font-size: 0.72rem;
+	opacity: 0.75;
+}
+
+.folder-icon {
+	font-size: 0.85rem;
+	color: var(--accent);
+	flex-shrink: 0;
+}
+
+.workspace-children {
+	margin-left: 1.15rem;
+	padding-left: 0.5rem;
+	border-left: 1px solid var(--border);
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	margin-top: 0.15rem;
+	margin-bottom: 0.25rem;
+}
+
+.sidebar-note {
+	margin: 0.15rem 0;
+	padding: 0.2rem 0.4rem;
+	font-size: 0.8rem;
+	opacity: 0.75;
+	text-align: left;
+}
+</style>

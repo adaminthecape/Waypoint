@@ -1,0 +1,211 @@
+<script setup lang="ts">
+import { computed } from 'vue';
+import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
+import type { InstanceSummary } from '@core/pipeline/instances/types.js';
+import AppIcon from '@/components/common/AppIcon.vue';
+
+const props = defineProps<{
+	workspaceId: string;
+	category: CategoryMetadata;
+	expanded: boolean;
+	highlighted: boolean;
+	highlightedTaskId: string | null;
+	loading: boolean;
+	instances: readonly InstanceSummary[];
+}>();
+
+const emit = defineEmits<{
+	toggle: [workspaceId: string, categoryId: string];
+	select: [workspaceId: string, categoryId: string];
+	selectTask: [workspaceId: string, categoryId: string, taskId: string];
+}>();
+
+const categoryId = computed(() => props.category.name ?? props.category.title);
+</script>
+
+<template>
+	<div class="sidebar-category">
+		<div class="category-row" :class="{ highlighted }">
+			<button
+				type="button"
+				class="chevron-btn"
+				:aria-expanded="expanded"
+				:aria-label="expanded ? 'Collapse category' : 'Expand category'"
+				@click="emit('toggle', workspaceId, categoryId)"
+			>
+				<AppIcon :name="expanded ? 'chevron-down' : 'chevron-right'" class="chevron" />
+			</button>
+			<button
+				type="button"
+				class="category-select"
+				@click="emit('select', workspaceId, categoryId)"
+			>
+				<AppIcon name="category" class="item-icon" />
+				<span class="category-label">{{ category.title }}</span>
+			</button>
+		</div>
+
+		<div v-if="expanded" class="category-children">
+			<p v-if="loading" class="sidebar-note">Loading tasks...</p>
+			<p v-else-if="instances.length === 0" class="sidebar-note">No tasks</p>
+			<ul v-else class="instance-list">
+				<li v-for="instance in instances" :key="instance.id" class="instance-item">
+					<button
+						type="button"
+						class="instance-btn"
+						:class="{ highlighted: highlightedTaskId === instance.id }"
+						@click="emit('selectTask', workspaceId, categoryId, instance.id)"
+					>
+						<AppIcon name="task" class="instance-icon" />
+						<span class="instance-title">{{ instance.title || instance.id }}</span>
+						<span class="instance-stage">{{ instance.stage }}</span>
+					</button>
+				</li>
+			</ul>
+		</div>
+	</div>
+</template>
+
+<style scoped>
+.sidebar-category {
+	display: flex;
+	flex-direction: column;
+}
+
+.category-row {
+	display: flex;
+	align-items: center;
+	gap: 0.15rem;
+	border-radius: 6px;
+}
+
+.category-row:hover,
+.category-row.highlighted {
+	background: var(--accent-bg);
+}
+
+.chevron-btn {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	width: 1.45rem;
+	height: 1.75rem;
+	padding: 0;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-h);
+	cursor: pointer;
+	flex-shrink: 0;
+}
+
+.chevron-btn:hover {
+	color: var(--accent);
+}
+
+.category-select {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	align-items: center;
+	gap: 0.45rem;
+	padding: 0.35rem 0.45rem 0.35rem 0.15rem;
+	border: none;
+	border-radius: 6px;
+	background: transparent;
+	color: var(--text-h);
+	font: inherit;
+	font-size: 0.85rem;
+	text-align: left;
+	cursor: pointer;
+}
+
+.category-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.chevron {
+	font-size: 0.7rem;
+	opacity: 0.75;
+}
+
+.item-icon {
+	font-size: 0.8rem;
+	color: var(--accent);
+	flex-shrink: 0;
+}
+
+.category-children {
+	margin-left: 1.15rem;
+	padding-left: 0.5rem;
+	border-left: 1px solid var(--border);
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	margin-top: 0.15rem;
+	margin-bottom: 0.25rem;
+}
+
+.sidebar-note {
+	margin: 0.15rem 0;
+	padding: 0.2rem 0.4rem;
+	font-size: 0.78rem;
+	opacity: 0.75;
+	text-align: left;
+}
+
+.instance-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+}
+
+.instance-btn {
+	width: 100%;
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+	padding: 0.25rem 0.4rem;
+	border: none;
+	border-radius: 5px;
+	background: transparent;
+	color: var(--text);
+	font: inherit;
+	font-size: 0.8rem;
+	text-align: left;
+	cursor: pointer;
+}
+
+.instance-btn:hover,
+.instance-btn.highlighted {
+	background: var(--accent-bg);
+	color: var(--text-h);
+}
+
+.instance-icon {
+	font-size: 0.72rem;
+	opacity: 0.75;
+	flex-shrink: 0;
+}
+
+.instance-title {
+	flex: 1;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.instance-stage {
+	font-size: 0.68rem;
+	padding: 0.05rem 0.35rem;
+	border-radius: 999px;
+	border: 1px solid var(--border);
+	flex-shrink: 0;
+}
+</style>

@@ -1,0 +1,251 @@
+<script setup lang="ts">
+import { computed, ref } from 'vue';
+import AppIcon from '@/components/common/AppIcon.vue';
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
+
+const props = defineProps<{
+	data: Record<string, unknown>;
+	disabled?: boolean;
+	saving?: boolean;
+}>();
+
+const emit = defineEmits<{
+	setEntry: [key: string, value: string];
+	removeKey: [key: string];
+	clear: [];
+}>();
+
+const newKey = ref('');
+const newValue = ref('');
+const confirmClearOpen = ref(false);
+
+const entries = computed(() => Object.entries(props.data));
+
+function formatValue(value: unknown): string {
+	return typeof value === 'string' ? value : JSON.stringify(value);
+}
+
+function handleAddOrUpdate(): void {
+	const key = newKey.value.trim();
+	if (!key) {
+		return;
+	}
+	emit('setEntry', key, newValue.value);
+	newKey.value = '';
+	newValue.value = '';
+}
+
+function handleEditExisting(key: string, value: unknown): void {
+	newKey.value = key;
+	newValue.value = formatValue(value);
+}
+
+function handleConfirmClear(): void {
+	confirmClearOpen.value = false;
+	emit('clear');
+}
+</script>
+
+<template>
+	<div class="data-editor">
+		<div class="data-header">
+			<p class="help-text">
+				Key-value store (<code>data.json</code>) shared across tasks and agents in this category.
+			</p>
+			<button
+				type="button"
+				class="btn-danger-outline"
+				:disabled="disabled || saving || entries.length === 0"
+				@click="confirmClearOpen = true"
+			>
+				<AppIcon name="trash" />
+				<span>Clear Data</span>
+			</button>
+		</div>
+
+		<p v-if="entries.length === 0" class="muted-note">No category data entries stored.</p>
+
+		<ul v-else class="data-list">
+			<li v-for="[key, value] in entries" :key="key" class="data-row">
+				<div class="data-kv">
+					<code class="data-key">{{ key }}</code>
+					<span class="data-val">{{ formatValue(value) }}</span>
+				</div>
+				<div class="data-actions">
+					<button
+						type="button"
+						class="btn-secondary"
+						:disabled="disabled || saving"
+						@click="handleEditExisting(key, value)"
+					>
+						Edit
+					</button>
+					<button
+						type="button"
+						class="btn-danger-outline"
+						title="Delete entry"
+						aria-label="Delete entry"
+						:disabled="disabled || saving"
+						@click="emit('removeKey', key)"
+					>
+						<AppIcon name="trash" />
+					</button>
+				</div>
+			</li>
+		</ul>
+
+		<div class="add-entry-row">
+			<input
+				v-model="newKey"
+				type="text"
+				placeholder="Key"
+				:disabled="disabled || saving"
+			/>
+			<input
+				v-model="newValue"
+				type="text"
+				placeholder="Value"
+				:disabled="disabled || saving"
+				@keydown.enter.prevent="handleAddOrUpdate"
+			/>
+			<button
+				type="button"
+				class="btn-primary"
+				:disabled="disabled || saving || !newKey.trim()"
+				@click="handleAddOrUpdate"
+			>
+				<AppIcon name="plus" />
+				<span>Set Entry</span>
+			</button>
+		</div>
+
+		<ConfirmDialog
+			:open="confirmClearOpen"
+			title="Clear Category Data"
+			message="Are you sure you want to clear all key-value entries in data.json for this category?"
+			confirm-label="Clear Data"
+			cancel-label="Cancel"
+			destructive
+			:loading="saving"
+			@confirm="handleConfirmClear"
+			@cancel="confirmClearOpen = false"
+		/>
+	</div>
+</template>
+
+<style scoped>
+.data-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.data-header {
+	display: flex;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+
+.help-text,
+.muted-note {
+	margin: 0;
+	font-size: 0.85rem;
+}
+
+.muted-note {
+	opacity: 0.8;
+}
+
+.data-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+}
+
+.data-row {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	padding: 0.5rem 0.7rem;
+	border: 1px solid var(--border);
+	border-radius: 6px;
+}
+
+.data-kv {
+	display: flex;
+	align-items: baseline;
+	flex-wrap: wrap;
+	gap: 0.6rem;
+	min-width: 0;
+}
+
+.data-val {
+	font-size: 0.86rem;
+	color: var(--text-h);
+	word-break: break-word;
+}
+
+.data-actions {
+	display: flex;
+	gap: 0.35rem;
+	flex-shrink: 0;
+}
+
+.add-entry-row {
+	display: flex;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.add-entry-row input {
+	flex: 1;
+	min-width: 140px;
+	padding: 0.42rem 0.65rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	font: inherit;
+	font-size: 0.86rem;
+}
+
+button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.38rem 0.72rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	font: inherit;
+	font-size: 0.84rem;
+	cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+	border-color: var(--accent-border);
+}
+
+button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.btn-primary {
+	border-color: var(--accent-border);
+	background: var(--accent-bg);
+	font-weight: 500;
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+	border-color: #ef4444;
+	color: #dc2626;
+}
+</style>

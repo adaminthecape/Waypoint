@@ -1,0 +1,315 @@
+import { z } from 'zod';
+import { PipelineError, formatZodIssues } from '../../utils/errors.js';
+import type { Stage } from '../../pipeline/utils.js';
+import type { ToolDefinition } from '../openai.js';
+import {
+	appendLinesToSection,
+	markChecklistItemDone,
+	formatTimelineEntry,
+	unmarkChecklistItemDone,
+} from '../../pipeline/instances/document-helpers.js';
+import { InstanceDocument } from '../../pipeline/instances/instance-document.js';
+import type { App } from '../../domain/AppService.js';
+
+export interface ToolContext {
+	app: App;
+	wid: string;
+	category: string;
+	id: string;
+	stage: Stage;
+}
+
+export interface Tool {
+	name: string;
+	definition: ToolDefinition;
+	/** Validates raw model arguments, then runs the tool. Throws PipelineError on invalid input. */
+	invoke(rawArgs: unknown, ctx: ToolContext): Promise<unknown>;
+}
+
+export type ToolRegistry = Readonly<Record<string, Tool>>;
+
+export function defineTool<S extends z.ZodType>(options: {
+	name: string;
+	description: string;
+	schema: S;
+	run: (args: z.output<S>, ctx: ToolContext) => Promise<unknown>;
+}): Tool {
+	const parameters = { ...z.toJSONSchema(options.schema) };
+	delete parameters.$schema;
+	return {
+		name: options.name,
+		definition: { name: options.name, description: options.description, parameters },
+		async invoke(rawArgs, ctx) {
+			const parsed = options.schema.safeParse(rawArgs);
+			if (!parsed.success) {
+				throw new PipelineError(`Invalid arguments: ${formatZodIssues(parsed.error)}`);
+			}
+			return options.run(parsed.data, ctx);
+		},
+	};
+}
+
+export function createRegistry(tools: Tool[]): ToolRegistry {
+	return Object.fromEntries(tools.map((tool) => [tool.name, tool]));
+}
+
+const MAX_CHECKLIST_ITEMS = 20;
+const MAX_LINE_LENGTH = 200;
+const MAX_TEMPLATE_TEXT_LENGTH = 2000;
+
+const singleLineText = z
+	.string()
+	.trim()
+	.min(1)
+	.max(MAX_LINE_LENGTH)
+	.refine((value) => !/[\r\n]/.test(value), 'must be a single line');
+
+const isoDateTime = z.iso.datetime({ offset: true });
+
+/** Appends one Timeline line per note, so each change is recorded with the write that makes it. */
+function withTimelineNotes(text: string, notes: string[]): string {
+	return notes.reduce(
+		(current, note) => appendLinesToSection(current, 'Timeline', [formatTimelineEntry(note)]),
+		text,
+	);
+}
+
+async function readCurrentText(ctx: ToolContext): Promise<string> {
+	return (await ctx.app.instances().getInstanceDocument(ctx.wid, ctx.category, ctx.stage, ctx.id)).getText();
+}
+
+async function writeCurrentText(ctx: ToolContext, text: string): Promise<void> {
+	await ctx.app.instances().updateInstance(
+		ctx.wid,
+		ctx.category,
+		ctx.stage,
+		ctx.id,
+		new InstanceDocument({ id: ctx.id, category: ctx.category, stage: ctx.stage }, text),
+	);
+}
+
+const addToChecklist = defineTool({
+	name: 'add_to_checklist',
+	description:
+		'Adds unchecked items to the end of the Checklist section of the current task instance.',
+	schema: z.object({
+		items: z.array(singleLineText).min(1).max(MAX_CHECKLIST_ITEMS),
+	}),
+	run: async ({ items }, ctx) => {
+		const text = await readCurrentText(ctx);
+		const added = items.reduce(
+			(current, item) => appendLinesToSection(current, 'Checklist', [`- [ ] ${item}`]),
+			text,
+		);
+		const updated = withTimelineNotes(
+			added,
+			items.map((item) => `checklist: added "${item}"`),
+		);
+		await writeCurrentText(ctx, updated);
+		return { added: items.length };
+	},
+});
+
+const markChecklistItemDoneTool = defineTool({
+	name: 'mark_checklist_item_done',
+	description:
+		'Marks one unchecked item of the Checklist section of the current task instance as done. The item text must match an existing item exactly, without the "- [ ]" prefix.',
+	schema: z.object({
+		item: singleLineText,
+	}),
+	run: async ({ item }, ctx) => {
+		const text = await readCurrentText(ctx);
+		const updated = withTimelineNotes(markChecklistItemDone(text, item), [
+			`checklist: checked "${item}"`,
+		]);
+		await writeCurrentText(ctx, updated);
+		return { done: item };
+	},
+});
+
+const unmarkChecklistItemDoneTool = defineTool({
+	name: 'unmark_checklist_item_done',
+	description:
+		'Marks one checked item of the Checklist section of the current task instance as not done again. The item text must match an existing item exactly, without the "- [x]" prefix.',
+	schema: z.object({
+		item: singleLineText,
+	}),
+	run: async ({ item }, ctx) => {
+		const text = await readCurrentText(ctx);
+		const updated = withTimelineNotes(unmarkChecklistItemDone(text, item), [
+			`checklist: unchecked "${item}"`,
+		]);
+		await writeCurrentText(ctx, updated);
+		return { undone: item };
+	},
+});
+
+const recordEvent = defineTool({
+	name: 'record_event',
+	description:
+		'Records a notable problem, achievement, or note about the current task instance in its Timeline, with a timestamp. Use it only for things worth keeping, not for every message.',
+	schema: z.object({
+		kind: z.enum(['problem', 'achievement', 'note']),
+		text: singleLineText,
+	}),
+	run: async ({ kind, text }, ctx) => {
+		const current = await readCurrentText(ctx);
+		await writeCurrentText(ctx, withTimelineNotes(current, [`${kind}: ${text}`]));
+		return { kind };
+	},
+});
+
+const addToTemplateChecklist = defineTool({
+	name: 'add_to_template_checklist',
+	description:
+		'Adds unchecked items to the end of the Checklist section of the category template. Only new instances of this category get them; existing instances are not changed.',
+	schema: z.object({
+		items: z.array(singleLineText).min(1).max(MAX_CHECKLIST_ITEMS),
+	}),
+	run: async ({ items }, ctx) => {
+		const template = await ctx.app.categories().loadCategoryTemplate(ctx.wid, ctx.category);
+		const updated = items.reduce(
+			(current, item) => appendLinesToSection(current, 'Checklist', [`- [ ] ${item}`]),
+			template,
+		);
+		await ctx.app.categories().saveCategoryTemplate(ctx.wid, ctx.category, updated);
+		return { added: items.length };
+	},
+});
+
+const sectionName = singleLineText
+	.refine((value) => !value.startsWith('#'), 'must be a plain name without "#"')
+	.refine(
+		(value) => value.toLowerCase() !== 'checklist',
+		'use add_to_template_checklist for checklist items',
+	)
+	.refine(
+		(value) => value.toLowerCase() !== 'content',
+		'the Content section holds the user\'s own text and cannot be written by a tool',
+	);
+
+const addToTemplate = defineTool({
+	name: 'add_to_template',
+	description:
+		'Adds Markdown text to the end of a named ## section of the category template, creating the section if it is missing. Use add_to_template_checklist for checklist items. Only new instances of this category get the text; existing instances are not changed.',
+	schema: z.object({
+		section: sectionName.describe('The section name, such as "Notes", without the "##".'),
+		text: z
+			.string()
+			.trim()
+			.min(1)
+			.max(MAX_TEMPLATE_TEXT_LENGTH)
+			.refine((value) => !/^##\s/m.test(value), 'must not contain "##" headings')
+			.describe('Markdown to add. May span several lines.'),
+	}),
+	run: async ({ section, text }, ctx) => {
+		const template = await ctx.app.categories().loadCategoryTemplate(ctx.wid, ctx.category);
+		const updated = appendLinesToSection(template, section, text.split(/\r?\n/));
+		await ctx.app.categories().saveCategoryTemplate(ctx.wid, ctx.category, updated);
+		return { section };
+	},
+});
+
+const MAX_DATA_VALUE_LENGTH = 20000;
+
+const setCategoryData = defineTool({
+	name: 'set_category_data',
+	description:
+		"Saves permanent information for the whole category in its data.json, such as the user's CV. The value replaces any earlier value under the same key. Every instance of this category sees the data in its context. Use it only for information that applies to all instances, not for one task.",
+	schema: z.object({
+		key: z
+			.string()
+			.regex(
+				/^[a-z][a-z0-9_]{0,63}$/,
+				'must be lowercase letters, digits, or underscores, such as "cv"',
+			)
+			.describe('Lowercase name of the data item, such as "cv".'),
+		value: z
+			.string()
+			.trim()
+			.min(1)
+			.max(MAX_DATA_VALUE_LENGTH)
+			.describe(
+				'Text to store, such as Markdown. The full text, not a change. May span several lines.',
+			),
+	}),
+	run: async ({ key, value }, ctx) => {
+		await ctx.app.categories().saveCategoryData(ctx.wid, ctx.category, key, value);
+		return { key };
+	},
+});
+
+const setReminder = defineTool({
+	name: 'set_reminder',
+	description:
+		'Records a reminder for the current task instance. The reminder is stored only; nothing is sent to the user.',
+	schema: z.object({
+		text: singleLineText,
+		due_at: isoDateTime.describe(
+			'ISO 8601 date and time with an offset, such as 2026-11-17T15:00:00+02:00.',
+		),
+	}),
+	run: async (args, ctx) => {
+		const reminder = await ctx.app.reminders().addCategoryReminder(ctx.wid, ctx.category, ctx.id, args);
+		return { reminder_id: reminder.id };
+	},
+});
+
+const snoozeCategoryReminderTool = defineTool({
+	name: 'snooze_reminder',
+	description:
+		'Snoozes a reminder recorded for the current task instance until a later date and time.',
+	schema: z.object({
+		reminder_id: z.string().min(1),
+		until: isoDateTime.describe('ISO 8601 date and time with an offset.'),
+	}),
+	run: async (args, ctx) => {
+		const reminder = await ctx.app.reminders().snoozeCategoryReminder(ctx.wid, ctx.category, ctx.id, args);
+		return { reminder_id: reminder.id, snoozed_until: reminder.snoozed_until };
+	},
+});
+
+const MAX_TAGS_PER_CALL = 5;
+
+const addTags = defineTool({
+	name: 'add_tags',
+	description:
+		'Adds metadata tags to the current task instance. The tags are recorded as one timestamped Timeline line of [tag=...] markers. Use it to categorize the instance; it does not change its text.',
+	schema: z.object({
+		tags: z
+			.array(
+				z
+					.string()
+					.trim()
+					.toLowerCase()
+					.regex(
+						/^[a-z0-9][a-z0-9_-]{0,31}$/,
+						'each tag must be 1-32 lowercase letters, digits, "-" or "_", such as "gardening"',
+					),
+			)
+			.min(1)
+			.max(MAX_TAGS_PER_CALL)
+			.describe(`Between 1 and ${MAX_TAGS_PER_CALL} tags, such as ["gardening", "ideas"].`),
+	}),
+	run: async ({ tags }, ctx) => {
+		const unique = [...new Set(tags)];
+		const line = unique.map((tag) => `[tag=${tag}]`).join(' ');
+		const current = await readCurrentText(ctx);
+		await writeCurrentText(ctx, appendLinesToSection(current, 'Timeline', [formatTimelineEntry(line)]));
+		return { tags: unique };
+	},
+});
+
+/** Tools available to stage agents. An agent may use only the tools it lists in its front matter. */
+export const TOOL_REGISTRY: ToolRegistry = createRegistry([
+	addToChecklist,
+	markChecklistItemDoneTool,
+	unmarkChecklistItemDoneTool,
+	recordEvent,
+	addTags,
+	addToTemplateChecklist,
+	addToTemplate,
+	setCategoryData,
+	setReminder,
+	snoozeCategoryReminderTool,
+]);

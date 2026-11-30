@@ -1,0 +1,198 @@
+<script setup lang="ts">
+import { computed, ref, watch } from 'vue';
+import AppIcon from '@/components/common/AppIcon.vue';
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
+
+const props = defineProps<{
+	template: string;
+	disabled?: boolean;
+	saving?: boolean;
+	saved?: boolean;
+}>();
+
+const emit = defineEmits<{
+	save: [template: string];
+	clear: [];
+}>();
+
+const draft = ref('');
+const confirmClearOpen = ref(false);
+
+watch(
+	() => props.template,
+	(next) => {
+		draft.value = next;
+	},
+	{ immediate: true },
+);
+
+const isDirty = computed(() => draft.value !== props.template);
+
+function handleSave(): void {
+	emit('save', draft.value);
+}
+
+function handleReset(): void {
+	draft.value = props.template;
+}
+
+function handleConfirmClear(): void {
+	confirmClearOpen.value = false;
+	emit('clear');
+}
+</script>
+
+<template>
+	<div class="template-editor">
+		<p class="help-text">
+			Markdown template copied into new task instances and notes created in this category.
+		</p>
+
+		<textarea
+			v-model="draft"
+			class="template-input"
+			rows="7"
+			placeholder="## Checklist&#10;- [ ] First step&#10;&#10;## Notes&#10;"
+			:disabled="disabled || saving"
+		/>
+
+		<div class="template-actions">
+			<div class="left-actions">
+				<button
+					type="button"
+					class="btn-primary"
+					:disabled="disabled || saving || !isDirty"
+					@click="handleSave"
+				>
+					<AppIcon name="save" />
+					<span>{{ saving ? 'Saving...' : 'Save Template' }}</span>
+				</button>
+				<button
+					type="button"
+					class="btn-secondary"
+					:disabled="disabled || saving || !isDirty"
+					@click="handleReset"
+				>
+					<AppIcon name="reset" />
+					<span>Reset</span>
+				</button>
+				<span v-if="saved && !isDirty" class="saved-indicator">
+					<AppIcon name="check" />
+					<span>Saved</span>
+				</span>
+			</div>
+
+			<button
+				type="button"
+				class="btn-danger-outline"
+				:disabled="disabled || saving || !template"
+				@click="confirmClearOpen = true"
+			>
+				<AppIcon name="trash" />
+				<span>Clear Template</span>
+			</button>
+		</div>
+
+		<ConfirmDialog
+			:open="confirmClearOpen"
+			title="Clear Category Template"
+			message="Are you sure you want to clear the Markdown template for this category? Existing task instances will not be affected."
+			confirm-label="Clear Template"
+			cancel-label="Cancel"
+			destructive
+			:loading="saving"
+			@confirm="handleConfirmClear"
+			@cancel="confirmClearOpen = false"
+		/>
+	</div>
+</template>
+
+<style scoped>
+.template-editor {
+	display: flex;
+	flex-direction: column;
+	gap: 0.75rem;
+}
+
+.help-text {
+	margin: 0;
+	font-size: 0.85rem;
+}
+
+.template-input {
+	width: 100%;
+	box-sizing: border-box;
+	padding: 0.6rem 0.75rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	font-family: var(--mono);
+	font-size: 0.86rem;
+	line-height: 1.45;
+	resize: vertical;
+}
+
+.template-input:focus {
+	outline: 2px solid var(--accent);
+	outline-offset: 1px;
+}
+
+.template-actions {
+	display: flex;
+	justify-content: space-between;
+	align-items: center;
+	gap: 0.75rem;
+	flex-wrap: wrap;
+}
+
+.left-actions {
+	display: flex;
+	align-items: center;
+	gap: 0.5rem;
+	flex-wrap: wrap;
+}
+
+.saved-indicator {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	font-size: 0.85rem;
+	color: var(--accent);
+	font-weight: 500;
+}
+
+button {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.42rem 0.78rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	font: inherit;
+	font-size: 0.85rem;
+	cursor: pointer;
+}
+
+button:hover:not(:disabled) {
+	border-color: var(--accent-border);
+}
+
+button:disabled {
+	opacity: 0.45;
+	cursor: default;
+}
+
+.btn-primary {
+	border-color: var(--accent-border);
+	background: var(--accent-bg);
+	font-weight: 500;
+}
+
+.btn-danger-outline:hover:not(:disabled) {
+	border-color: #ef4444;
+	color: #dc2626;
+}
+</style>

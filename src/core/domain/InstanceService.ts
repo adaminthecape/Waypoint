@@ -1,0 +1,243 @@
+import { AppDataManager } from "../files/AppDataManager.js";
+import { ChatHistoryTurn, chatFileSchema, ChatHistoryToolCall } from "../pipeline/chat-history.js";
+import { ID_QUERY_PATTERN, appendLinesToSection, addContentSection, promoteSectionHeadings, INSTANCE_ID_PATTERN } from "../pipeline/instances/document-helpers.js";
+import { InstanceDocument } from "../pipeline/instances/instance-document.js";
+import { InstanceSummary, InstanceFile } from "../pipeline/instances/types.js";
+import { resolveAllowedTransitions, resolveCategoryStages, Stage } from "../pipeline/utils.js";
+import { formatZodIssues, PipelineError } from "../utils/errors.js";
+import { localTimestamp } from "../utils/time.js";
+
+export type InstanceResult = {
+	ref: InstanceFile;
+	doc: InstanceDocument;
+};
+
+export class InstanceService {
+	private adm: AppDataManager;
+
+	constructor(adm: AppDataManager) {
+		this.adm = adm;
+	}
+
+	// Instance-collection-level
+	async instanceIdTaken(wid: string, cid: string, id: string, stage?: Stage): Promise<boolean> {
+		return this.adm.instance(wid, cid).instanceIdTaken({ id, stage });
+	}
+	async listInstanceIds(wid: string, cid: string, stage: Stage) {
+		return this.adm.instance(wid, cid).listInstances(stage);
+	}
+	async listInstances(
+		wid: string,
+		category?: string,
+		stage?: Stage,
+	): Promise<InstanceSummary[]> {
+		const files = await this.scanInstanceFiles(wid, { category, stage });
+		// TODO: Convert to InstanceResults
+		// const results: InstanceResult[] = [];
+		// for (const ref of files) {
+		// 	const doc = await this.getInstanceDocument(wid, ref.category, ref.stage, ref.id);
+		// 	results.push({ ref, doc });
+		// }
+		// return results;
+		const summaries: InstanceSummary[] = [];
+		for (const file of files) {
+			const doc = await this.getInstanceDocument(wid, file.category, file.stage, file.id);
+			summaries.push({
+				id: file.id,
+				category: file.category,
+				stage: file.stage,
+				title: doc.extractHeadingTitle(),
+				intent: doc.extractIntentSection(),
+			});
+		}
+		return summaries.sort((a, b) => a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
+	}
+	// Instance-single-level
+	async findInstanceRef(wid: string, cid: string | undefined, id: string, stage?: Stage): Promise<InstanceFile> {
+		if (!ID_QUERY_PATTERN.test(id)) {
+			throw new PipelineError(`Invalid instance id "${id}".`, 'invalid');
+		}
+		const files = await this.scanInstanceFiles(wid, { category: cid, stage });
+		const exact = files.filter((file) => file.id === id);
+		const matches = exact.length > 0 ? exact : files.filter((file) => file.id.startsWith(id));
+		if (matches.length === 0) {
+			const scope = cid === undefined ? '' : ` in category "${cid}"`;
+			throw new PipelineError(`No instance matches "${id}"${scope}.`, 'not_found');
+		}
+		if (matches.length > 1) {
+			const candidates = matches.map((file) => `  ${file.category}/${file.stage}/${file.id}`);
+			throw new PipelineError(
+				[
+					`"${id}" matches ${matches.length} instances:`,
+					...candidates,
+					'Use a longer id or --category to choose one.',
+				].join('\n'),
+				'conflict',
+			);
+		}
+		return matches[0];
+	}
+	async loadInstance(wid: string, cid: string, stage: Stage, id: string): Promise<InstanceResult> {
+		const ref = await this.findInstanceRef(wid, cid, id, stage);
+		const text = (await this.adm.instance(wid, cid).readInstance({ stage, id })) ?? '';
+		const doc = new InstanceDocument({ id, category: cid, stage }, text);
+		return { ref, doc };
+	}
+	async updateInstance(wid: string, cid: string, stage: Stage, id: string, doc: InstanceDocument) {
+		return this.adm.instance(wid, cid).updateInstance({ stage, id }, doc.getText());
+	}
+	async removeInstance(wid: string, cid: string, stage: Stage, id: string) {
+		return this.adm.instance(wid, cid).removeInstance({ stage, id });
+	}
+
+	// Instance parity with InstanceApi
+	async getInstanceDocument(wid: string, cid: string, stage: Stage, id: string): Promise<InstanceDocument> {
+		const text = (await this.adm.instance(wid, cid).readInstance({ stage, id })) ?? '';
+		return new InstanceDocument({ id, category: cid, stage }, text);
+	}
+	/** Adds the user's Markdown `text` to the end of the instance's `## Content` section. */
+	async appendContent(wid: string, cid: string, stage: Stage, id: string, text: string): Promise<void> {
+		const instances = this.adm.instance(wid, cid);
+		const current = (await instances.readInstance({ stage, id })) ?? '';
+		const updated = appendLinesToSection(addContentSection(current), 'Content', [
+			'',
+			...promoteSectionHeadings(text),
+		]);
+		await instances.updateInstance({ stage, id }, updated);
+		await this.adm.workspace(wid).appendAudit({ category: cid, stage, id, notes: 'added content' });
+	}
+	/** Appends one line to the end of a section of an instance file. */
+	async appendInstanceLine(
+		wid: string,
+		cid: string,
+		stage: Stage,
+		id: string,
+		heading: string,
+		line: string,
+	): Promise<void> {
+		const doc = await this.getInstanceDocument(wid, cid, stage, id);
+		doc.appendLinesToSection(heading, [line]);
+		await this.adm.instance(wid, cid).updateInstance({ stage, id }, doc.getText());
+	}
+	/** Rewrites an instance's header status to `stage` and appends an optional timeline note. */
+	async addTimelineEntryToInstance(wid: string, cid: string, stage: Stage, id: string, note?: string): Promise<void> {
+		const doc = await this.getInstanceDocument(wid, cid, stage, id);
+		const meta = doc.parseMetadata();
+		doc.setMetadata(meta, stage);
+		doc.ensureTimeline();
+		if (note) {
+			doc.addTimelineEntry(note);
+		}
+		await this.adm.instance(wid, cid).updateInstance({ stage, id }, doc.getText());
+	}
+
+	// Instance reminders (stored in the category's reminders file)
+
+	// Instance transitions
+	/**
+	 * Moves an instance to `to` if the stage rules allow it, updates its header, and records the move in the audit log.
+	 * Does not run any stage agent.
+	 */
+	async moveInstance(wid: string, ref: InstanceFile, to: Stage): Promise<InstanceFile> {
+		const from = ref.stage;
+		const categoryMeta = await this.adm.category(wid, ref.category).loadMetadata();
+		const stages = resolveCategoryStages(categoryMeta);
+		if (!stages.includes(to)) {
+			throw new PipelineError(
+				`Cannot move ${ref.id} from ${from} to ${to}. Unknown stage "${to}" for category "${ref.category}". Allowed stages: ${stages.join(', ')}.`,
+				'invalid',
+			);
+		}
+		const allowed = resolveAllowedTransitions(stages, from, categoryMeta?.transitions);
+		if (!allowed.includes(to)) {
+			const reason =
+				allowed.length === 0
+					? `${from} is a terminal stage`
+					: `Allowed from ${from}: ${allowed.join(', ')}`;
+			throw new PipelineError(
+				`Cannot move ${ref.id} from ${from} to ${to}. ${reason}.`,
+				'conflict',
+			);
+		}
+		await this.adm.instance(wid, ref.category).moveInstance(ref, from, to);
+		try {
+			await this.addTimelineEntryToInstance(wid, ref.category, to, ref.id, `moved ${from} -> ${to}`);
+		} catch (err) {
+			const message = err instanceof Error ? err.message : String(err);
+			throw new PipelineError(
+				`Moved ${ref.id} to ${to}, but updating its header failed: ${message}`,
+			);
+		}
+		await this.adm.workspace(wid).appendAudit({
+			category: ref.category,
+			stage: to,
+			id: ref.id,
+			notes: `moved from=${from} to=${to}`,
+		});
+		return { id: ref.id, category: ref.category, stage: to };
+	}
+	private async scanInstanceFiles(
+		wid: string,
+		options: { category?: string; stage?: Stage } = {},
+	): Promise<InstanceFile[]> {
+		let categories;
+		if (options?.category) {
+			categories = [options.category];
+		} else {
+			categories = await this.adm.workspace(wid).listCategories()
+		}
+		const files: InstanceFile[] = [];
+		for (const category of categories) {
+			let stages: readonly Stage[];
+			if (options.stage) {
+				stages = [options.stage];
+			} else {
+				const categoryMeta = await this.adm.category(wid, category).loadMetadata();
+				stages = resolveCategoryStages(categoryMeta);
+			}
+			for (const stage of stages) {
+				const instanceIds = await this.adm.instance(wid, category).listInstances(stage);
+				for (const id of instanceIds) {
+					if (INSTANCE_ID_PATTERN.test(id)) {
+						files.push({ id, category, stage });
+					}
+				}
+			}
+		}
+		return files;
+	}
+	// Chat history (one file per instance)
+	/** Saved turns for one instance, oldest first. A missing history counts as none. */
+	async loadChatHistory(wid: string, cid: string, id: string): Promise<ChatHistoryTurn[]> {
+		const document = await this.adm.instance(wid, cid).readChatHistory(id);
+		if (document === null) {
+			return [];
+		}
+		const parsed = chatFileSchema.safeParse(document);
+		if (!parsed.success) {
+			throw new PipelineError(
+				`Invalid chat history of "${id}" in "${cid}": ${formatZodIssues(parsed.error)}`,
+			);
+		}
+		return parsed.data.turns;
+	}
+	/** Adds turns to the end of an instance's history, all stamped with the current time. */
+	async appendChatHistory(
+		wid: string,
+		cid: string,
+		id: string,
+		turns: Array<{ role: ChatHistoryTurn['role']; text: string; tools?: ChatHistoryToolCall[] }>,
+	): Promise<void> {
+		const now = localTimestamp();
+		await this.adm.instance(wid, cid).appendChatHistory(id, turns.map((turn) => ({
+			role: turn.role,
+			text: turn.text,
+			tools: turn.tools ?? [],
+			created_at: now,
+		})));
+	}
+	/** Deletes an instance's saved history. Does nothing if there is none. */
+	async clearChatHistory(wid: string, cid: string, id: string): Promise<void> {
+		await this.adm.instance(wid, cid).removeChatHistory(id);
+	}
+}
