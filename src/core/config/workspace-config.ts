@@ -1,5 +1,6 @@
 import { PipelineError } from '../utils/errors.js';
 import type { DataAccessLayer } from '../../types.js';
+import { PathBuilder } from '../../paths.js';
 import { AppConfigStore, workspaceConfigSchema, type WorkspaceConfig } from './app-config.js';
 import { WorkspaceFileApi } from '../file-api/WorkspaceFileApi.js';
 
@@ -38,6 +39,12 @@ export class WorkspaceRegistry {
 			throw new PipelineError(`Path is not writable: ${workspace.path}`, 'invalid');
 		}
 		await this.update(workspace);
+		try {
+			await this.dal.createDirectory(PathBuilder.workspace.categories(workspace.name));
+		} catch (err) {
+			await this.delete(workspace.name).catch(() => {});
+			throw err;
+		}
 	}
 
 	async update(workspace: WorkspaceConfig): Promise<void> {

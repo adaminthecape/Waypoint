@@ -129,14 +129,39 @@ describe('WorkspaceRegistry', () => {
 		await rm(folder, { recursive: true, force: true });
 	});
 
-	it('registers a path that does not exist yet, without selecting it or creating it', async () => {
+	it('registers a path that does not exist yet and provisions its folder without selecting it', async () => {
 		const target = join(folder, 'new-space');
 		await registry.add({ name: 'side', path: target });
 
 		expect(await registry.list()).toContainEqual({ name: 'side', path: target });
 		expect(await registry.getSelected()).toBeUndefined();
-		expect(existsSync(target)).toBe(false);
-		expect(await readdir(folder)).toEqual([]);
+		expect(existsSync(target)).toBe(true);
+		expect(existsSync(join(target, 'categories'))).toBe(true);
+		expect(await readdir(folder)).toEqual(['new-space']);
+	});
+
+	it('creates nested missing parent directories when createDirectory is called on an unprovisioned workspace', async () => {
+		const target = join(folder, 'nested', 'unprovisioned-space');
+		await settings.write({
+			workspaces: { nested: { name: 'nested', path: target } },
+		});
+		const config = new AppConfigStore(settings, credentials());
+		const dal = new DataAccessApi({
+			appRoot: folder,
+			fs: new NodeFileSystem(folder),
+			folderInspector: new NodeFolderInspector(folder),
+			getAppSettings: () => config.get(),
+		});
+
+		await dal.createDirectory({
+			scope: 'category',
+			workspace: 'nested',
+			category: 'engineering',
+			name: 'engineering',
+			type: 'directory',
+		});
+
+		expect(existsSync(join(target, 'categories', 'engineering'))).toBe(true);
 	});
 
 	it('rejects a path where a folder already exists, and leaves that folder alone', async () => {

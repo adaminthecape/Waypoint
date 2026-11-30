@@ -20,6 +20,9 @@ export class WorkspaceFileApi {
 	}
 
 	// Workspace-level directories
+	async provisionWorkspace(): Promise<void> {
+		await this.crudApi.createDirectory(PathBuilder.workspace.categories(this.workspaceId));
+	}
 	async listCategories(): Promise<string[]> {
 		const list = await this.crudApi.listDirectory(PathBuilder.workspace.categories(this.workspaceId));
 		if (!Array.isArray(list)) {

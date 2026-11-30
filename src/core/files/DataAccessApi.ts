@@ -255,22 +255,13 @@ export class DataAccessApi implements DataAccessLayer {
 		await this.deleteText(key);
 	}
 
-	private async recursivelyCreateParentDirectories(key: FileSystemPath): Promise<void> {
-		const path = await this.keyToPath(key);
-		const parentPath = path.replace(/\/[^\/]+$/, '');
-		if (parentPath) {
-			await this.fs.createDirectoryIfMissing(parentPath);
-		}
-	}
-
 	async createDirectory(key: FileSystemPath): Promise<void> {
-		await this.recursivelyCreateParentDirectories(key);
-		await this.fs.createDirectoryIfMissing(await this.keyToPath(key));
+		await this.fs.ensureDirectory(await this.keyToPath(key));
 	}
 
 	async openDirectory(path: FileSystemPath): Promise<DataAccessLayer> {
 		const dirPath = await this.keyToPath(path);
-		await this.fs.createDirectoryIfMissing(dirPath);
+		await this.fs.ensureDirectory(dirPath);
 		return new DataAccessApi({
 			appRoot: this.appRoot,
 			fs: this.fs,

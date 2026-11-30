@@ -43,6 +43,9 @@ export class App {
 	}
 
 	// Workspace-level operations
+	async provisionWorkspace(wid: string): Promise<void> {
+		return this.appDataManager.workspace(wid).provisionWorkspace();
+	}
 	async listCategoryNames(wid: string): Promise<string[]> {
 		const names = await this.appDataManager.workspace(wid).listCategories();
 		return names.filter(isValidCategoryName).sort();

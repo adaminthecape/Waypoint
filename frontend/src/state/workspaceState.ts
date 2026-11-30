@@ -1,5 +1,6 @@
 import { computed, ref, readonly } from 'vue';
 import type { AppConfig, WorkspaceConfig } from '@core/config/app-config.js';
+import { getCoreApp } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
 	ensureSettingsLoaded,
@@ -90,11 +91,24 @@ export async function addWorkspace(input: NewWorkspaceInput): Promise<boolean> {
 		selected_workspace: shouldSelect ? id : current.selected_workspace,
 	};
 
-	const saved = await saveAppSettings(updated);
-	if (saved && shouldSelect) {
-		activeWorkspaceId.value = id;
-	}
-	return saved;
+	const ok = await runner.run(async () => {
+		const saved = await saveAppSettings(updated);
+		if (!saved) {
+			return false;
+		}
+		try {
+			const app = await getCoreApp();
+			await app.provisionWorkspace(id);
+		} catch (err) {
+			await saveAppSettings(current).catch(() => {});
+			throw err;
+		}
+		if (shouldSelect) {
+			activeWorkspaceId.value = id;
+		}
+		return true;
+	});
+	return ok ?? false;
 }
 
 /** Updates a workspace's configuration in app settings. */
