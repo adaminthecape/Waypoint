@@ -36,26 +36,40 @@ export const categoryMetadataSchema = z
 			.optional(),
 		transitions: z.record(z.string(), z.array(stageNameSchema)).optional(),
 		stageColors: z.record(z.string(), stageColorSchema).optional(),
+		sidebarStages: z
+			.array(stageNameSchema)
+			.refine((stages) => new Set(stages).size === stages.length, 'sidebarStages must be unique')
+			.optional(),
 	})
 	.superRefine((data, ctx) => {
-		if (!data.transitions) {
-			return;
-		}
 		const validStages = new Set(data.stages ?? DEFAULT_STAGES);
-		for (const [from, targets] of Object.entries(data.transitions)) {
-			if (!validStages.has(from)) {
-				ctx.addIssue({
-					code: z.ZodIssueCode.custom,
-					path: ['transitions', from],
-					message: `unknown source stage "${from}"`,
-				});
-			}
-			for (const to of targets) {
-				if (!validStages.has(to)) {
+		if (data.transitions) {
+			for (const [from, targets] of Object.entries(data.transitions)) {
+				if (!validStages.has(from)) {
 					ctx.addIssue({
 						code: z.ZodIssueCode.custom,
 						path: ['transitions', from],
-						message: `unknown target stage "${to}"`,
+						message: `unknown source stage "${from}"`,
+					});
+				}
+				for (const to of targets) {
+					if (!validStages.has(to)) {
+						ctx.addIssue({
+							code: z.ZodIssueCode.custom,
+							path: ['transitions', from],
+							message: `unknown target stage "${to}"`,
+						});
+					}
+				}
+			}
+		}
+		if (data.sidebarStages) {
+			for (const stage of data.sidebarStages) {
+				if (!validStages.has(stage)) {
+					ctx.addIssue({
+						code: z.ZodIssueCode.custom,
+						path: ['sidebarStages'],
+						message: `unknown stage "${stage}"`,
 					});
 				}
 			}

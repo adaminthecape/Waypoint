@@ -8,6 +8,7 @@ import AppIcon from '@/components/common/AppIcon.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import StageListEditor from '@/components/settings/StageListEditor.vue';
 import StageTransitionsEditor from '@/components/settings/StageTransitionsEditor.vue';
+import SidebarStagesEditor from '@/components/settings/SidebarStagesEditor.vue';
 import CategoryTemplateEditor from '@/components/settings/CategoryTemplateEditor.vue';
 import CategoryAgentsEditor, {
 	type AvailableToolInfo,
@@ -54,6 +55,7 @@ const description = ref('');
 const frequency = ref('');
 const stages = ref<string[]>([...DEFAULT_STAGES]);
 const transitions = ref<Record<string, string[]> | undefined>(undefined);
+const sidebarStages = ref<string[] | undefined>(undefined);
 const confirmRemoveOpen = ref(false);
 const confirmClearRemindersOpen = ref(false);
 
@@ -67,6 +69,7 @@ function syncFromMetadata(meta: DeepReadonly<CategoryMetadata> | null): void {
 				Object.entries(meta.transitions).map(([from, targets]) => [from, [...targets]]),
 			)
 		: undefined;
+	sidebarStages.value = meta?.sidebarStages ? [...meta.sidebarStages] : undefined;
 }
 
 watch(
@@ -93,8 +96,8 @@ const isBusy = computed(() => props.saving || Boolean(props.removing));
 
 function handleStagesUpdate(nextStages: string[]): void {
 	stages.value = nextStages;
+	const validSet = new Set(nextStages);
 	if (transitions.value) {
-		const validSet = new Set(nextStages);
 		const cleaned: Record<string, string[]> = {};
 		for (const stage of nextStages) {
 			const existing = transitions.value[stage] ?? [];
@@ -102,10 +105,21 @@ function handleStagesUpdate(nextStages: string[]): void {
 		}
 		transitions.value = cleaned;
 	}
+	if (sidebarStages.value !== undefined) {
+		const cleaned = sidebarStages.value.filter((stage) => validSet.has(stage));
+		sidebarStages.value =
+			cleaned.length === nextStages.length && nextStages.every((s) => cleaned.includes(s))
+				? undefined
+				: cleaned;
+	}
 }
 
 function handleTransitionsUpdate(nextTransitions: Record<string, string[]> | undefined): void {
 	transitions.value = nextTransitions;
+}
+
+function handleSidebarStagesUpdate(nextSidebarStages: string[] | undefined): void {
+	sidebarStages.value = nextSidebarStages;
 }
 
 function handleSave(): void {
@@ -125,6 +139,7 @@ function handleSave(): void {
 					Object.entries(transitions.value).map(([from, targets]) => [from, [...targets]]),
 				)
 			: undefined,
+		sidebarStages: sidebarStages.value ? [...sidebarStages.value] : undefined,
 	});
 }
 
@@ -240,6 +255,16 @@ function handleConfirmClearReminders(): void {
 						:transitions="transitions"
 						:disabled="isBusy"
 						@update:transitions="handleTransitionsUpdate"
+					/>
+				</section>
+
+				<section class="settings-card" aria-labelledby="cat-sidebar-stages-heading">
+					<h2 id="cat-sidebar-stages-heading">Sidebar Stages</h2>
+					<SidebarStagesEditor
+						:stages="stages"
+						:sidebar-stages="sidebarStages"
+						:disabled="isBusy"
+						@update:sidebar-stages="handleSidebarStagesUpdate"
 					/>
 				</section>
 

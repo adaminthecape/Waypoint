@@ -21,6 +21,15 @@ const emit = defineEmits<{
 }>();
 
 const categoryId = computed(() => props.category.name ?? props.category.title);
+
+const visibleInstances = computed(() => {
+	const allowed = props.category.sidebarStages;
+	if (!allowed) {
+		return props.instances;
+	}
+	const allowedSet = new Set(allowed);
+	return props.instances.filter((instance) => allowedSet.has(instance.stage));
+});
 </script>
 
 <template>
@@ -47,9 +56,9 @@ const categoryId = computed(() => props.category.name ?? props.category.title);
 
 		<div v-if="expanded" class="category-children">
 			<p v-if="loading" class="sidebar-note">Loading tasks...</p>
-			<p v-else-if="instances.length === 0" class="sidebar-note">No tasks</p>
+			<p v-else-if="visibleInstances.length === 0" class="sidebar-note">No tasks</p>
 			<ul v-else class="instance-list">
-				<li v-for="instance in instances" :key="instance.id" class="instance-item">
+				<li v-for="instance in visibleInstances" :key="instance.id" class="instance-item">
 					<button
 						type="button"
 						class="instance-btn"

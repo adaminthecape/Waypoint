@@ -175,4 +175,33 @@ describe('configurable category stages', () => {
 			kind: 'invalid',
 		});
 	});
+
+	it('validates, saves, and clears sidebarStages in category metadata', async () => {
+		await app.categories().createCategory('main', 'tasks', 'Tasks', '');
+
+		const saved = await app.categories().saveCategoryMetadata('main', 'tasks', {
+			sidebarStages: ['pending', 'active'],
+		});
+		expect(saved.sidebarStages).toEqual(['pending', 'active']);
+
+		const loaded = await app.categories().loadCategoryMetadata('main', 'tasks');
+		expect(loaded.sidebarStages).toEqual(['pending', 'active']);
+
+		const cleared = await app.categories().saveCategoryMetadata('main', 'tasks', {
+			sidebarStages: undefined,
+		});
+		expect(cleared.sidebarStages).toBeUndefined();
+
+		await expect(
+			app.categories().saveCategoryMetadata('main', 'tasks', {
+				sidebarStages: ['nonexistent'],
+			}),
+		).rejects.toBeInstanceOf(PipelineError);
+
+		await expect(
+			app.categories().saveCategoryMetadata('main', 'tasks', {
+				sidebarStages: ['pending', 'pending'],
+			}),
+		).rejects.toBeInstanceOf(PipelineError);
+	});
 });
