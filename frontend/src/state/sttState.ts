@@ -1,5 +1,6 @@
 import { reactive } from 'vue';
 import type { SttModelInfo } from '@core/ports.js';
+import { openWhisperModelsFolder } from '@tauri/platform.js';
 import { getTauriApp } from '@/services/tauriApp.js';
 import { startAudioRecording, type AudioRecording } from '@/services/audioRecorder.js';
 
@@ -117,6 +118,15 @@ export function useSttState() {
 		state.phase = 'idle';
 	}
 
+	async function openModelsFolder(): Promise<void> {
+		state.error = null;
+		try {
+			await openWhisperModelsFolder();
+		} catch (err) {
+			state.error = formatError(err);
+		}
+	}
+
 	return {
 		state,
 		loadSttSettings,
@@ -125,5 +135,6 @@ export function useSttState() {
 		startRecording,
 		stopAndTranscribe,
 		cancelRecording,
+		openModelsFolder,
 	};
 }

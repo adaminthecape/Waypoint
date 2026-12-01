@@ -1,5 +1,6 @@
 import { invoke } from '@tauri-apps/api/core';
 import { appDataDir, isAbsolute, resolve } from '@tauri-apps/api/path';
+import { mkdir } from '@tauri-apps/plugin-fs';
 
 /**
  * Resolves a workspace's configured path to an absolute host path.
@@ -47,5 +48,15 @@ export async function openCategoryFolder(
 	categoryId: string,
 ): Promise<void> {
 	const resolved = await resolveCategoryFolderPath(workspacePath, categoryId);
+	await openFolderInExplorer(resolved);
+}
+
+/**
+ * Ensures the `models/whisper` directory exists in app data and opens it in the native file explorer.
+ */
+export async function openWhisperModelsFolder(): Promise<void> {
+	const root = await appDataDir();
+	const resolved = await resolve(root, 'models', 'whisper');
+	await mkdir(resolved, { recursive: true });
 	await openFolderInExplorer(resolved);
 }

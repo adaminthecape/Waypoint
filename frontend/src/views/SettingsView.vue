@@ -50,6 +50,7 @@ const {
 	selectSttModel,
 	startRecording,
 	stopAndTranscribe,
+	openModelsFolder,
 } = useSttState();
 
 const {
@@ -187,6 +188,7 @@ function handleToggleSttRecord(): void {
 			@toggle-speech="setSpeechEnabled"
 			@select-model="selectSttModel"
 			@reload="loadSttSettings"
+			@open-folder="openModelsFolder"
 			@toggle-test-record="handleToggleSttRecord"
 		/>
 

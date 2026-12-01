@@ -17,6 +17,7 @@ const emit = defineEmits<{
 	'toggle-speech': [enabled: boolean];
 	'select-model': [modelId: string];
 	reload: [];
+	'open-folder': [];
 	'toggle-test-record': [];
 }>();
 
@@ -48,14 +49,24 @@ function handleModelChange(event: Event): void {
 					Select a GGML Whisper model from <code>models/whisper/</code> in your app data folder and test microphone input.
 				</p>
 			</div>
-			<button
-				type="button"
-				class="btn-secondary"
-				:disabled="props.loading"
-				@click="emit('reload')"
-			>
-				Refresh Models
-			</button>
+			<div class="stt-actions">
+				<button
+					type="button"
+					class="btn-secondary"
+					:disabled="props.loading"
+					@click="emit('open-folder')"
+				>
+					Open Folder
+				</button>
+				<button
+					type="button"
+					class="btn-secondary"
+					:disabled="props.loading"
+					@click="emit('reload')"
+				>
+					Refresh Models
+				</button>
+			</div>
 		</div>
 
 		<ErrorBanner :message="props.error" />
@@ -130,6 +141,12 @@ function handleModelChange(event: Event): void {
 .stt-header h2 {
 	margin: 0;
 	font-size: 1.1rem;
+}
+
+.stt-actions {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.5rem;
 }
 
 .subtitle {
