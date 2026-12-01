@@ -1,6 +1,6 @@
 import { AppDataManager } from "../files/AppDataManager.js";
 import { CategoryMetadata, categoryMetadataSchema } from "../file-api/CategoryFileApi.js";
-import type { AiQueueFile } from "../llm/ai-queue-schema.js";
+import type { AiQueueFile, AiQueueHistoryFile, AiQueueHistoryJob } from "../llm/ai-queue-schema.js";
 import { InstanceMeta, HEADER_BLOCK_PATTERN, appendLinesToSection, formatTimelineEntry } from "../pipeline/instances/document-helpers.js";
 import { renderInstanceTemplate, renderNoteBody } from "../pipeline/instances/templates.js";
 import { InstanceFile } from "../pipeline/instances/types.js";
@@ -213,6 +213,15 @@ export class CategoryService {
 	}
 	async saveAiQueue(wid: string, cid: string, queue: AiQueueFile): Promise<void> {
 		await this.adm.category(wid, cid).saveAiQueue(queue);
+	}
+	/** Appends completed jobs to the category's history. Callers must serialize calls per category. */
+	async appendAiQueueHistory(wid: string, cid: string, completed: AiQueueHistoryJob): Promise<void> {
+		const categoryFiles = this.adm.category(wid, cid);
+		const history = (await categoryFiles.loadAiQueueHistory()) ?? { jobs: [] };
+		await categoryFiles.saveAiQueueHistory({ jobs: [...history.jobs, completed] });
+	}
+	async loadAiQueueHistory(wid: string, cid: string): Promise<AiQueueHistoryFile> {
+		return (await this.adm.category(wid, cid).loadAiQueueHistory()) ?? { jobs: [] };
 	}
 	// Template
 	async loadCategoryTemplate(wid: string, cid: string): Promise<string> {

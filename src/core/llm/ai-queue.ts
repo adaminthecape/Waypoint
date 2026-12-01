@@ -2,7 +2,7 @@ import type { App } from '../domain/AppService.js';
 import type { InstanceFile } from '../pipeline/instances/types.js';
 import { PipelineError } from '../utils/errors.js';
 import { localTimestamp } from '../utils/time.js';
-import type { AiQueueEntry, AiQueueJob } from './ai-queue-schema.js';
+import type { AiQueueEntry, AiQueueHistoryJob, AiQueueJob } from './ai-queue-schema.js';
 import { StageRunner, type AgentRuntime } from './runner.js';
 
 /** A job left in `running` by another process is requeued once it has run this long. */
@@ -25,7 +25,8 @@ function queueKey(wid: string, category: string): string {
 
 /**
  * Runs stage agents in series, one category at a time, from each category's `ai-queue.json`.
- * A job stays in the file until it succeeds. A failed job is kept with its error until it is removed.
+ * A finished job leaves the queue and is appended to the category's `ai-queue-history.json`.
+ * A failed job is kept in the queue with its error until it is removed.
  * Queues are serialized within this process only. Two processes can still run jobs from the same category at once.
  */
 export class AiQueue {
@@ -112,8 +113,8 @@ export class AiQueue {
 		while (next) {
 			const job = next;
 			try {
-				await this.runJob(wid, category, job);
-				await this.updateJobs(wid, category, (jobs) => jobs.filter((current) => current.id !== job.id));
+				const outcome = await this.runJob(wid, category, job);
+				await this.completeJob(wid, category, job, outcome);
 			} catch (err) {
 				const message = err instanceof Error ? err.message : String(err);
 				await this.updateJobs(wid, category, (jobs) =>
@@ -164,18 +165,19 @@ export class AiQueue {
 	}
 
 	/** Runs a job's stage agent, unless its instance is gone or has moved on from the stage the job was queued for. */
-	private async runJob(wid: string, category: string, job: AiQueueJob): Promise<void> {
+	private async runJob(wid: string, category: string, job: AiQueueJob): Promise<AiQueueHistoryJob['status']> {
 		const ref = await this.findCurrentRef(wid, category, job.instanceId);
 		if (ref === null) {
 			await this.skipJob(wid, category, job, 'the instance no longer exists');
-			return;
+			return 'skipped';
 		}
 		if (ref.stage !== job.stage) {
 			await this.skipJob(wid, category, job, `the instance is now in ${ref.stage}`);
-			return;
+			return 'skipped';
 		}
 		const runtime = await this.loadRuntime();
 		await new StageRunner(this.app, wid).runStageAgent(ref, runtime, job.label);
+		return 'completed';
 	}
 
 	private async findCurrentRef(wid: string, category: string, id: string): Promise<InstanceFile | null> {
@@ -195,6 +197,29 @@ export class AiQueue {
 			category,
 			id: job.instanceId,
 			notes: `skipped queued agent "${job.label}": ${reason}`,
+		});
+	}
+
+	/**
+	 * Removes a finished job from the queue and appends it to the history. Both writes happen under the lock.
+	 * The queue is written first, so a crash between the two writes loses the history entry but never runs the job again.
+	 */
+	private completeJob(
+		wid: string,
+		category: string,
+		job: AiQueueJob,
+		status: AiQueueHistoryJob['status'],
+	): Promise<void> {
+		return this.withLock(wid, category, async () => {
+			const queue = await this.app.categories().loadAiQueue(wid, category);
+			await this.app.categories().saveAiQueue(wid, category, {
+				jobs: queue.jobs.filter((current) => current.id !== job.id),
+			});
+			await this.app.categories().appendAiQueueHistory(wid, category, {
+				...job,
+				status,
+				completedAt: localTimestamp(),
+			});
 		});
 	}
 

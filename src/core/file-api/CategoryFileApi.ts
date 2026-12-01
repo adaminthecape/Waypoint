@@ -7,7 +7,7 @@ import { DEFAULT_STAGES, isValidStageName, resolveCategoryStages, Stage } from "
 import { CategoryDocuments } from "../pipeline/types.js";
 import { AgentFileApi, JsonFileApi, MarkdownFileApi } from "./FileTypeApis.js";
 import { Reminder } from "../domain/ReminderService.js";
-import { AiQueueFile, aiQueueSchema } from "../llm/ai-queue-schema.js";
+import { AiQueueFile, AiQueueHistoryFile, aiQueueHistorySchema, aiQueueSchema } from "../llm/ai-queue-schema.js";
 
 const stageNameSchema = z
 	.string()
@@ -282,6 +282,16 @@ export class CategoryFileApi {
 		const queueFileApi = new JsonFileApi<AiQueueFile>(this.crudApi, aiQueueSchema);
 		const path = PathBuilder.category.aiQueue(this.workspaceId, this.categoryId);
 		await queueFileApi.write(path, queue);
+	}
+	async loadAiQueueHistory(): Promise<AiQueueHistoryFile | null> {
+		const historyFileApi = new JsonFileApi<AiQueueHistoryFile>(this.crudApi, aiQueueHistorySchema);
+		const path = PathBuilder.category.aiQueueHistory(this.workspaceId, this.categoryId);
+		return historyFileApi.read(path);
+	}
+	async saveAiQueueHistory(history: AiQueueHistoryFile): Promise<void> {
+		const historyFileApi = new JsonFileApi<AiQueueHistoryFile>(this.crudApi, aiQueueHistorySchema);
+		const path = PathBuilder.category.aiQueueHistory(this.workspaceId, this.categoryId);
+		await historyFileApi.write(path, history);
 	}
 
 	// Category-level template

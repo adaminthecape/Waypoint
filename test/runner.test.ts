@@ -146,6 +146,29 @@ describe('stage agents', () => {
 		expect((await logAuditNotes(ws)).at(-1)).toBe('agent ok tool_calls=1 tool_errors=0');
 	});
 
+	it('moves a finished job out of the queue and into ai-queue-history.json', async () => {
+		await writeAgentFile(ws, 'garden', 'active', agentText('add_note'));
+		const server = await serve([
+			{ tool_calls: [toolCall('add_note', { text: 'Water the beds' })] },
+			{ content: 'Watering noted.' },
+		]);
+
+		const { queue, failures } = await moveWithAgent(runtime(server.host));
+
+		expect(failures).toEqual([]);
+		expect(await queue.listJobs('main', 'garden')).toEqual([]);
+		expect(await app.categories().loadAiQueueHistory('main', 'garden')).toEqual({
+			jobs: [
+				expect.objectContaining({
+					instanceId: ID,
+					stage: 'active',
+					status: 'completed',
+					completedAt: expect.any(String),
+				}),
+			],
+		});
+	});
+
 	it('skips the Remarks line when the reply contains NO_REMARK', async () => {
 		await writeAgentFile(ws, 'garden', 'active', agentText('add_note'));
 		const server = await serve([
