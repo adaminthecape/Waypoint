@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import VoiceDictationBar from '@/components/speech/VoiceDictationBar.vue';
+import { useSttState } from '@/state/sttState.js';
 
 const props = withDefaults(
 	defineProps<{
@@ -26,19 +28,58 @@ const emit = defineEmits<{
 const content = ref('');
 const openAfterCreate = ref(false);
 const contentInputRef = ref<HTMLTextAreaElement | null>(null);
+const pendingTranscript = ref('');
+
+const {
+	state: sttState,
+	loadSttSettings,
+	startRecording,
+	stopAndTranscribe,
+	cancelRecording,
+} = useSttState();
 
 watch(
 	() => props.open,
 	async (isOpen) => {
 		if (!isOpen) {
+			cancelRecording();
+			pendingTranscript.value = '';
 			return;
 		}
 		content.value = props.starterContent ?? '';
 		openAfterCreate.value = false;
+		pendingTranscript.value = '';
+		void loadSttSettings();
 		await nextTick();
 		contentInputRef.value?.focus();
 	},
 );
+
+async function handleToggleRecord(): Promise<void> {
+	if (sttState.phase === 'recording') {
+		const text = await stopAndTranscribe();
+		if (text !== null) {
+			pendingTranscript.value = text;
+		}
+	} else if (sttState.phase === 'idle') {
+		pendingTranscript.value = '';
+		await startRecording();
+	}
+}
+
+function handleAcceptTranscript(text: string): void {
+	const trimmed = text.trim();
+	if (trimmed) {
+		content.value = content.value.trim() ? `${content.value.trimEnd()}\n${trimmed}` : trimmed;
+	}
+	pendingTranscript.value = '';
+	contentInputRef.value?.focus();
+}
+
+async function handleRedoTranscript(): Promise<void> {
+	pendingTranscript.value = '';
+	await startRecording();
+}
 
 function handleSubmit(): void {
 	if (props.loading) {
@@ -63,6 +104,7 @@ onMounted(() => {
 
 onUnmounted(() => {
 	window.removeEventListener('keydown', handleKeydown);
+	cancelRecording();
 });
 </script>
 
@@ -88,6 +130,17 @@ onUnmounted(() => {
 				<ErrorBanner :message="error ?? null" />
 
 				<form class="dialog-form" @submit.prevent="handleSubmit">
+					<VoiceDictationBar
+						v-if="sttState.speechEnabled"
+						:phase="sttState.phase"
+						:transcript="pendingTranscript"
+						:disabled="loading"
+						:error="sttState.error"
+						@toggle-record="handleToggleRecord"
+						@accept="handleAcceptTranscript"
+						@redo="handleRedoTranscript"
+					/>
+
 					<label class="field">
 						<span>Content (optional)</span>
 						<textarea

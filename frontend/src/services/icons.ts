@@ -16,8 +16,10 @@ import {
 	faListCheck,
 	faPalette,
 	faPaperPlane,
+	faPlay,
 	faPlus,
 	faRotateLeft,
+	faStop,
 	faTrash,
 	faWifi,
 	faXmark,
@@ -43,8 +45,10 @@ library.add(
 	faListCheck,
 	faPalette,
 	faPaperPlane,
+	faPlay,
 	faPlus,
 	faRotateLeft,
+	faStop,
 	faTrash,
 	faWifi,
 	faXmark,
@@ -65,10 +69,12 @@ export type AppIconName =
 	| 'category'
 	| 'task'
 	| 'palette'
+	| 'play'
 	| 'plus'
 	| 'reset'
 	| 'save'
 	| 'send'
+	| 'stop'
 	| 'trash'
 	| 'wifi'
 	| 'close';
@@ -88,10 +94,12 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	category: ['fas', 'layer-group'],
 	task: ['fas', 'list-check'],
 	palette: ['fas', 'palette'],
+	play: ['fas', 'play'],
 	plus: ['fas', 'plus'],
 	reset: ['fas', 'rotate-left'],
 	save: ['fas', 'floppy-disk'],
 	send: ['fas', 'paper-plane'],
+	stop: ['fas', 'stop'],
 	trash: ['fas', 'trash'],
 	wifi: ['fas', 'wifi'],
 	close: ['fas', 'xmark'],
