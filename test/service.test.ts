@@ -84,7 +84,7 @@ describe('pipeline service', () => {
 		expect((error as PipelineError).exitCode).toBe(2);
 	});
 
-	it('keeps a created instance when its pending agent fails, and names the instance in the error', async () => {
+	it('queues the pending agent after creating an instance, and keeps the job when it fails', async () => {
 		await writeAgentFile(
 			ws,
 			'garden',
@@ -92,13 +92,37 @@ describe('pipeline service', () => {
 			'---\nname: helper\ndescription: d\ntools: []\n---\nHelp.\n',
 		);
 
-		const error = await service.createInstance('garden').catch((err: unknown) => err);
+		const created = await service.createInstance('garden');
+		const failures = await service.waitForAiQueue();
 
-		expect(error).toBeInstanceOf(PipelineError);
-		expect((error as PipelineError).message).toMatch(
-			/^Created \S+, but the pending agent failed: /,
-		);
+		expect(failures).toEqual([
+			expect.objectContaining({
+				instanceId: created.id,
+				stage: 'pending',
+				message: expect.stringMatching(/^Created \S+, but the pending agent failed: /),
+			}),
+		]);
+		expect(await service.listAiQueue('garden')).toEqual([
+			expect.objectContaining({ instanceId: created.id, status: 'failed' }),
+		]);
 		const pending = await service.listInstances({ category: 'garden', stage: 'pending' });
 		expect(pending).toHaveLength(1);
+	});
+
+	it('marks an instance as running from enqueue until its queued agent has finished', async () => {
+		let release: (agent: AgentRuntime) => void = () => {};
+		const gate = new Promise<AgentRuntime>((resolve) => {
+			release = resolve;
+		});
+		const gated = createPipelineService(serviceDeps(ws, () => gate));
+		const runningIds = async () =>
+			(await gated.listInstances({ category: 'garden' })).filter((item) => item.running).map((item) => item.id);
+
+		const created = await gated.createInstance('garden');
+
+		expect(await runningIds()).toEqual([created.id]);
+		release(unconfiguredRuntime);
+		expect(await gated.waitForAiQueue()).toEqual([]);
+		expect(await runningIds()).toEqual([]);
 	});
 });

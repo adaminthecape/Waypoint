@@ -226,16 +226,28 @@ async function run(argv: string[], loadService: () => PipelineService): Promise<
 }
 
 async function main(argv: string[]): Promise<number> {
+	const loaded: { service?: PipelineService } = {};
+	const loadService = () => (loaded.service ??= createNodeApp().service);
+	let exitCode: number;
 	try {
-		return await run(argv, () => createNodeApp().service);
+		exitCode = await run(argv, loadService);
 	} catch (err) {
 		if (err instanceof PipelineError) {
 			console.error(err.message);
-			return err.exitCode;
+			exitCode = err.exitCode;
+		} else {
+			console.error(err instanceof Error ? err.message : String(err));
+			exitCode = 1;
 		}
-		console.error(err instanceof Error ? err.message : String(err));
-		return 1;
 	}
+	if (loaded.service === undefined) {
+		return exitCode;
+	}
+	const failures = await loaded.service.waitForAiQueue();
+	for (const failure of failures) {
+		console.error(`AI agent failed for ${failure.instanceId} (${failure.stage}): ${failure.message}`);
+	}
+	return failures.length > 0 ? 1 : exitCode;
 }
 
 process.exitCode = await main(process.argv.slice(2));

@@ -2,6 +2,7 @@ import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { z } from 'zod';
 import { NO_REMARK, type AgentRuntime } from '../src/core/llm/runner.js';
 import { createRegistry, defineTool, type ToolRegistry } from '../src/core/llm/tools/index.js';
+import { AiQueue } from '../src/core/llm/ai-queue.js';
 import { transitionInstance } from '../src/core/pipeline/transitions.js';
 import { startFakeOllama, type FakeOllama, type Script } from './fake-ollama.js';
 import {
@@ -69,6 +70,13 @@ function runtime(host: string, overrides: Partial<AgentRuntime> = {}): AgentRunt
 	};
 }
 
+/** Moves the instance and runs its queued stage agent. Returns the queue and the jobs that failed. */
+async function moveWithAgent(agent: AgentRuntime, target = 'active') {
+	const queue = new AiQueue(app, async () => agent);
+	await transitionInstance(app, 'main', ID, target, { queue });
+	return { queue, failures: await queue.waitForIdle() };
+}
+
 function agentText(tools: string): string {
 	return [
 		'---',
@@ -102,9 +110,11 @@ describe('stage agents', () => {
 	it('does nothing when the category has no agent for the stage', async () => {
 		const server = await serve([]);
 
-		const result = await transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host) });
+		const queue = new AiQueue(app, async () => runtime(server.host));
+		const result = await transitionInstance(app, 'main', ID, 'active', { queue });
 
 		expect(result.to).toBe('active');
+		expect(await queue.waitForIdle()).toEqual([]);
 		expect(server.requests).toHaveLength(0);
 		expect(await logAuditNotes(ws)).toEqual(['created', 'moved from=pending to=active']);
 	});
@@ -116,7 +126,7 @@ describe('stage agents', () => {
 			{ content: 'Watering noted.' },
 		]);
 
-		await transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host) });
+		await moveWithAgent(runtime(server.host));
 
 		expect(saved).toEqual(['Water the beds']);
 		expect(server.requests).toHaveLength(2);
@@ -143,7 +153,7 @@ describe('stage agents', () => {
 			{ content: `This is an example reply ${NO_REMARK}` },
 		]);
 
-		await transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host) });
+		await moveWithAgent(runtime(server.host));
 
 		expect(saved).toEqual(['Water the beds']);
 		expect((await app.instances().loadInstance('main', 'garden', 'active', ID))?.doc?.getText() ?? '').not.toContain('## Remarks');
@@ -157,7 +167,7 @@ describe('stage agents', () => {
 			{ content: 'Carrying on.' },
 		]);
 
-		await transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host) });
+		await moveWithAgent(runtime(server.host));
 
 		expect(saved).toEqual([]);
 		expect(server.requests[1].messages.find((m) => m.role === 'tool')?.content).toContain(
@@ -173,7 +183,7 @@ describe('stage agents', () => {
 			{ content: 'Fixed.' },
 		]);
 
-		await transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host) });
+		await moveWithAgent(runtime(server.host));
 
 		expect(saved).toEqual([]);
 		expect(server.requests[1].messages.find((m) => m.role === 'tool')?.content).toContain(
@@ -189,7 +199,7 @@ describe('stage agents', () => {
 			{ content: 'Retrying later.' },
 		]);
 
-		await transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host) });
+		await moveWithAgent(runtime(server.host));
 
 		expect(saved).toEqual([]);
 		expect(server.requests[1].messages.find((m) => m.role === 'tool')?.content).toContain(
@@ -203,11 +213,14 @@ describe('stage agents', () => {
 		const closed = await startFakeOllama([]);
 		await closed.close();
 
-		await expect(
-			transitionInstance(app, 'main', ID, 'active', { agents: runtime(closed.host) }),
-		).rejects.toThrow('but the active agent failed: Cannot reach the AI provider');
+		const { queue, failures } = await moveWithAgent(runtime(closed.host));
 
+		expect(failures).toHaveLength(1);
+		expect(failures[0].message).toContain('but the active agent failed: Cannot reach the AI provider');
 		expect(await app.instances().loadInstance('main', 'garden', 'active', ID)).toBeDefined();
+		expect(await queue.listJobs('main', 'garden')).toEqual([
+			expect.objectContaining({ instanceId: ID, stage: 'active', status: 'failed' }),
+		]);
 		expect((await logAuditNotes(ws)).at(-1)).toMatch(/^agent error: Cannot reach the AI provider/);
 	});
 
@@ -215,9 +228,9 @@ describe('stage agents', () => {
 		await writeAgentFile(ws, 'garden', 'active', agentText('add_note'));
 		const server = await serve([]);
 
-		await expect(
-			transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host, { apiKey: '' }) }),
-		).rejects.toThrow('AI integration "ollama" is missing an API key');
+		const { failures } = await moveWithAgent(runtime(server.host, { apiKey: '' }));
+
+		expect(failures[0]?.message).toContain('AI integration "ollama" is missing an API key');
 
 		expect(await app.instances().loadInstance('main', 'garden', 'active', ID)).toBeDefined();
 	});
@@ -226,9 +239,9 @@ describe('stage agents', () => {
 		await writeAgentFile(ws, 'garden', 'active', agentText('add_note'));
 		const server = await serve(['hang']);
 
-		await expect(
-			transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host, { timeoutMs: 100 }) }),
-		).rejects.toThrow('The AI provider did not respond within 100 ms');
+		const { failures } = await moveWithAgent(runtime(server.host, { timeoutMs: 100 }));
+
+		expect(failures[0]?.message).toContain('The AI provider did not respond within 100 ms');
 
 		expect((await logAuditNotes(ws)).at(-1)).toBe(
 			'agent error: The AI provider did not respond within 100 ms.',
@@ -242,11 +255,9 @@ describe('stage agents', () => {
 			{ tool_calls: [toolCall('add_note', { text: 'b' })] },
 		]);
 
-		await expect(
-			transitionInstance(app, 'main', ID, 'active', {
-				agents: runtime(server.host, { maxIterations: 2 }),
-			}),
-		).rejects.toThrow('Stopped after 2 iterations without a final reply.');
+		const { failures } = await moveWithAgent(runtime(server.host, { maxIterations: 2 }));
+
+		expect(failures[0]?.message).toContain('Stopped after 2 iterations without a final reply.');
 
 		expect(server.requests).toHaveLength(2);
 		expect(saved).toEqual(['a', 'b']);
@@ -256,11 +267,47 @@ describe('stage agents', () => {
 		await writeAgentFile(ws, 'garden', 'active', agentText('missing_tool'));
 		const server = await serve([]);
 
-		await expect(
-			transitionInstance(app, 'main', ID, 'active', { agents: runtime(server.host) }),
-		).rejects.toThrow('lists unknown tool "missing_tool"');
+		const { failures } = await moveWithAgent(runtime(server.host));
+
+		expect(failures[0]?.message).toContain('lists unknown tool "missing_tool"');
 
 		expect(server.requests).toHaveLength(0);
 		expect((await logAuditNotes(ws)).at(-1)).toMatch(/^agent error: /);
 	});
 });
+
+describe('AI queue', () => {
+	it('runs queued stage agents one at a time, in the order they were queued', async () => {
+		await writeAgentFile(ws, 'garden', 'pending', agentText(''));
+		const second = await app.categories().createInstance('main', 'garden', new Date(2026, 0, 2, 9, 31, 0));
+		const server = await serve([{ content: 'First.' }, { content: 'Second.' }]);
+		const queue = new AiQueue(app, async () => runtime(server.host));
+
+		await queue.enqueueStageAgent('main', await app.instances().findInstanceRef('main', 'garden', ID), 'first');
+		await queue.enqueueStageAgent('main', second, 'second');
+
+		expect(await queue.waitForIdle()).toEqual([]);
+		expect(server.requests).toHaveLength(2);
+		expect(server.requests[0].messages[1].content).toContain(ID);
+		expect(server.requests[1].messages[1].content).toContain(second.id);
+		expect(await queue.listJobs('main', 'garden')).toEqual([]);
+	});
+
+	it('skips a queued agent whose instance has moved on from the stage it was queued for', async () => {
+		await writeAgentFile(ws, 'garden', 'pending', agentText(''));
+		const server = await serve([]);
+		const queue = new AiQueue(app, async () => runtime(server.host));
+		const queuedRef = await app.instances().findInstanceRef('main', 'garden', ID);
+		await transitionInstance(app, 'main', ID, 'active');
+
+		await queue.enqueueStageAgent('main', queuedRef, 'Stale');
+
+		expect(await queue.waitForIdle()).toEqual([]);
+		expect(server.requests).toHaveLength(0);
+		expect(await queue.listJobs('main', 'garden')).toEqual([]);
+		expect((await logAuditNotes(ws)).at(-1)).toBe(
+			'skipped queued agent "Stale": the instance is now in active',
+		);
+	});
+});
+

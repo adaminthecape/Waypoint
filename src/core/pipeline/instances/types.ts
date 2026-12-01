@@ -17,3 +17,6 @@ export interface InstanceSummary {
 	intent: string;
 	content: string;
 }
+
+/** An instance summary, with `running` set while its category's queue holds a stage agent job for it. */
+export type InstanceListing = InstanceSummary & { running: boolean };

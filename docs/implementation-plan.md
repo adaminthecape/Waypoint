@@ -419,7 +419,7 @@ Agent calls run inside the request, so `POST /api/instances` and the transition 
 | Module                        | Responsibility                                                                                                                                   |
 | ----------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------ |
 | `cli.ts`                      | Parse args and usage checks, call the pipeline service, print results, map errors to exit codes                                                  |
-| `service/pipeline-service.ts` | `createPipelineService`: validated operations (create category and instance, list, transition) with no argv, console, or HTTP. Runs stage agents |
+| `service/pipeline-service.ts` | `createPipelineService`: validated operations (create category and instance, list, transition) with no argv, console, or HTTP. Queues stage agents per category |
 | `service/default.ts`          | `createDefaultPipelineService`: wires the selected workspace and agent settings into the service                                                 |
 | `api/app.ts`                  | `createApiApp(service)`: Express routes, zod request parsing, and the kind-to-HTTP-status mapping. No business logic                             |
 | `api/server.ts`               | Entry point for `npm run api`: builds the default service and listens on `API_HOST`:`API_PORT`                                                   |
@@ -471,7 +471,7 @@ Each phase ends with `npm test` and `npm run typecheck` passing.
 
 ### Phase 4 – Agents and Ollama runner
 
-- All AI logic lives in `src/llm/`: `agents.ts` (front matter parsing, missing file returns `null`), `openai.ts` (the only module that imports `openai`), `runner.ts`, and `tools/index.ts`. Transitions and the CLI reach the model only through `runStageAgent` in `llm/runner.ts`.
+- All AI logic lives in `src/llm/`: `agents.ts` (front matter parsing, missing file returns `null`), `openai.ts` (the only module that imports `openai`), `runner.ts`, and `tools/index.ts`. Transitions and the CLI reach the model only through `AiQueue` in `llm/ai-queue.ts`, which runs `StageRunner.runStageAgent` in `llm/runner.ts` one job at a time from each category's `ai-queue.json`.
 - Tests against a fake OpenAI-compatible server (`POST /v1/chat/completions`) on an ephemeral port (`node:http`):
   - missing agent: no request made, no audit line
   - tool-call round trip: fake returns a tool call, runner executes it, sends the tool result, and stops on a text reply

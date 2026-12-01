@@ -1,6 +1,6 @@
-import { computed, readonly, ref } from 'vue';
+import { computed, readonly, ref, watch } from 'vue';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
-import type { InstanceFile, InstanceSummary } from '@core/pipeline/instances/types.js';
+import type { InstanceFile, InstanceListing } from '@core/pipeline/instances/types.js';
 import {
 	resolveAllowedTransitions,
 	resolveCategoryStages,
@@ -10,22 +10,25 @@ import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
 import { createAsyncRunner, toErrorMessage } from '@/state/asyncState.js';
 import { loadCategoryInstances } from '@/state/sidebarState.js';
 
+const RUNNING_POLL_INTERVAL_MS = 2000;
+
 const activeWorkspaceId = ref('');
 const activeCategoryId = ref('');
 const metadata = ref<CategoryMetadata | null>(null);
-const instances = ref<InstanceSummary[]>([]);
+const instances = ref<InstanceListing[]>([]);
 const focusedTaskId = ref<string | null>(null);
 const actionBusy = ref(false);
 const actionError = ref<string | null>(null);
 const runner = createAsyncRunner();
 const createTaskRunner = createAsyncRunner();
+let runningPollTimer: ReturnType<typeof setTimeout> | null = null;
 
 const stages = computed<readonly Stage[]>(() => resolveCategoryStages(metadata.value));
 const stageColors = computed<Record<string, string>>(() => ({
 	...(metadata.value?.stageColors ?? {}),
 }));
 const starterContent = computed(() => metadata.value?.starterContent ?? '');
-const focusedTask = computed<InstanceSummary | null>(() => {
+const focusedTask = computed<InstanceListing | null>(() => {
 	if (!focusedTaskId.value) {
 		return null;
 	}
@@ -53,6 +56,51 @@ export function clearCategoryOverview(): void {
 	runner.clearError();
 }
 
+/**
+ * Lists the category's instances through the pipeline service, which includes the `running` flag
+ * from the category's AI queue.
+ */
+async function fetchBoardInstances(categoryId: string): Promise<InstanceListing[]> {
+	const { service } = await getTauriApp();
+	return service.listInstances({ category: categoryId });
+}
+
+function stopRunningPoll(): void {
+	if (runningPollTimer) {
+		clearTimeout(runningPollTimer);
+		runningPollTimer = null;
+	}
+}
+
+/** Re-fetches the board while any instance is queued or running, so its badge clears when the job ends. */
+function scheduleRunningPoll(): void {
+	stopRunningPoll();
+	if (!instances.value.some((item) => item.running)) {
+		return;
+	}
+	runningPollTimer = setTimeout(() => {
+		runningPollTimer = null;
+		void pollRunningBoard();
+	}, RUNNING_POLL_INTERVAL_MS);
+}
+
+async function pollRunningBoard(): Promise<void> {
+	const cid = activeCategoryId.value;
+	if (!cid) {
+		return;
+	}
+	try {
+		const items = await fetchBoardInstances(cid);
+		if (activeCategoryId.value === cid) {
+			instances.value = items;
+		}
+	} catch {
+		scheduleRunningPoll();
+	}
+}
+
+watch(instances, scheduleRunningPoll);
+
 /** Loads category metadata and all task instances for the category overview board. */
 export async function loadCategoryOverview(workspaceId: string, categoryId: string): Promise<void> {
 	if (!workspaceId || !categoryId) {
@@ -72,7 +120,7 @@ export async function loadCategoryOverview(workspaceId: string, categoryId: stri
 		const app = await getCoreApp();
 		const [meta, items] = await Promise.all([
 			app.categories().loadCategoryMetadata(workspaceId, categoryId),
-			app.instances().listInstances(workspaceId, categoryId),
+			fetchBoardInstances(categoryId),
 		]);
 		metadata.value = meta;
 		instances.value = items;
@@ -128,16 +176,15 @@ export async function transitionFocusedTask(targetStage: Stage): Promise<boolean
 	actionBusy.value = true;
 	actionError.value = null;
 	try {
-		const { app, service } = await getTauriApp();
+		const { service } = await getTauriApp();
 		await service.transitionInstance(current.id, targetStage, { category: cid });
-		instances.value = await app.instances().listInstances(wid, cid);
+		instances.value = await fetchBoardInstances(cid);
 		void loadCategoryInstances(wid, cid);
 		return true;
 	} catch (err) {
 		actionError.value = toErrorMessage(err);
 		try {
-			const app = await getCoreApp();
-			instances.value = await app.instances().listInstances(wid, cid);
+			instances.value = await fetchBoardInstances(cid);
 			void loadCategoryInstances(wid, cid);
 		} catch {
 			// Preserve the primary transition error.
@@ -162,7 +209,7 @@ export async function createTask(content?: string): Promise<InstanceFile | null>
 		const instance = trimmed
 			? await app.categories().createNote(wid, cid, content!)
 			: await app.categories().createInstance(wid, cid);
-		instances.value = await app.instances().listInstances(wid, cid);
+		instances.value = await fetchBoardInstances(cid);
 		focusedTaskId.value = instance.id;
 		void loadCategoryInstances(wid, cid);
 		return instance;
@@ -184,7 +231,7 @@ export async function deleteFocusedTask(): Promise<boolean> {
 		const app = await getCoreApp();
 		await app.instances().removeInstance(wid, cid, current.stage, current.id);
 		focusedTaskId.value = null;
-		instances.value = await app.instances().listInstances(wid, cid);
+		instances.value = await fetchBoardInstances(cid);
 		void loadCategoryInstances(wid, cid);
 		return true;
 	} catch (err) {

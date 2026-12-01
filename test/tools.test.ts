@@ -3,6 +3,7 @@ import { writeFile } from 'node:fs/promises';
 import { join } from 'node:path';
 import { TOOL_REGISTRY, type ToolContext } from '../src/core/llm/tools/index.js';
 import { type AgentRuntime } from '../src/core/llm/runner.js';
+import { AiQueue } from '../src/core/llm/ai-queue.js';
 import { transitionInstance } from '../src/core/pipeline/transitions.js';
 import { startFakeOllama, type FakeOllama } from './fake-ollama.js';
 import { createTempWorkspace, getApp, removeWorkspace, workspaceRoot, writeAgentFile } from './helpers.js';
@@ -345,7 +346,9 @@ describe('stage agent using the tool registry', () => {
 			tools: TOOL_REGISTRY,
 		};
 
-		await transitionInstance(app, 'main', ID, 'active', { agents: runtime });
+		const queue = new AiQueue(app, async () => runtime);
+		await transitionInstance(app, 'main', ID, 'active', { queue });
+		expect(await queue.waitForIdle()).toEqual([]);
 
 		const instance = await app.instances().loadInstance('main', 'garden', 'active', ID);
 		const text = instance?.doc?.getText() ?? '';

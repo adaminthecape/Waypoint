@@ -8,6 +8,8 @@ import {
 import type { WorkspaceRegistry } from '../config/workspace-config.js';
 import { transitionInstance, type TransitionResult } from '../pipeline/transitions.js';
 import { AgentOrchestrator } from '../llm/orchestrator.js';
+import { AiQueue, type AiQueueFailure } from '../llm/ai-queue.js';
+import type { AiQueueJob } from '../llm/ai-queue-schema.js';
 import {
 	type AgentRuntime,
 	type ReasoningSummary,
@@ -19,7 +21,7 @@ import { openAiLlmClient, type LlmClient } from '../llm/openai.js';
 import { choiceList, DEFAULT_PROVIDERS, FALLBACK_MODELS } from './catalog.js';
 import { PipelineError, formatZodIssues } from '../utils/errors.js';
 import { assertCategoryName, DEFAULT_STAGES, resolveCategoryStages, Stage } from '../pipeline/utils.js';
-import { InstanceFile, InstanceSummary } from '../pipeline/instances/types.js';
+import { InstanceFile, InstanceListing, InstanceSummary } from '../pipeline/instances/types.js';
 import { App } from '../domain/AppService.js';
 import { CategoryMetadata, categoryMetadataSchema } from '../file-api/CategoryFileApi.js';
 
@@ -89,7 +91,11 @@ export interface PipelineService {
 	createInstance(category: string): Promise<InstanceFile>;
 	createNote(input: { category: string; text: string }): Promise<InstanceFile>;
 	appendToInstance(input: { category: string; id: string; text: string }): Promise<void>;
-	listInstances(options?: ListOptions): Promise<InstanceSummary[]>;
+	listInstances(options?: ListOptions): Promise<InstanceListing[]>;
+	/** The stage agent jobs queued or running for a category, in the order they were enqueued. */
+	listAiQueue(category: string): Promise<AiQueueJob[]>;
+	/** Resolves once every queued stage agent has run. Returns the jobs that failed, which stay in the queue. */
+	waitForAiQueue(): Promise<AiQueueFailure[]>;
 	/** The full Markdown of one instance file, with its current stage. */
 	getInstanceFile(input: { category: string; id: string }): Promise<{ stage: Stage; text: string }>;
 	transitionInstance(
@@ -145,6 +151,7 @@ export function createPipelineService({
 }: PipelineServiceDeps): PipelineService {
 	// Resolved per operation so settings work without a selected workspace.
 	const workspace = () => workspaces.getWorkspaceFileApi();
+	const queue = new AiQueue(app, loadAgents);
 	// The selected provider's model ids. Throws if the provider has no base URL or cannot be reached.
 	const providerModels = async (): Promise<string[]> => {
 		const settings = await config.getAgentSettings();
@@ -221,7 +228,7 @@ export function createPipelineService({
 			assertCategoryName(category);
 			const wid = await this.wid();
 			const created = await app.categories().createInstance(wid, category);
-			await new AgentOrchestrator(app, wid).runStageAgent(created, await loadAgents(), `Created ${created.id}`);
+			await queue.enqueueStageAgent(wid, created, `Created ${created.id}`);
 			return created;
 		},
 
@@ -230,7 +237,7 @@ export function createPipelineService({
 			const text = requireText(input.text, 'Note');
 			const wid = await this.wid();
 			const created = await app.categories().createNote(wid, input.category, text);
-			await new AgentOrchestrator(app, wid).runStageAgent(created, await loadAgents(), `Created ${created.id}`);
+			await queue.enqueueStageAgent(wid, created, `Created ${created.id}`);
 			return created;
 		},
 
@@ -269,14 +276,32 @@ export function createPipelineService({
 					);
 				}
 			}
-			return app.instances().listInstances(wid, options.category, options.stage);
+			const instances = await app.instances().listInstances(wid, options.category, options.stage);
+			const activeByCategory = new Map<string, Set<string>>();
+			for (const category of new Set(instances.map((instance) => instance.category))) {
+				activeByCategory.set(category, await queue.activeInstanceIds(wid, category));
+			}
+			return instances.map((instance) => ({
+				...instance,
+				running: activeByCategory.get(instance.category)?.has(instance.id) ?? false,
+			}));
+		},
+
+		async listAiQueue(category) {
+			assertCategoryName(category);
+			const wid = await this.wid();
+			return queue.listJobs(wid, category);
+		},
+
+		async waitForAiQueue() {
+			return queue.waitForIdle();
 		},
 
 		async transitionInstance(id, target, options = {}) {
 			const wid = await this.wid();
 			return transitionInstance(app, wid, id, target, {
 				category: options.category,
-				agents: await loadAgents(),
+				queue,
 			});
 		},
 

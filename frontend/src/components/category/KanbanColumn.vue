@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted, ref } from 'vue';
-import type { InstanceSummary } from '@core/pipeline/instances/types.js';
+import type { InstanceListing } from '@core/pipeline/instances/types.js';
 import type { Stage } from '@core/pipeline/utils.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import KanbanCard from '@/components/category/KanbanCard.vue';
@@ -19,7 +19,7 @@ const PRESET_COLORS = [
 const props = withDefaults(
 	defineProps<{
 		stage: Stage;
-		instances: readonly InstanceSummary[];
+		instances: readonly InstanceListing[];
 		focusedTaskId: string | null;
 		color?: string;
 		busy?: boolean;

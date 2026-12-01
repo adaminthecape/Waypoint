@@ -1,6 +1,5 @@
 import { type Stage } from './utils.js';
-import { AgentOrchestrator } from '../llm/orchestrator.js';
-import type { AgentRuntime } from '../llm/runner.js';
+import type { AiQueue } from '../llm/ai-queue.js';
 import type { App } from '../domain/AppService.js';
 
 export const COMMAND_TARGETS = {
@@ -21,7 +20,8 @@ export interface TransitionResult {
 
 export interface TransitionOptions {
 	category?: string;
-	agents?: AgentRuntime;
+	/** When given, the destination stage's agent is queued to run after the move. */
+	queue?: AiQueue;
 }
 
 export async function transitionInstance(
@@ -35,9 +35,8 @@ export async function transitionInstance(
 	const from = instance.stage;
 	const moved = await app.instances().moveInstance(wid, instance, target);
 
-	if (options.agents) {
-		const orchestrator = new AgentOrchestrator(app, wid);
-		await orchestrator.runStageAgent(moved, options.agents, `Moved ${instance.id} to ${target}`);
+	if (options.queue) {
+		await options.queue.enqueueStageAgent(wid, moved, `Moved ${instance.id} to ${target}`);
 	}
 
 	return { id: moved.id, category: moved.category, from, to: moved.stage };

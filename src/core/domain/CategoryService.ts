@@ -1,5 +1,6 @@
 import { AppDataManager } from "../files/AppDataManager.js";
 import { CategoryMetadata, categoryMetadataSchema } from "../file-api/CategoryFileApi.js";
+import type { AiQueueFile } from "../llm/ai-queue-schema.js";
 import { InstanceMeta, HEADER_BLOCK_PATTERN, appendLinesToSection, formatTimelineEntry } from "../pipeline/instances/document-helpers.js";
 import { renderInstanceTemplate, renderNoteBody } from "../pipeline/instances/templates.js";
 import { InstanceFile } from "../pipeline/instances/types.js";
@@ -205,6 +206,13 @@ export class CategoryService {
 			await this.adm.workspace(wid).provisionCategoryStages(cid, parsed.data.stages);
 		}
 		return parsed.data;
+	}
+	// AI stage agent queue
+	async loadAiQueue(wid: string, cid: string): Promise<AiQueueFile> {
+		return (await this.adm.category(wid, cid).loadAiQueue()) ?? { jobs: [] };
+	}
+	async saveAiQueue(wid: string, cid: string, queue: AiQueueFile): Promise<void> {
+		await this.adm.category(wid, cid).saveAiQueue(queue);
 	}
 	// Template
 	async loadCategoryTemplate(wid: string, cid: string): Promise<string> {

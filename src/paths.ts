@@ -10,6 +10,7 @@ import { FileSystemPath } from "./types.js";
  * - `<ws>/categories/<cat>/data.json`: The data file for the specified category.
  * - `<ws>/categories/<cat>/metadata.json`: The metadata file for the specified category.
  * - `<ws>/categories/<cat>/reminders.json`: The reminders file for the specified category.
+ * - `<ws>/categories/<cat>/ai-queue.json`: The queue of pending and failed AI stage agent jobs for the specified category.
  * - `<ws>/categories/<cat>/agents/<agent>.md`: The agent Markdown file for the specified agent within the category.
  * - `<ws>/categories/<cat>/inbox/<stage>/<item>.md`: The inbox item Markdown file for the specified stage within the category.
  */
@@ -105,6 +106,15 @@ class CategoryPathBuilder {
 			workspace,
 			category,
 			name: 'reminders',
+			type: 'json'
+		};
+	}
+	static aiQueue(workspace: string, category: string): FileSystemPath {
+		return {
+			scope: 'category',
+			workspace,
+			category,
+			name: 'ai-queue',
 			type: 'json'
 		};
 	}

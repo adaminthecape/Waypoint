@@ -7,6 +7,7 @@ import { DEFAULT_STAGES, isValidStageName, resolveCategoryStages, Stage } from "
 import { CategoryDocuments } from "../pipeline/types.js";
 import { AgentFileApi, JsonFileApi, MarkdownFileApi } from "./FileTypeApis.js";
 import { Reminder } from "../domain/ReminderService.js";
+import { AiQueueFile, aiQueueSchema } from "../llm/ai-queue-schema.js";
 
 const stageNameSchema = z
 	.string()
@@ -269,6 +270,18 @@ export class CategoryFileApi {
 			const merged = { reminders: [...existing.reminders, ...reminders] };
 			await remindersFileApi.write(path, merged);
 		}
+	}
+
+	// Category-level AI stage agent queue
+	async loadAiQueue(): Promise<AiQueueFile | null> {
+		const queueFileApi = new JsonFileApi<AiQueueFile>(this.crudApi, aiQueueSchema);
+		const path = PathBuilder.category.aiQueue(this.workspaceId, this.categoryId);
+		return queueFileApi.read(path);
+	}
+	async saveAiQueue(queue: AiQueueFile): Promise<void> {
+		const queueFileApi = new JsonFileApi<AiQueueFile>(this.crudApi, aiQueueSchema);
+		const path = PathBuilder.category.aiQueue(this.workspaceId, this.categoryId);
+		await queueFileApi.write(path, queue);
 	}
 
 	// Category-level template

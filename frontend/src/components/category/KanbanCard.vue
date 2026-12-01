@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import type { InstanceSummary } from '@core/pipeline/instances/types.js';
+import type { InstanceListing } from '@core/pipeline/instances/types.js';
 import TaskContentLabel from '@/components/common/TaskContentLabel.vue';
 
 defineProps<{
-	instance: InstanceSummary;
+	instance: InstanceListing;
 	focused: boolean;
 	accentColor?: string;
 }>();
@@ -31,6 +31,10 @@ const emit = defineEmits<{
 		<p v-if="instance.intent" class="card-intent">{{ instance.intent }}</p>
 		<div class="card-meta">
 			<code class="card-id">{{ instance.id }}</code>
+			<span v-if="instance.running" class="card-running" role="status">
+				<span class="card-running-dot" aria-hidden="true"></span>
+				Running
+			</span>
 		</div>
 	</div>
 </template>
@@ -93,5 +97,30 @@ const emit = defineEmits<{
 	font-size: 0.7rem;
 	padding: 0.1rem 0.35rem;
 	opacity: 0.8;
+}
+
+.card-running {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.3rem;
+	font-size: 0.7rem;
+	padding: 0.1rem 0.4rem;
+	border-radius: 999px;
+	color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 12%, transparent);
+}
+
+.card-running-dot {
+	width: 0.4rem;
+	height: 0.4rem;
+	border-radius: 50%;
+	background: currentColor;
+	animation: card-running-pulse 1.2s ease-in-out infinite;
+}
+
+@keyframes card-running-pulse {
+	50% {
+		opacity: 0.25;
+	}
 }
 </style>

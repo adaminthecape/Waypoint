@@ -1,14 +1,13 @@
 import type { App } from '../domain/AppService.js';
 import type { ChatHistoryTurn } from '../pipeline/chat-history.js';
-import type { InstanceFile } from '../pipeline/instances/types.js';
 import { ChatAgent, type ChatInput } from './chat.js';
-import { StageRunner, type AgentRuntime } from './runner.js';
+import type { AgentRuntime } from './runner.js';
 
 export type ChatWithInstanceInput = Omit<ChatInput, 'history'>;
 
 /**
- * Runs agent work for one workspace: stage agents after a move, and chat turns with saved history.
- * Storage goes through App. The conversation mechanics stay in StageRunner and ChatAgent.
+ * Runs chat turns for one workspace, with saved history. Stage agents run through AiQueue.
+ * Storage goes through App. The conversation mechanics stay in ChatAgent.
  */
 export class AgentOrchestrator {
 	private app: App;
@@ -17,11 +16,6 @@ export class AgentOrchestrator {
 	constructor(app: App, wid: string) {
 		this.app = app;
 		this.wid = wid;
-	}
-
-	/** Runs the stage agent for an instance that has just been moved or created. */
-	async runStageAgent(ref: InstanceFile, runtime: AgentRuntime, done: string): Promise<void> {
-		return new StageRunner(this.app, this.wid).runStageAgent(ref, runtime, done);
 	}
 
 	/** Sends one message in an instance's chat, with its saved history, and saves the new turns. */

@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { computed } from 'vue';
-import type { InstanceSummary } from '@core/pipeline/instances/types.js';
+import type { InstanceListing } from '@core/pipeline/instances/types.js';
 import type { Stage } from '@core/pipeline/utils.js';
 import KanbanColumn from '@/components/category/KanbanColumn.vue';
 
 const props = withDefaults(
 	defineProps<{
 		stages: readonly Stage[];
-		instances: readonly InstanceSummary[];
+		instances: readonly InstanceListing[];
 		focusedTaskId: string | null;
 		stageColors?: Readonly<Record<string, string>>;
 		busy?: boolean;
@@ -26,7 +26,7 @@ const emit = defineEmits<{
 }>();
 
 const instancesByStage = computed(() => {
-	const grouped: Record<string, InstanceSummary[]> = {};
+	const grouped: Record<string, InstanceListing[]> = {};
 	for (const stage of props.stages) {
 		grouped[stage] = [];
 	}
