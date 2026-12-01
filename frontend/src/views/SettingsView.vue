@@ -12,6 +12,7 @@ import ThemePresetPicker from '@/components/theme/ThemePresetPicker.vue';
 import ThemeColorEditor from '@/components/theme/ThemeColorEditor.vue';
 import LanTransferSettings from '@/components/lan-transfer/LanTransferSettings.vue';
 import AiQueueSettingsLink from '@/components/settings/AiQueueSettingsLink.vue';
+import SttSettings from '@/components/settings/SttSettings.vue';
 import {
 	useAppState,
 	type IntegrationPayload,
@@ -19,6 +20,7 @@ import {
 	type NewWorkspaceInput,
 } from '@/state/appState.js';
 import { useNavigationState } from '@/state/navigationState.js';
+import { useSttState } from '@/state/sttState.js';
 import { useThemeState } from '@/state/themeState.js';
 
 const emit = defineEmits<{
@@ -42,6 +44,15 @@ const {
 const { openWorkspaceSettings, navigateTo } = useNavigationState();
 
 const {
+	state: sttState,
+	loadSttSettings,
+	setSpeechEnabled,
+	selectSttModel,
+	startRecording,
+	stopAndTranscribe,
+} = useSttState();
+
+const {
 	presets,
 	resolvedTheme,
 	activePresetName,
@@ -58,6 +69,7 @@ const hasThemeOverrides = computed(() => Object.keys(colorOverrides.value).lengt
 onMounted(() => {
 	const load = !state.initialized ? initializeAppState() : loadAppSettings();
 	void load.then(() => refreshIntegrationSecrets());
+	void loadSttSettings();
 });
 
 async function handleAddWorkspace(payload: NewWorkspaceInput): Promise<void> {
@@ -102,6 +114,14 @@ function handleClearColor(key: ThemeColorKey): void {
 
 function handleResetTheme(): void {
 	void resetTheme();
+}
+
+function handleToggleSttRecord(): void {
+	if (sttState.phase === 'recording') {
+		void stopAndTranscribe();
+	} else if (sttState.phase === 'idle') {
+		void startRecording();
+	}
 }
 </script>
 
@@ -155,6 +175,20 @@ function handleResetTheme(): void {
 		</section>
 
 		<LanTransferSettings />
+
+		<SttSettings
+			:speech-enabled="sttState.speechEnabled"
+			:selected-model="sttState.selectedModel"
+			:models="sttState.models"
+			:phase="sttState.phase"
+			:loading="sttState.loading"
+			:error="sttState.error"
+			:last-transcript="sttState.lastTranscript"
+			@toggle-speech="setSpeechEnabled"
+			@select-model="selectSttModel"
+			@reload="loadSttSettings"
+			@toggle-test-record="handleToggleSttRecord"
+		/>
 
 		<AiQueueSettingsLink @open="navigateTo('ai-queue')" />
 

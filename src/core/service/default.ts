@@ -4,6 +4,7 @@ import type { WorkspaceRegistry } from '../config/workspace-config.js';
 import type { LlmClient } from '../llm/openai.js';
 import type { AgentRuntime } from '../llm/runner.js';
 import { TOOL_REGISTRY } from '../llm/tools/index.js';
+import type { SttClient } from '../ports.js';
 import { createPipelineService, type PipelineService } from './pipeline-service.js';
 import { DataAccessLayer } from '../../types.js';
 import { AppDataManager } from '../files/AppDataManager.js';
@@ -13,6 +14,7 @@ export interface AppServices {
 	config: AppConfigStore;
 	workspaces: WorkspaceRegistry;
 	llm?: LlmClient;
+	stt?: SttClient;
 }
 
 /**
@@ -33,5 +35,6 @@ export function createDefaultPipelineService(services: AppServices): PipelineSer
 		loadAgents: loadAgentRuntime,
 		app,
 		llm: services.llm,
+		stt: services.stt,
 	});
 }

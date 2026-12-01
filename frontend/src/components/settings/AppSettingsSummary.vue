@@ -32,6 +32,10 @@ defineProps<{
 					<dt>Speech Enabled</dt>
 					<dd><code>{{ String(settings.speech_enabled ?? false) }}</code></dd>
 				</div>
+				<div>
+					<dt>STT Model</dt>
+					<dd><code>{{ settings.stt_model ?? 'auto' }}</code></dd>
+				</div>
 			</dl>
 
 			<details class="raw-json">

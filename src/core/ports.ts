@@ -73,3 +73,27 @@ export interface FolderInspector {
 	/** True if a probe file can be created and removed in the folder. */
 	isWritable(folder: string): Promise<boolean>;
 }
+
+export interface SttModelInfo {
+	/** Model identifier (e.g. filename or model key such as `"ggml-tiny.en.bin"`). */
+	id: string;
+	/** Human-readable display name. */
+	name: string;
+	/** File size in bytes, if known. */
+	sizeBytes?: number;
+}
+
+export interface SttTranscribeOptions {
+	/** Override the configured STT model for this call. */
+	model?: string;
+	/** Optional BCP-47 / Whisper language code (e.g. `"en"`, `"auto"`). */
+	language?: string;
+}
+
+/** Platform-provided speech-to-text engine (e.g. whisper-rs in Tauri, sherpa-onnx in Node). */
+export interface SttClient {
+	/** Transcribes 16 kHz mono float32 PCM samples into text. */
+	transcribe(samples: Float32Array, options?: SttTranscribeOptions): Promise<string>;
+	/** Lists available STT models on the host. */
+	listModels(): Promise<SttModelInfo[]>;
+}

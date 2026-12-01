@@ -1,0 +1,129 @@
+import { reactive } from 'vue';
+import type { SttModelInfo } from '@core/ports.js';
+import { getTauriApp } from '@/services/tauriApp.js';
+import { startAudioRecording, type AudioRecording } from '@/services/audioRecorder.js';
+
+export type SttPhase = 'idle' | 'recording' | 'transcribing';
+
+export interface SttStateData {
+	speechEnabled: boolean;
+	selectedModel: string;
+	models: SttModelInfo[];
+	phase: SttPhase;
+	loading: boolean;
+	error: string | null;
+	lastTranscript: string;
+}
+
+const state = reactive<SttStateData>({
+	speechEnabled: true,
+	selectedModel: '',
+	models: [],
+	phase: 'idle',
+	loading: false,
+	error: null,
+	lastTranscript: '',
+});
+
+let activeRecording: AudioRecording | null = null;
+
+function formatError(err: unknown): string {
+	return err instanceof Error ? err.message : String(err);
+}
+
+export function useSttState() {
+	async function loadSttSettings(): Promise<void> {
+		state.loading = true;
+		state.error = null;
+		try {
+			const { service } = await getTauriApp();
+			const [settings, models] = await Promise.all([
+				service.getSettings(),
+				service.listSttModels(),
+			]);
+			state.speechEnabled = settings.speechEnabled;
+			state.selectedModel = settings.sttModel ?? '';
+			state.models = models;
+		} catch (err) {
+			state.error = formatError(err);
+		} finally {
+			state.loading = false;
+		}
+	}
+
+	async function setSpeechEnabled(enabled: boolean): Promise<void> {
+		state.error = null;
+		try {
+			const { service } = await getTauriApp();
+			await service.setSpeechEnabled(enabled);
+			state.speechEnabled = enabled;
+		} catch (err) {
+			state.error = formatError(err);
+		}
+	}
+
+	async function selectSttModel(modelId: string): Promise<void> {
+		state.error = null;
+		try {
+			const { service } = await getTauriApp();
+			await service.setSttModel(modelId);
+			state.selectedModel = modelId;
+		} catch (err) {
+			state.error = formatError(err);
+		}
+	}
+
+	async function startRecording(): Promise<void> {
+		if (state.phase !== 'idle') return;
+		state.error = null;
+		try {
+			activeRecording = await startAudioRecording();
+			state.phase = 'recording';
+		} catch (err) {
+			activeRecording = null;
+			state.phase = 'idle';
+			state.error = formatError(err);
+		}
+	}
+
+	async function stopAndTranscribe(modelOverride?: string): Promise<string | null> {
+		if (state.phase !== 'recording' || !activeRecording) return null;
+		const recording = activeRecording;
+		activeRecording = null;
+		state.phase = 'transcribing';
+		state.error = null;
+		try {
+			const samples = await recording.stop();
+			const { service } = await getTauriApp();
+			const transcript = await service.transcribeAudio(
+				samples,
+				modelOverride ? { model: modelOverride } : undefined,
+			);
+			state.lastTranscript = transcript;
+			return transcript;
+		} catch (err) {
+			state.error = formatError(err);
+			return null;
+		} finally {
+			state.phase = 'idle';
+		}
+	}
+
+	function cancelRecording(): void {
+		if (activeRecording) {
+			activeRecording.cancel();
+			activeRecording = null;
+		}
+		state.phase = 'idle';
+	}
+
+	return {
+		state,
+		loadSttSettings,
+		setSpeechEnabled,
+		selectSttModel,
+		startRecording,
+		stopAndTranscribe,
+		cancelRecording,
+	};
+}

@@ -18,6 +18,7 @@ import {
 import { assertThinkingLevel, type ThinkingLevel } from '../llm/thinking.js';
 import type { ChatHistoryTurn } from '../pipeline/chat-history.js';
 import { openAiLlmClient, type LlmClient } from '../llm/openai.js';
+import type { SttClient, SttModelInfo, SttTranscribeOptions } from '../ports.js';
 import { choiceList, DEFAULT_PROVIDERS, FALLBACK_MODELS } from './catalog.js';
 import { PipelineError, formatZodIssues } from '../utils/errors.js';
 import { assertCategoryName, DEFAULT_STAGES, resolveCategoryStages, Stage } from '../pipeline/utils.js';
@@ -31,6 +32,7 @@ export interface PipelineServiceDeps {
 	loadAgents: () => Promise<AgentRuntime>;
 	app: App;
 	llm?: LlmClient;
+	stt?: SttClient;
 }
 
 export interface ListOptions {
@@ -48,6 +50,7 @@ export interface SettingsSummary {
 	provider: string;
 	model: string;
 	speechEnabled: boolean;
+	sttModel?: string;
 	thinking: ThinkingLevel;
 	voice: VoiceSettings;
 }
@@ -123,6 +126,9 @@ export interface PipelineService {
 	setVoiceSpeaker(speaker: string): Promise<void>;
 	setVoiceSpeed(speed: number): Promise<void>;
 	setSpeechEnabled(enabled: boolean): Promise<void>;
+	setSttModel(model: string): Promise<void>;
+	listSttModels(): Promise<SttModelInfo[]>;
+	transcribeAudio(samples: Float32Array, options?: SttTranscribeOptions): Promise<string>;
 	setThinkingLevel(level: unknown): Promise<void>;
 	/** Model ids offered by the configured provider. Throws if the provider cannot be reached. */
 	listModels(): Promise<string[]>;
@@ -150,6 +156,7 @@ export function createPipelineService({
 	loadAgents,
 	app,
 	llm = openAiLlmClient,
+	stt,
 }: PipelineServiceDeps): PipelineService {
 	// Resolved per operation so settings work without a selected workspace.
 	const workspace = () => workspaces.getWorkspaceFileApi();
@@ -358,6 +365,7 @@ export function createPipelineService({
 				provider: agent.provider,
 				model: agent.model,
 				speechEnabled: app.speech_enabled ?? true,
+				sttModel: AppVoiceSettings.sttModelOf(app),
 				thinking: agent.thinking,
 				voice: AppVoiceSettings.voiceSettingsOf(app),
 			};
@@ -385,6 +393,27 @@ export function createPipelineService({
 
 		async setSpeechEnabled(enabled) {
 			await config.update((app) => AppVoiceSettings.setSpeechEnabled(app, enabled));
+		},
+
+		async setSttModel(model) {
+			await config.update((app) => AppVoiceSettings.setSttModel(app, model));
+		},
+
+		async listSttModels() {
+			if (!stt) return [];
+			return stt.listModels();
+		},
+
+		async transcribeAudio(samples, options) {
+			if (!stt) {
+				throw new PipelineError('Speech-to-text is not available on this platform.');
+			}
+			const current = await config.get();
+			if (current.speech_enabled === false) {
+				throw new PipelineError('Speech is disabled in settings.', 'invalid');
+			}
+			const model = options?.model ?? AppVoiceSettings.sttModelOf(current);
+			return stt.transcribe(samples, { ...options, model });
 		},
 
 		async listModels() {

@@ -10,6 +10,7 @@ import { EnvCredentialStore } from './env/env.js';
 import { NodeFileSystem } from './fs/NodeFileSystem.js';
 import { FileSettingsStore } from './fs/FileSettingsStore.js';
 import { createSpeech, type SpeechEngine } from './speech/index.js';
+import { createNodeSttClient } from './speech/stt.js';
 
 export interface NodeApp {
 	service: PipelineService;
@@ -36,8 +37,14 @@ export function createNodeApp(): NodeApp {
 		},
 	});
 	const workspaces = new WorkspaceRegistry(config, dal);
-	const speech = createSpeech(join(appRoot, 'models'), () => config.getVoiceSettings());
-	const service = createDefaultPipelineService({ dal, config, workspaces });
+	const modelsDir = join(appRoot, 'models');
+	const speech = createSpeech(modelsDir, () => config.getVoiceSettings());
+	const service = createDefaultPipelineService({
+		dal,
+		config,
+		workspaces,
+		stt: createNodeSttClient(modelsDir),
+	});
 	return {
 		service,
 		speech,

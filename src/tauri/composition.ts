@@ -11,6 +11,7 @@ import { AppDataManager } from '../core/files/AppDataManager.js';
 import { TauriSettingsStore } from './fs/settings.js';
 import { TauriFolderInspector } from './fs/folders.js';
 import { TauriLlmClient } from './llm/client.js';
+import { TauriSttClient } from './speech/client.js';
 import { appDataDir } from '@tauri-apps/api/path';
 
 export interface TauriApp {
@@ -38,6 +39,7 @@ export async function createTauriApp(): Promise<TauriApp> {
 		config,
 		workspaces,
 		llm: new TauriLlmClient(),
+		stt: new TauriSttClient(),
 	});
 	const adm = new AppDataManager(dal);
 	const app = new App(adm);

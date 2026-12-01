@@ -1,0 +1,202 @@
+<script setup lang="ts">
+import type { SttModelInfo } from '@core/ports.js';
+import type { SttPhase } from '@/state/sttState.js';
+import ErrorBanner from '@/components/common/ErrorBanner.vue';
+
+const props = defineProps<{
+	speechEnabled: boolean;
+	selectedModel: string;
+	models: SttModelInfo[];
+	phase: SttPhase;
+	loading: boolean;
+	error: string | null;
+	lastTranscript: string;
+}>();
+
+const emit = defineEmits<{
+	'toggle-speech': [enabled: boolean];
+	'select-model': [modelId: string];
+	reload: [];
+	'toggle-test-record': [];
+}>();
+
+function formatSize(bytes?: number): string {
+	if (!bytes) return '';
+	const mb = bytes / (1024 * 1024);
+	return ` (${mb.toFixed(1)} MB)`;
+}
+
+function handleToggleSpeech(event: Event): void {
+	const checked = (event.target as HTMLInputElement).checked;
+	emit('toggle-speech', checked);
+}
+
+function handleModelChange(event: Event): void {
+	const value = (event.target as HTMLSelectElement).value;
+	if (value) {
+		emit('select-model', value);
+	}
+}
+</script>
+
+<template>
+	<section class="stt-card" aria-labelledby="stt-settings-heading">
+		<div class="stt-header">
+			<div>
+				<h2 id="stt-settings-heading">Speech-to-Text (Whisper)</h2>
+				<p class="subtitle">
+					Select a GGML Whisper model from <code>models/whisper/</code> in your app data folder and test microphone input.
+				</p>
+			</div>
+			<button
+				type="button"
+				class="btn-secondary"
+				:disabled="props.loading"
+				@click="emit('reload')"
+			>
+				Refresh Models
+			</button>
+		</div>
+
+		<ErrorBanner :message="props.error" />
+
+		<label class="toggle-row">
+			<input
+				type="checkbox"
+				:checked="props.speechEnabled"
+				:disabled="props.loading"
+				@change="handleToggleSpeech"
+			/>
+			<span>Enable speech features</span>
+		</label>
+
+		<div class="model-row">
+			<label for="stt-model-select">Voice Model</label>
+			<select
+				id="stt-model-select"
+				:value="props.selectedModel"
+				:disabled="!props.speechEnabled || props.loading || props.models.length === 0"
+				@change="handleModelChange"
+			>
+				<option v-if="props.models.length === 0" value="">
+					No .bin models found
+				</option>
+				<option v-else-if="!props.selectedModel" value="">
+					Auto (default)
+				</option>
+				<option v-for="model in props.models" :key="model.id" :value="model.id">
+					{{ model.name }}{{ formatSize(model.sizeBytes) }}
+				</option>
+			</select>
+		</div>
+
+		<div class="test-row">
+			<button
+				type="button"
+				class="btn-primary"
+				:disabled="!props.speechEnabled || props.phase === 'transcribing' || props.models.length === 0"
+				@click="emit('toggle-test-record')"
+			>
+				<span v-if="props.phase === 'recording'">Stop &amp; Transcribe</span>
+				<span v-else-if="props.phase === 'transcribing'">Transcribing…</span>
+				<span v-else>Test Microphone</span>
+			</button>
+			<span v-if="props.lastTranscript" class="transcript-preview">
+				“{{ props.lastTranscript }}”
+			</span>
+		</div>
+	</section>
+</template>
+
+<style scoped>
+.stt-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.85rem;
+	padding: 1rem;
+	border: 1px solid var(--border);
+	border-radius: 8px;
+	text-align: left;
+}
+
+.stt-header {
+	display: flex;
+	flex-wrap: wrap;
+	justify-content: space-between;
+	align-items: flex-start;
+	gap: 0.75rem;
+}
+
+.stt-header h2 {
+	margin: 0;
+	font-size: 1.1rem;
+}
+
+.subtitle {
+	margin: 0.2rem 0 0;
+	font-size: 0.85rem;
+}
+
+.toggle-row {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.5rem;
+	font-size: 0.9rem;
+	cursor: pointer;
+}
+
+.model-row {
+	display: flex;
+	flex-direction: column;
+	gap: 0.35rem;
+}
+
+.model-row label {
+	font-size: 0.85rem;
+	color: var(--text-h);
+}
+
+.model-row select {
+	max-width: 360px;
+	padding: 0.45rem 0.6rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+}
+
+.test-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.75rem;
+}
+
+.transcript-preview {
+	font-size: 0.9rem;
+	color: var(--text-h);
+	background: var(--code-bg);
+	padding: 0.35rem 0.6rem;
+	border-radius: 6px;
+}
+
+.btn-primary,
+.btn-secondary {
+	padding: 0.45rem 0.85rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	cursor: pointer;
+	font-size: 0.85rem;
+}
+
+.btn-primary {
+	border-color: var(--accent-border);
+}
+
+button:disabled {
+	opacity: 0.55;
+	cursor: default;
+}
+</style>

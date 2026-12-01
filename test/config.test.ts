@@ -98,6 +98,8 @@ describe('settings edits', () => {
 		expect(() => AppVoiceSettings.setVoiceSpeaker(base, 'nobody')).toThrow('Unknown voice "nobody".');
 		expect(AppVoiceSettings.setVoiceSpeed(base, 1.25).voice).toEqual({ speed: 1.25 });
 		expect(() => AppVoiceSettings.setVoiceSpeed(base, Number.NaN)).toThrow(/Voice speed must be between/);
+		expect(AppVoiceSettings.setSttModel(base, ' ggml-base.en.bin ').stt_model).toBe('ggml-base.en.bin');
+		expect(() => AppVoiceSettings.setSttModel(base, '   ')).toThrow('STT model name cannot be empty.');
 		expect(AppSettings.setThinkingLevel(base, false).thinking).toBe(false);
 		expect(() => AppSettings.setThinkingLevel(base, 'extreme')).toThrow(/Unknown thinking level/);
 	});

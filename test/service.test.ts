@@ -141,3 +141,42 @@ describe('pipeline service', () => {
 		]);
 	});
 });
+
+describe('speech-to-text integration', () => {
+	it('throws when no STT engine is configured and returns empty model list', async () => {
+		await expect(service.listSttModels()).resolves.toEqual([]);
+		await expect(service.transcribeAudio(new Float32Array([0, 0]))).rejects.toThrow(
+			'Speech-to-text is not available on this platform.',
+		);
+	});
+
+	it('passes configured stt_model and respects speechEnabled', async () => {
+		const calls: Array<{ length: number; model?: string }> = [];
+		const sttService = createPipelineService({
+			...serviceDeps(ws, async () => unconfiguredRuntime),
+			stt: {
+				async listModels() {
+					return [
+						{ id: 'ggml-tiny.en.bin', name: 'Tiny (EN)' },
+						{ id: 'ggml-base.en.bin', name: 'Base (EN)' },
+					];
+				},
+				async transcribe(samples, options) {
+					calls.push({ length: samples.length, model: options?.model });
+					return `heard ${options?.model ?? 'default'}`;
+				},
+			},
+		});
+
+		await sttService.setSttModel('ggml-base.en.bin');
+		expect((await sttService.getSettings()).sttModel).toBe('ggml-base.en.bin');
+		expect(await sttService.listSttModels()).toHaveLength(2);
+		expect(await sttService.transcribeAudio(new Float32Array(160))).toBe('heard ggml-base.en.bin');
+		expect(calls).toEqual([{ length: 160, model: 'ggml-base.en.bin' }]);
+
+		await sttService.setSpeechEnabled(false);
+		await expect(sttService.transcribeAudio(new Float32Array(160))).rejects.toThrow(
+			'Speech is disabled in settings.',
+		);
+	});
+});

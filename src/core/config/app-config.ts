@@ -47,6 +47,7 @@ const sharedFields = {
 	selected_workspace: z.string().trim().optional(),
 	lan_transfer_enabled: z.boolean().optional(),
 	speech_enabled: z.boolean().optional(),
+	stt_model: z.string().min(1).optional(),
 	thinking: z.union([z.literal(false), z.enum(NAMED_THINKING_LEVELS)]).optional(),
 	voice: z
 		.strictObject({
@@ -248,6 +249,18 @@ export class AppVoiceSettings {
 
 	static setSpeechEnabled(config: AppConfig, enabled: boolean): AppConfig {
 		return { ...config, speech_enabled: enabled };
+	}
+
+	static setSttModel(config: AppConfig, model: string): AppConfig {
+		const trimmed = model.trim();
+		if (trimmed === '') {
+			throw new PipelineError('STT model name cannot be empty.', 'invalid');
+		}
+		return { ...config, stt_model: trimmed };
+	}
+
+	static sttModelOf(config: AppConfig): string | undefined {
+		return config.stt_model;
 	}
 
 	/** Voice settings from the config, with defaults for any missing keys. */

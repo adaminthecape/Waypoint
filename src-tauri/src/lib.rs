@@ -1,4 +1,5 @@
 mod lan_transfer;
+mod stt;
 
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
@@ -377,6 +378,7 @@ pub fn run() {
             Ok(())
         })
         .manage(lan_transfer::LanTransferState::new())
+        .manage(stt::SttState::new())
         .plugin(tauri_plugin_fs::init())
         .invoke_handler(tauri::generate_handler![
             get_env_var,
@@ -391,7 +393,9 @@ pub fn run() {
             lan_transfer::lan_stop_waiting,
             lan_transfer::lan_scan_devices,
             lan_transfer::lan_send_bundle,
-            lan_transfer::lan_report_import_result
+            lan_transfer::lan_report_import_result,
+            stt::stt_list_models,
+            stt::stt_transcribe
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");
