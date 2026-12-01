@@ -18,3 +18,5 @@ export const aiQueueSchema = z.object({
 
 export type AiQueueJob = z.infer<typeof aiQueueJobSchema>;
 export type AiQueueFile = z.infer<typeof aiQueueSchema>;
+/** A queued job together with the category whose queue holds it. */
+export type AiQueueEntry = AiQueueJob & { category: string };

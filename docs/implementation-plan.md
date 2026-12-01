@@ -471,8 +471,7 @@ Each phase ends with `npm test` and `npm run typecheck` passing.
 
 ### Phase 4 – Agents and Ollama runner
 
-- All AI logic lives in `src/llm/`: `agents.ts` (front matter parsing, missing file returns `null`), `openai.ts` (the only module that imports `openai`), `runner.ts`, and `tools/index.ts`. Transitions and the CLI reach the model only through `AiQueue` in `llm/ai-queue.ts`, which runs `StageRunner.runStageAgent` in `llm/runner.ts` one job at a time from each category's `ai-queue.json`.
-- Tests against a fake OpenAI-compatible server (`POST /v1/chat/completions`) on an ephemeral port (`node:http`):
+- All AI logic lives in `src/llm/`: `agents.ts` (front matter parsing, missing file returns `null`), `openai.ts` (the only module that imports `openai`), `runner.ts`, and `tools/index.ts`. Transitions and the CLI reach the model only through `AiQueue` in `llm/ai-queue.ts`, which runs `StageRunner.runStageAgent` in `llm/runner.ts` one job at a time from each category's `ai-queue.json`. The Settings page links to an "AI Queue" page (`GET /api/ai-queue`, or `PipelineService.listAllAiQueues`) that lists queued, running, and failed jobs across all categories, polled every 2 seconds while open.- Tests against a fake OpenAI-compatible server (`POST /v1/chat/completions`) on an ephemeral port (`node:http`):
   - missing agent: no request made, no audit line
   - tool-call round trip: fake returns a tool call, runner executes it, sends the tool result, and stops on a text reply
   - tool not in front matter: rejected and reported to the model

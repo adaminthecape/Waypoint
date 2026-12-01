@@ -9,6 +9,7 @@ import SettingsView from '@/views/SettingsView.vue';
 import WorkspaceSettingsView from '@/views/WorkspaceSettingsView.vue';
 import CategorySettingsView from '@/views/CategorySettingsView.vue';
 import LanTransferView from '@/views/LanTransferView.vue';
+import AiQueueView from '@/views/AiQueueView.vue';
 import { useAppState } from '@/state/appState.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useNavigationState } from '@/state/navigationState.js';
@@ -144,6 +145,10 @@ function handleOpenSettings(): void {
 			<LanTransferView
 				v-else-if="activeView === 'lan-transfer'"
 				@back="navigateTo('dashboard')"
+			/>
+			<AiQueueView
+				v-else-if="activeView === 'ai-queue'"
+				@back="navigateTo('settings')"
 			/>
 			<SettingsView
 				v-else

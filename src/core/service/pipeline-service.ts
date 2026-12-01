@@ -9,7 +9,7 @@ import type { WorkspaceRegistry } from '../config/workspace-config.js';
 import { transitionInstance, type TransitionResult } from '../pipeline/transitions.js';
 import { AgentOrchestrator } from '../llm/orchestrator.js';
 import { AiQueue, type AiQueueFailure } from '../llm/ai-queue.js';
-import type { AiQueueJob } from '../llm/ai-queue-schema.js';
+import type { AiQueueEntry, AiQueueJob } from '../llm/ai-queue-schema.js';
 import {
 	type AgentRuntime,
 	type ReasoningSummary,
@@ -94,6 +94,8 @@ export interface PipelineService {
 	listInstances(options?: ListOptions): Promise<InstanceListing[]>;
 	/** The stage agent jobs queued or running for a category, in the order they were enqueued. */
 	listAiQueue(category: string): Promise<AiQueueJob[]>;
+	/** The stage agent jobs queued or running in every category, oldest first. */
+	listAllAiQueues(): Promise<AiQueueEntry[]>;
 	/** Resolves once every queued stage agent has run. Returns the jobs that failed, which stay in the queue. */
 	waitForAiQueue(): Promise<AiQueueFailure[]>;
 	/** The full Markdown of one instance file, with its current stage. */
@@ -291,6 +293,11 @@ export function createPipelineService({
 			assertCategoryName(category);
 			const wid = await this.wid();
 			return queue.listJobs(wid, category);
+		},
+
+		async listAllAiQueues() {
+			const wid = await this.wid();
+			return queue.listAllJobs(wid);
 		},
 
 		async waitForAiQueue() {

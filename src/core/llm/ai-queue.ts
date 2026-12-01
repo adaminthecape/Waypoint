@@ -2,7 +2,7 @@ import type { App } from '../domain/AppService.js';
 import type { InstanceFile } from '../pipeline/instances/types.js';
 import { PipelineError } from '../utils/errors.js';
 import { localTimestamp } from '../utils/time.js';
-import type { AiQueueJob } from './ai-queue-schema.js';
+import type { AiQueueEntry, AiQueueJob } from './ai-queue-schema.js';
 import { StageRunner, type AgentRuntime } from './runner.js';
 
 /** A job left in `running` by another process is requeued once it has run this long. */
@@ -61,6 +61,17 @@ export class AiQueue {
 	/** The jobs in a category's queue, in the order they were enqueued. */
 	async listJobs(wid: string, category: string): Promise<AiQueueJob[]> {
 		return (await this.app.categories().loadAiQueue(wid, category)).jobs;
+	}
+
+	/** The jobs in every category's queue, oldest first. */
+	async listAllJobs(wid: string): Promise<AiQueueEntry[]> {
+		const categories = await this.app.listCategoryNames(wid);
+		const entries = await Promise.all(
+			categories.map(async (category) =>
+				(await this.listJobs(wid, category)).map((job): AiQueueEntry => ({ ...job, category })),
+			),
+		);
+		return entries.flat().sort((a, b) => Date.parse(a.enqueuedAt) - Date.parse(b.enqueuedAt));
 	}
 
 	/** The ids of instances in a category that have a queued or running job. */

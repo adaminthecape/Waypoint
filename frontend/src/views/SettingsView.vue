@@ -11,6 +11,7 @@ import AppSettingsSummary from '@/components/settings/AppSettingsSummary.vue';
 import ThemePresetPicker from '@/components/theme/ThemePresetPicker.vue';
 import ThemeColorEditor from '@/components/theme/ThemeColorEditor.vue';
 import LanTransferSettings from '@/components/lan-transfer/LanTransferSettings.vue';
+import AiQueueSettingsLink from '@/components/settings/AiQueueSettingsLink.vue';
 import {
 	useAppState,
 	type IntegrationPayload,
@@ -38,7 +39,7 @@ const {
 	refreshIntegrationSecrets,
 } = useAppState();
 
-const { openWorkspaceSettings } = useNavigationState();
+const { openWorkspaceSettings, navigateTo } = useNavigationState();
 
 const {
 	presets,
@@ -154,6 +155,8 @@ function handleResetTheme(): void {
 		</section>
 
 		<LanTransferSettings />
+
+		<AiQueueSettingsLink @open="navigateTo('ai-queue')" />
 
 		<section class="flex flex-col gap-5 rounded-lg border border-border p-4 text-left" aria-labelledby="theme-section-heading">
 			<div class="flex flex-wrap items-center justify-between gap-3">

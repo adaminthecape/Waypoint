@@ -125,4 +125,19 @@ describe('pipeline service', () => {
 		expect(await gated.waitForAiQueue()).toEqual([]);
 		expect(await runningIds()).toEqual([]);
 	});
+
+	it('lists the queued jobs of every category in one list, tagged with their category', async () => {
+		await addCategory(ws, 'shed', 'Shed');
+		const agent = '---\nname: helper\ndescription: d\ntools: []\n---\nHelp.\n';
+		await writeAgentFile(ws, 'garden', 'pending', agent);
+		await writeAgentFile(ws, 'shed', 'pending', agent);
+		const garden = await service.createInstance('garden');
+		const shed = await service.createInstance('shed');
+		await service.waitForAiQueue();
+
+		expect(await service.listAllAiQueues()).toEqual([
+			expect.objectContaining({ category: 'garden', instanceId: garden.id, status: 'failed' }),
+			expect.objectContaining({ category: 'shed', instanceId: shed.id, status: 'failed' }),
+		]);
+	});
 });

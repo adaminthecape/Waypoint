@@ -118,6 +118,10 @@ export function createApiApp(service: PipelineService, options: ApiOptions): exp
 		res.json(await service.listAiQueue(req.params.name));
 	});
 
+	app.get('/api/ai-queue', async (_req, res) => {
+		res.json(await service.listAllAiQueues());
+	});
+
 	app.put('/api/categories/:name/template', async (req, res) => {
 		await service.updateCategoryTemplate(req.params.name, parse(templateBody, req.body).template);
 		res.status(204).end();

@@ -204,11 +204,11 @@ export async function createTask(content?: string): Promise<InstanceFile | null>
 		return null;
 	}
 	const created = await createTaskRunner.run(async () => {
-		const app = await getCoreApp();
+		const { service } = await getTauriApp();
 		const trimmed = content?.trim() ?? '';
 		const instance = trimmed
-			? await app.categories().createNote(wid, cid, content!)
-			: await app.categories().createInstance(wid, cid);
+			? await service.createNote({ category: cid, text: content! })
+			: await service.createInstance(cid);
 		instances.value = await fetchBoardInstances(cid);
 		focusedTaskId.value = instance.id;
 		void loadCategoryInstances(wid, cid);
