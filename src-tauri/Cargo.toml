@@ -30,3 +30,10 @@ mdns-sd = "0.22.0"
 rand = "0.10.4"
 tokio = { version = "1.54.1", features = ["net", "io-util", "sync", "time", "rt", "macros"] }
 whisper-rs = "0.16.0"
+
+# Optimize math dependencies even in debug/dev mode
+[profile.dev.package.whisper-rs]
+opt-level = 3
+
+[profile.dev.package.egui] # if applicable, or any underlying C bindings
+opt-level = 3
