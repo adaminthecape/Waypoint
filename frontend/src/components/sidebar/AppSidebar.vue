@@ -1,26 +1,46 @@
 <script setup lang="ts">
-import type { WorkspaceConfig } from '@core/config/app-config.js';
+import type { Integration, WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { ActiveView } from '@/state/navigationState.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import SidebarAiPicker from '@/components/sidebar/SidebarAiPicker.vue';
 import SidebarWorkspaceItem from '@/components/sidebar/SidebarWorkspaceItem.vue';
 
-defineProps<{
-	open: boolean;
-	activeView: ActiveView;
-	workspaces: Record<string, WorkspaceConfig>;
-	highlightedWorkspaceId: string | null;
-	highlightedCategoryKey: string | null;
-	highlightedTaskKey: string | null;
-	expandedWorkspaceIds: readonly string[];
-	expandedCategoryKeys: readonly string[];
-	workspaceCategories: Record<string, readonly CategoryMetadata[]>;
-	loadingWorkspaces: Record<string, boolean>;
-	categoryInstances: Record<string, readonly InstanceSummary[]>;
-	loadingCategories: Record<string, boolean>;
-	lanTransferEnabled?: boolean;
-}>();
+withDefaults(
+	defineProps<{
+		open: boolean;
+		activeView: ActiveView;
+		workspaces: Record<string, WorkspaceConfig>;
+		highlightedWorkspaceId: string | null;
+		highlightedCategoryKey: string | null;
+		highlightedTaskKey: string | null;
+		expandedWorkspaceIds: readonly string[];
+		expandedCategoryKeys: readonly string[];
+		workspaceCategories: Record<string, readonly CategoryMetadata[]>;
+		loadingWorkspaces: Record<string, boolean>;
+		categoryInstances: Record<string, readonly InstanceSummary[]>;
+		loadingCategories: Record<string, boolean>;
+		lanTransferEnabled?: boolean;
+		integrations?: Record<string, Integration>;
+		selectedIntegrationId?: string | null;
+		selectedModel?: string;
+		availableModels?: readonly string[];
+		modelsLoading?: boolean;
+		modelsFallbackReason?: string | null;
+		aiSelectionDisabled?: boolean;
+	}>(),
+	{
+		lanTransferEnabled: false,
+		integrations: () => ({}),
+		selectedIntegrationId: null,
+		selectedModel: '',
+		availableModels: () => [],
+		modelsLoading: false,
+		modelsFallbackReason: null,
+		aiSelectionDisabled: false,
+	},
+);
 
 const emit = defineEmits<{
 	close: [];
@@ -29,6 +49,9 @@ const emit = defineEmits<{
 	toggleCategory: [workspaceId: string, categoryId: string];
 	selectCategory: [workspaceId: string, categoryId: string];
 	selectTask: [workspaceId: string, categoryId: string, taskId: string];
+	selectIntegration: [id: string];
+	selectModel: [model: string];
+	refreshModels: [];
 	openSettings: [];
 	openLanTransfer: [];
 }>();
@@ -85,6 +108,18 @@ const emit = defineEmits<{
 			</div>
 
 			<footer class="sidebar-footer">
+				<SidebarAiPicker
+					:integrations="integrations"
+					:selected-integration-id="selectedIntegrationId"
+					:selected-model="selectedModel"
+					:models="availableModels"
+					:models-loading="modelsLoading"
+					:models-fallback-reason="modelsFallbackReason"
+					:disabled="aiSelectionDisabled"
+					@select-integration="(id) => emit('selectIntegration', id)"
+					@select-model="(model) => emit('selectModel', model)"
+					@refresh-models="emit('refreshModels')"
+				/>
 				<button
 					v-if="lanTransferEnabled"
 					type="button"

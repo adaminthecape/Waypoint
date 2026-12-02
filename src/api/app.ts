@@ -141,9 +141,17 @@ export function createApiApp(service: PipelineService, options: ApiOptions): exp
 		res.status(204).end();
 	});
 
+	app.get('/api/settings/providers', async (_req, res) => {
+		res.json(await service.listProviders());
+	});
+
 	app.put('/api/settings/provider', async (req, res) => {
 		await service.setProvider(parse(providerBody, req.body).name);
 		res.status(204).end();
+	});
+
+	app.get('/api/settings/models', async (_req, res) => {
+		res.json(await service.modelChoices());
 	});
 
 	app.put('/api/settings/model', async (req, res) => {

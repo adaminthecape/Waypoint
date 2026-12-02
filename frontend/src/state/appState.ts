@@ -22,8 +22,10 @@ import {
 import {
 	addIntegration,
 	refreshIntegrationSecrets,
+	refreshModels,
 	removeIntegration,
 	selectIntegration,
+	setIntegrationModel,
 	updateIntegration,
 	useIntegrationState,
 	type IntegrationPayload,
@@ -96,6 +98,10 @@ export function useAppState() {
 		categories: categoryState.categories,
 		integrations: integrationState.integrations,
 		selectedIntegrationId: integrationState.selectedIntegrationId,
+		selectedModel: integrationState.selectedModel,
+		availableModels: integrationState.availableModels,
+		modelsLoading: integrationState.modelsLoading,
+		modelsFallbackReason: integrationState.modelsFallbackReason,
 		configuredSecrets: integrationState.configuredSecrets,
 	});
 
@@ -112,6 +118,8 @@ export function useAppState() {
 		addCategory: (cid: string, documents?: Partial<CategoryDocuments>) =>
 			addCategory(cid, documents),
 		selectIntegration,
+		setIntegrationModel,
+		refreshModels,
 		addIntegration,
 		updateIntegration,
 		removeIntegration,

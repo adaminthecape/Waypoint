@@ -137,8 +137,7 @@ fn format_reqwest_error(err: &reqwest::Error, base_url: &str, timeout_ms: u64) -
 
 #[tauri::command]
 async fn llm_list_models(request: LlmListModelsRequest) -> Result<Vec<String>, String> {
-    let api_key = resolve_secret_value(&request.api_key_ref)?
-        .ok_or_else(|| format!("Missing API key for credential ref \"{}\".", request.api_key_ref))?;
+    let api_key = resolve_secret_value(&request.api_key_ref)?;
     let base = request.base_url.trim_end_matches('/');
     let url = format!("{}/models", base);
     let client = reqwest::Client::builder()
@@ -146,9 +145,11 @@ async fn llm_list_models(request: LlmListModelsRequest) -> Result<Vec<String>, S
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
 
-    let response = client
-        .get(&url)
-        .bearer_auth(api_key)
+    let mut req = client.get(&url);
+    if let Some(key) = api_key {
+        req = req.bearer_auth(key);
+    }
+    let response = req
         .send()
         .await
         .map_err(|e| format_reqwest_error(&e, &request.base_url, request.timeout_ms))?;

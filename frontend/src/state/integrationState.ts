@@ -1,12 +1,13 @@
-import { computed, readonly, ref } from 'vue';
-import type { AppConfig, Integration } from '@core/config/app-config.js';
+import { computed, readonly, ref, watch } from 'vue';
+import { AppSettings, type AppConfig, type Integration } from '@core/config/app-config.js';
 import { deleteSecret, hasSecret, setSecret } from '@tauri/env/env.js';
+import { getTauriApp } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
 	saveAppSettings,
 	useSettingsState,
 } from '@/state/settingsState.js';
-import { createAsyncRunner } from '@/state/asyncState.js';
+import { createAsyncRunner, toErrorMessage } from '@/state/asyncState.js';
 
 export interface IntegrationPayload extends Integration {
 	apiKey?: string;
@@ -19,6 +20,63 @@ export interface NewIntegrationInput extends IntegrationPayload {
 
 const runner = createAsyncRunner();
 const configuredSecrets = ref<Record<string, boolean>>({});
+const availableModels = ref<string[]>([]);
+const modelsLoading = ref(false);
+const modelsFallbackReason = ref<string | null>(null);
+let modelsRequestId = 0;
+let modelsWatcherStarted = false;
+
+/** Fetches available models for the currently selected AI integration. */
+export async function refreshModels(): Promise<void> {
+	const { settings } = useSettingsState();
+	const selectedId = settings.value?.selected_integration;
+	if (!selectedId || !settings.value?.integrations[selectedId]) {
+		modelsRequestId++;
+		availableModels.value = [];
+		modelsFallbackReason.value = null;
+		modelsLoading.value = false;
+		return;
+	}
+
+	const requestId = ++modelsRequestId;
+	modelsLoading.value = true;
+	modelsFallbackReason.value = null;
+	try {
+		const { service } = await getTauriApp();
+		const choices = await service.modelChoices();
+		if (requestId !== modelsRequestId) {
+			return;
+		}
+		availableModels.value = choices.models;
+		modelsFallbackReason.value = choices.reason ?? null;
+	} catch (err) {
+		if (requestId !== modelsRequestId) {
+			return;
+		}
+		const fallbackModel = settings.value?.integrations[selectedId]?.model;
+		availableModels.value = fallbackModel ? [fallbackModel] : [];
+		modelsFallbackReason.value = toErrorMessage(err);
+	} finally {
+		if (requestId === modelsRequestId) {
+			modelsLoading.value = false;
+		}
+	}
+}
+
+function ensureModelsWatcher(): void {
+	if (modelsWatcherStarted) {
+		return;
+	}
+	modelsWatcherStarted = true;
+	const { settings } = useSettingsState();
+	watch(
+		() => settings.value?.selected_integration,
+		() => {
+			void refreshModels();
+		},
+		{ immediate: true },
+	);
+}
 
 /** Refreshes whether each integration's `api_key_ref` has a stored secret. */
 export async function refreshIntegrationSecrets(): Promise<void> {
@@ -94,6 +152,24 @@ export async function selectIntegration(id: string): Promise<boolean> {
 			...current,
 			selected_integration: id,
 		});
+	});
+	return ok ?? false;
+}
+
+/** Sets the active model for the currently selected AI integration. */
+export async function setIntegrationModel(model: string): Promise<boolean> {
+	const ok = await runner.run(async () => {
+		const { settings } = useSettingsState();
+		const current = settings.value;
+		if (!current) {
+			throw new Error('App settings are not loaded.');
+		}
+		const updated = AppSettings.setModel(current, model);
+		const saved = await saveAppSettings(updated);
+		if (saved && !availableModels.value.includes(model.trim())) {
+			availableModels.value = [...availableModels.value, model.trim()];
+		}
+		return saved;
 	});
 	return ok ?? false;
 }
@@ -217,15 +293,25 @@ export async function removeIntegration(id: string): Promise<boolean> {
 
 /** Exposes reactive AI integration state and management actions. */
 export function useIntegrationState() {
+	ensureModelsWatcher();
 	const { settings } = useSettingsState();
 
 	return {
 		integrations: computed(() => settings.value?.integrations ?? {}),
 		selectedIntegrationId: computed(() => settings.value?.selected_integration ?? null),
+		selectedModel: computed(() => {
+			const id = settings.value?.selected_integration;
+			return id ? (settings.value?.integrations[id]?.model ?? '') : '';
+		}),
+		availableModels: readonly(availableModels),
+		modelsLoading: readonly(modelsLoading),
+		modelsFallbackReason: readonly(modelsFallbackReason),
 		configuredSecrets: readonly(configuredSecrets),
 		loading: computed(() => runner.status.loading),
 		error: computed(() => runner.status.error),
 		selectIntegration,
+		setIntegrationModel,
+		refreshModels,
 		addIntegration,
 		updateIntegration,
 		removeIntegration,

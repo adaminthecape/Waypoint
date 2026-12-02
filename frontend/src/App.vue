@@ -27,7 +27,13 @@ const {
 	openCategoryOverview,
 	openTaskOverview,
 } = useNavigationState();
-const { state: appState, selectWorkspace } = useAppState();
+const {
+	state: appState,
+	selectWorkspace,
+	selectIntegration,
+	setIntegrationModel,
+	refreshModels,
+} = useAppState();
 const { loadDashboard } = useDashboardState();
 const sidebar = useSidebarState();
 useThemeState();
@@ -110,12 +116,22 @@ function handleOpenSettings(): void {
 			:category-instances="sidebar.categoryInstances"
 			:loading-categories="sidebar.loadingCategories"
 			:lan-transfer-enabled="lanTransferEnabled"
+			:integrations="appState.integrations"
+			:selected-integration-id="appState.selectedIntegrationId"
+			:selected-model="appState.selectedModel"
+			:available-models="appState.availableModels"
+			:models-loading="appState.modelsLoading"
+			:models-fallback-reason="appState.modelsFallbackReason"
+			:ai-selection-disabled="appState.loading"
 			@close="sidebar.closeSidebar"
 			@toggle-workspace="sidebar.toggleWorkspaceDropdown"
 			@select-workspace="handleSelectWorkspace"
 			@toggle-category="sidebar.toggleCategoryDropdown"
 			@select-category="handleSelectCategory"
 			@select-task="handleSelectTask"
+			@select-integration="selectIntegration"
+			@select-model="setIntegrationModel"
+			@refresh-models="refreshModels"
 			@open-settings="handleOpenSettings"
 			@open-lan-transfer="navigateTo('lan-transfer')"
 		/>
