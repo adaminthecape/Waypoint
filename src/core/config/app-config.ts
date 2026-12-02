@@ -48,7 +48,7 @@ const sharedFields = {
 	lan_transfer_enabled: z.boolean().optional(),
 	speech_enabled: z.boolean().optional(),
 	stt_model: z.string().min(1).optional(),
-	thinking: z.union([z.literal(false), z.enum(NAMED_THINKING_LEVELS)]).optional(),
+	thinking: z.union([z.enum(NAMED_THINKING_LEVELS)]).optional(),
 	voice: z
 		.strictObject({
 			speaker: z.string().refine(isVoiceName, 'Unknown voice').optional(),

@@ -80,6 +80,7 @@ export function useChat(
 			setPending(true);
 			setMessages((prev) => [...prev, { role: 'user', text: prompt }]);
 
+			console.log({ category, id: instanceId, message: prompt, thinking })
 			service
 				.chatWithInstance({ category, id: instanceId, message: prompt, thinking })
 				.then(
