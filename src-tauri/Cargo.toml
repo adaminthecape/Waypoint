@@ -34,6 +34,3 @@ whisper-rs = "0.16.0"
 # Optimize math dependencies even in debug/dev mode
 [profile.dev.package.whisper-rs]
 opt-level = 3
-
-[profile.dev.package.egui] # if applicable, or any underlying C bindings
-opt-level = 3
