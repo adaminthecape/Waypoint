@@ -1,63 +1,48 @@
 import { computed, reactive, readonly } from 'vue';
-import type {
-	CategoryCardItem,
-	DashboardCounts,
-	ForgottenTask,
-	RecentlyDoneTask,
-} from '@/types/dashboard.js';
-import { getCoreApp } from '@/services/tauriApp.js';
+import type { InstanceFile, InstanceListing } from '@core/pipeline/instances/types.js';
+import type { WorkspaceCategoryItem } from '@/types/dashboard.js';
+import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 import { initializeAppState, useAppState } from '@/state/appState.js';
 import { refreshCategories, type NewCategoryInput } from '@/state/categoryState.js';
-import { loadWorkspaceCategories } from '@/state/sidebarState.js';
+import { loadCategoryInstances, loadWorkspaceCategories } from '@/state/sidebarState.js';
 import { useWorkspaceState } from '@/state/workspaceState.js';
 
+export interface NewDashboardTaskInput {
+	category: string;
+	content?: string;
+}
+
 interface DashboardInternalState {
-	forgotten: ForgottenTask[];
-	recentlyDone: RecentlyDoneTask[];
-	categories: CategoryCardItem[];
-	expandedCategoryIds: string[];
-	selectedCategoryForKanban: string | null;
+	tasks: InstanceListing[];
 }
 
 const state = reactive<DashboardInternalState>({
-	forgotten: [],
-	recentlyDone: [],
-	categories: [],
-	expandedCategoryIds: [],
-	selectedCategoryForKanban: null,
+	tasks: [],
 });
 
 const runner = createAsyncRunner();
 const createCategoryRunner = createAsyncRunner();
+const createTaskRunner = createAsyncRunner();
 
-function syncCategoriesFromAppState(): void {
+const categories = computed<WorkspaceCategoryItem[]>(() => {
 	const { state: appState } = useAppState();
-	state.categories = appState.categories.map((cat) => {
+	const countsByCategory = new Map<string, number>();
+	for (const task of state.tasks) {
+		countsByCategory.set(task.category, (countsByCategory.get(task.category) ?? 0) + 1);
+	}
+	return appState.categories.map((cat) => {
 		const id = cat.name ?? cat.title;
 		return {
 			id,
 			title: cat.title,
-			inProgress: 0,
-			done: 0,
-			isMisc: id.toLowerCase() === 'misc',
-			tasks: [],
+			taskCount: countsByCategory.get(id) ?? 0,
 		};
 	});
-}
-
-const counts = computed<DashboardCounts>(() => {
-	const inProgress = state.categories.reduce((sum, c) => sum + c.inProgress, 0);
-	const done = state.categories.reduce((sum, c) => sum + c.done, 0);
-	return {
-		inProgress,
-		done,
-		forgotten: state.forgotten.length,
-	};
 });
 
 /**
- * Loads dashboard data from composed app, workspace, and category state.
+ * Loads dashboard categories and all task instances across categories for the active workspace.
  */
 export async function loadDashboard(): Promise<void> {
 	await runner.run(async () => {
@@ -70,8 +55,12 @@ export async function loadDashboard(): Promise<void> {
 		if (appState.error) {
 			runner.setError(appState.error);
 		}
-
-		syncCategoriesFromAppState();
+		if (!appState.activeWorkspaceId) {
+			state.tasks = [];
+			return;
+		}
+		const { service } = await getTauriApp();
+		state.tasks = await service.listInstances();
 	});
 }
 
@@ -89,45 +78,52 @@ export async function createDashboardCategory(input: NewCategoryInput): Promise<
 			.categories()
 			.createCategory(wid, input.name.trim(), input.title.trim(), input.template ?? '');
 		await refreshCategories();
-		syncCategoriesFromAppState();
 		await loadWorkspaceCategories(wid);
 		return true;
 	});
 	return ok ?? false;
 }
 
-/** Snoozes a forgotten task (default 3 days). */
-export function snoozeTask(taskId: string): void {
-	state.forgotten = state.forgotten.filter((item) => item.id !== taskId);
-}
-
-/** Toggles expansion of a category card to preview its tasks. */
-export function toggleCategoryExpanded(categoryId: string): void {
-	if (state.expandedCategoryIds.includes(categoryId)) {
-		state.expandedCategoryIds = state.expandedCategoryIds.filter((id) => id !== categoryId);
-	} else {
-		state.expandedCategoryIds = [...state.expandedCategoryIds, categoryId];
+/** Creates a new task instance in the selected category and refreshes dashboard and sidebar lists. */
+export async function createDashboardTask(input: NewDashboardTaskInput): Promise<InstanceFile | null> {
+	const { activeWorkspaceId } = useWorkspaceState();
+	const wid = activeWorkspaceId.value;
+	const cid = input.category.trim();
+	if (!wid) {
+		createTaskRunner.setError('No active workspace selected.');
+		return null;
 	}
-}
-
-/** Opens the kanban view for the selected category. */
-export function openCategoryKanban(categoryId: string): void {
-	state.selectedCategoryForKanban = categoryId;
+	if (!cid) {
+		createTaskRunner.setError('Please select a category.');
+		return null;
+	}
+	const created = await createTaskRunner.run(async () => {
+		const { service } = await getTauriApp();
+		const trimmed = input.content?.trim() ?? '';
+		const instance = trimmed
+			? await service.createNote({ category: cid, text: input.content! })
+			: await service.createInstance(cid);
+		state.tasks = await service.listInstances();
+		void loadCategoryInstances(wid, cid);
+		return instance;
+	});
+	return created ?? null;
 }
 
 export function useDashboardState() {
 	return {
 		state: readonly(state),
+		categories,
 		loading: computed(() => runner.status.loading),
 		error: computed(() => runner.status.error),
 		creatingCategory: computed(() => createCategoryRunner.status.loading),
 		createCategoryError: computed(() => createCategoryRunner.status.error),
-		counts,
+		clearCreateCategoryError: createCategoryRunner.clearError,
+		creatingTask: computed(() => createTaskRunner.status.loading),
+		createTaskError: computed(() => createTaskRunner.status.error),
+		clearCreateTaskError: createTaskRunner.clearError,
 		loadDashboard,
 		createCategory: createDashboardCategory,
-		clearCreateCategoryError: createCategoryRunner.clearError,
-		snoozeTask,
-		toggleCategoryExpanded,
-		openCategoryKanban,
+		createTask: createDashboardTask,
 	};
 }

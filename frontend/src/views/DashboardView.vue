@@ -1,12 +1,12 @@
 <script setup lang="ts">
-import { onMounted, ref } from 'vue';
+import { computed, onMounted, ref, watch } from 'vue';
+import type { InstanceListing } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
 import AddCategoryDialog from '@/components/dashboard/AddCategoryDialog.vue';
-import StatusBar from '@/components/dashboard/StatusBar.vue';
-import ForgottenSection from '@/components/dashboard/ForgottenSection.vue';
-import RecentlyDoneSection from '@/components/dashboard/RecentlyDoneSection.vue';
-import CategoryCard from '@/components/dashboard/CategoryCard.vue';
+import TaskDetailModal from '@/components/dashboard/TaskDetailModal.vue';
+import WorkspaceTaskTable from '@/components/dashboard/WorkspaceTaskTable.vue';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useAppState } from '@/state/appState.js';
 import { useNavigationState } from '@/state/navigationState.js';
@@ -16,22 +16,38 @@ const emit = defineEmits<{
 }>();
 
 const { state: appState } = useAppState();
-const { openCategoryOverview, openCategorySettings, openWorkspaceSettings } = useNavigationState();
+const {
+	openCategoryOverview,
+	openTaskOverview,
+	openWorkspaceSettings,
+} = useNavigationState();
 const {
 	state,
+	categories,
 	loading,
 	error,
 	creatingCategory,
 	createCategoryError,
-	counts,
+	creatingTask,
+	createTaskError,
 	loadDashboard,
 	createCategory,
 	clearCreateCategoryError,
-	snoozeTask,
-	toggleCategoryExpanded,
+	createTask,
+	clearCreateTaskError,
 } = useDashboardState();
 
 const addCategoryOpen = ref(false);
+const addTaskOpen = ref(false);
+const selectedTask = ref<InstanceListing | null>(null);
+
+const categoryTitleMap = computed<Record<string, string>>(() => {
+	const map: Record<string, string> = {};
+	for (const cat of categories.value) {
+		map[cat.id] = cat.title;
+	}
+	return map;
+});
 
 function openAddCategoryDialog(): void {
 	clearCreateCategoryError();
@@ -54,9 +70,62 @@ async function handleCreateCategory(payload: {
 	}
 }
 
+function openAddTaskDialog(): void {
+	clearCreateTaskError();
+	addTaskOpen.value = true;
+}
+
+function closeAddTaskDialog(): void {
+	clearCreateTaskError();
+	addTaskOpen.value = false;
+}
+
+async function handleCreateTask(payload: {
+	category?: string;
+	content?: string;
+	openAfterCreate: boolean;
+}): Promise<void> {
+	const wid = appState.activeWorkspaceId;
+	const category = payload.category ?? '';
+	const created = await createTask({
+		category,
+		...(payload.content !== undefined ? { content: payload.content } : {}),
+	});
+	if (created) {
+		addTaskOpen.value = false;
+		if (payload.openAfterCreate && wid) {
+			openTaskOverview(wid, created.category, created.id);
+		}
+	}
+}
+
+function openTaskModal(task: InstanceListing): void {
+	selectedTask.value = task;
+}
+
+function closeTaskModal(): void {
+	selectedTask.value = null;
+}
+
+function handleOpenTaskOverview(task: InstanceListing): void {
+	const wid = appState.activeWorkspaceId;
+	selectedTask.value = null;
+	if (wid) {
+		openTaskOverview(wid, task.category, task.id);
+	}
+}
+
 onMounted(() => {
 	void loadDashboard();
 });
+
+watch(
+	() => appState.activeWorkspaceId,
+	() => {
+		selectedTask.value = null;
+		void loadDashboard();
+	},
+);
 </script>
 
 <template>
@@ -68,62 +137,87 @@ onMounted(() => {
 					{{ appState.activeWorkspace.description }}
 				</p>
 			</div>
-			<button
-				type="button"
-				class="btn-workspace-settings"
-				title="Workspace settings"
-				@click="openWorkspaceSettings(appState.activeWorkspaceId)"
-			>
-				<AppIcon name="cog" />
-				<span>Workspace Settings</span>
-			</button>
-		</header>
-
-		<StatusBar :counts="counts" />
-
-		<ErrorBanner :message="error" />
-
-		<div class="dashboard-highlights">
-			<ForgottenSection :items="state.forgotten" @snooze="snoozeTask" />
-			<RecentlyDoneSection :items="state.recentlyDone" />
-		</div>
-
-		<section class="categories-section" aria-labelledby="categories-heading">
-			<div class="categories-header">
-				<h2 id="categories-heading">Categories</h2>
+			<div class="workspace-actions">
 				<button
-					v-if="appState.activeWorkspaceId"
 					type="button"
-					class="btn-add-category"
+					class="btn-action btn-primary"
+					:disabled="categories.length === 0"
+					title="Add task"
+					@click="openAddTaskDialog"
+				>
+					<AppIcon name="plus" />
+					<span>Add Task</span>
+				</button>
+				<button
+					type="button"
+					class="btn-action"
 					title="Add category"
 					@click="openAddCategoryDialog"
 				>
 					<AppIcon name="plus" />
 					<span>Add Category</span>
 				</button>
-			</div>
-			<p v-if="loading" class="status-note">Loading workspace...</p>
-			<div v-else-if="!appState.activeWorkspaceId" class="empty-workspace">
-				<p class="status-note">No workspace selected.</p>
-				<button type="button" class="btn-settings" @click="emit('openSettings')">
-					Open App Settings
+				<button
+					type="button"
+					class="btn-action"
+					title="Workspace settings"
+					@click="openWorkspaceSettings(appState.activeWorkspaceId)"
+				>
+					<AppIcon name="cog" />
+					<span>Settings</span>
 				</button>
 			</div>
-			<p v-else-if="state.categories.length === 0" class="status-note">
-				No categories found.
-			</p>
-			<div v-else class="categories-grid">
-				<CategoryCard
-					v-for="category in state.categories"
-					:key="category.id"
-					:category="category"
-					:expanded="state.expandedCategoryIds.includes(category.id)"
-					@toggle="toggleCategoryExpanded"
-					@start="(cid) => appState.activeWorkspaceId && openCategoryOverview(appState.activeWorkspaceId, cid)"
-					@configure="(cid) => appState.activeWorkspaceId && openCategorySettings(appState.activeWorkspaceId, cid)"
+		</header>
+
+		<ErrorBanner :message="error" />
+
+		<p v-if="loading" class="status-note">Loading workspace...</p>
+
+		<div v-else-if="!appState.activeWorkspaceId" class="empty-workspace">
+			<p class="status-note">No workspace selected.</p>
+			<button type="button" class="btn-action" @click="emit('openSettings')">
+				Open App Settings
+			</button>
+		</div>
+
+		<template v-else>
+			<section class="dashboard-section" aria-labelledby="categories-heading">
+				<h2 id="categories-heading" class="section-heading">Categories</h2>
+				<p v-if="categories.length === 0" class="status-note">No categories found.</p>
+				<ul v-else class="categories-list">
+					<li v-for="category in categories" :key="category.id">
+						<button
+							type="button"
+							class="category-chip"
+							@click="openCategoryOverview(appState.activeWorkspaceId!, category.id)"
+						>
+							<AppIcon name="folder" />
+							<span class="category-name">{{ category.title }}</span>
+							<span class="category-count">{{ category.taskCount }}</span>
+						</button>
+					</li>
+				</ul>
+			</section>
+
+			<section class="dashboard-section" aria-labelledby="tasks-heading">
+				<h2 id="tasks-heading" class="section-heading">Tasks</h2>
+				<p v-if="state.tasks.length === 0" class="status-note">No tasks found.</p>
+				<WorkspaceTaskTable
+					v-else
+					:tasks="state.tasks"
+					:category-titles="categoryTitleMap"
+					@select="openTaskModal"
 				/>
-			</div>
-		</section>
+			</section>
+		</template>
+
+		<TaskDetailModal
+			:open="selectedTask !== null"
+			:task="selectedTask"
+			:category-title="selectedTask ? categoryTitleMap[selectedTask.category] : undefined"
+			@close="closeTaskModal"
+			@open-overview="handleOpenTaskOverview"
+		/>
 
 		<AddCategoryDialog
 			:open="addCategoryOpen"
@@ -131,6 +225,15 @@ onMounted(() => {
 			:error="createCategoryError"
 			@submit="handleCreateCategory"
 			@cancel="closeAddCategoryDialog"
+		/>
+
+		<AddTaskDialog
+			:open="addTaskOpen"
+			:categories="categories"
+			:loading="creatingTask"
+			:error="createTaskError"
+			@submit="handleCreateTask"
+			@cancel="closeAddTaskDialog"
 		/>
 	</main>
 </template>
@@ -140,38 +243,107 @@ onMounted(() => {
 	max-width: 960px;
 	width: 100%;
 	margin: 0 auto;
-	padding: 1.5rem 1rem 3rem;
+	padding: 1.25rem 1rem 2.5rem;
 	display: flex;
 	flex-direction: column;
-	gap: 1.25rem;
+	gap: 1.15rem;
 	box-sizing: border-box;
 }
 
 .workspace-header {
 	display: flex;
-	justify-content: space-between;
 	align-items: flex-start;
-	gap: 1rem;
+	justify-content: space-between;
+	gap: 0.75rem;
 	flex-wrap: wrap;
-	text-align: left;
+}
+
+.workspace-heading {
+	display: flex;
+	flex-direction: column;
+	gap: 0.2rem;
+	min-width: 0;
 }
 
 .workspace-heading h1 {
 	margin: 0;
-	font-size: 1.5rem;
-	letter-spacing: -0.02em;
+	font-size: 1.35rem;
+	font-weight: 600;
+	color: var(--text-h);
 }
 
 .workspace-desc {
-	margin: 0.25rem 0 0;
-	font-size: 0.9rem;
+	margin: 0;
+	font-size: 0.88rem;
+	color: var(--text);
 }
 
-.btn-workspace-settings {
+.workspace-actions {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 0.5rem;
+}
+
+.btn-action {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.4rem;
-	padding: 0.45rem 0.85rem;
+	padding: 0.42rem 0.75rem;
+	border-radius: 6px;
+	border: 1px solid var(--border);
+	background: var(--bg);
+	color: var(--text-h);
+	font: inherit;
+	font-size: 0.85rem;
+	font-weight: 500;
+	cursor: pointer;
+}
+
+.btn-action:hover:not(:disabled) {
+	border-color: var(--accent);
+}
+
+.btn-action:disabled {
+	opacity: 0.5;
+	cursor: not-allowed;
+}
+
+.btn-primary {
+	border-color: var(--accent-border);
+	background: var(--accent-bg);
+	color: var(--accent);
+}
+
+.dashboard-section {
+	display: flex;
+	flex-direction: column;
+	gap: 0.55rem;
+}
+
+.section-heading {
+	margin: 0;
+	font-size: 0.82rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+	color: var(--text);
+}
+
+.categories-list {
+	list-style: none;
+	margin: 0;
+	padding: 0;
+	display: flex;
+	flex-wrap: wrap;
+	gap: 0.45rem;
+}
+
+.category-chip {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.45rem;
+	padding: 0.4rem 0.7rem;
 	border-radius: 6px;
 	border: 1px solid var(--border);
 	background: var(--bg);
@@ -181,79 +353,48 @@ onMounted(() => {
 	cursor: pointer;
 }
 
-.btn-workspace-settings:hover {
-	border-color: var(--accent-border);
-}
-
-.dashboard-highlights {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(280px, 1fr));
-	gap: 1rem;
-}
-
-.categories-header {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: 0.75rem;
-	margin-bottom: 0.75rem;
-}
-
-.categories-section h2 {
-	margin: 0;
-	font-size: 1.1rem;
-	color: var(--text-h);
-	text-align: left;
-}
-
-.btn-add-category {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	padding: 0.4rem 0.8rem;
-	border-radius: 6px;
-	border: 1px solid var(--accent-border);
+.category-chip:hover {
+	border-color: var(--accent);
 	background: var(--accent-bg);
-	color: var(--accent);
-	font: inherit;
-	font-size: 0.85rem;
-	font-weight: 500;
-	cursor: pointer;
 }
 
-.btn-add-category:hover {
-	filter: brightness(1.05);
+.category-name {
+	font-weight: 500;
+}
+
+.category-count {
+	padding: 0.05rem 0.4rem;
+	border-radius: 999px;
+	background: var(--code-bg);
+	color: var(--text);
+	font-size: 0.76rem;
 }
 
 .status-note {
 	margin: 0;
 	font-size: 0.9rem;
-	text-align: left;
+	color: var(--text);
 }
 
 .empty-workspace {
 	display: flex;
-	align-items: center;
+	flex-direction: column;
+	align-items: flex-start;
 	gap: 0.75rem;
 }
 
-.btn-settings {
-	padding: 0.4rem 0.75rem;
-	border-radius: 6px;
-	border: 1px solid var(--accent-border);
-	background: var(--accent-bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.85rem;
-	cursor: pointer;
-}
+@media (max-width: 600px) {
+	.dashboard {
+		padding: 1rem 0.75rem 2rem;
+	}
 
-.categories-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(240px, 1fr));
-	gap: 0.85rem;
-	max-height: 60vh;
-	overflow-y: auto;
-	padding-right: 0.25rem;
+	.workspace-actions {
+		width: 100%;
+	}
+
+	.btn-action {
+		flex: 1 1 auto;
+		justify-content: center;
+	}
 }
 </style>

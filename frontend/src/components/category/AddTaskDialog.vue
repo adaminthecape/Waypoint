@@ -9,22 +9,25 @@ const props = withDefaults(
 		open: boolean;
 		initialStage?: string;
 		starterContent?: string;
+		categories?: readonly { id: string; title: string }[];
 		loading?: boolean;
 		error?: string | null;
 	}>(),
 	{
 		initialStage: 'pending',
 		starterContent: '',
+		categories: undefined,
 		loading: false,
 		error: null,
 	},
 );
 
 const emit = defineEmits<{
-	submit: [payload: { content?: string; openAfterCreate: boolean }];
+	submit: [payload: { category?: string; content?: string; openAfterCreate: boolean }];
 	cancel: [];
 }>();
 
+const selectedCategory = ref('');
 const content = ref('');
 const openAfterCreate = ref(false);
 const contentInputRef = ref<HTMLTextAreaElement | null>(null);
@@ -46,6 +49,7 @@ watch(
 			pendingTranscript.value = '';
 			return;
 		}
+		selectedCategory.value = props.categories?.[0]?.id ?? '';
 		content.value = props.starterContent ?? '';
 		openAfterCreate.value = false;
 		pendingTranscript.value = '';
@@ -87,6 +91,7 @@ function handleSubmit(): void {
 	}
 	const trimmed = content.value.trim();
 	emit('submit', {
+		...(props.categories?.length ? { category: selectedCategory.value } : {}),
 		...(trimmed ? { content: content.value } : {}),
 		openAfterCreate: openAfterCreate.value,
 	});
@@ -123,13 +128,24 @@ onUnmounted(() => {
 				aria-labelledby="add-task-dialog-title"
 			>
 				<h3 id="add-task-dialog-title" class="dialog-title">Add Task</h3>
-				<p class="dialog-subtitle">
+				<p v-if="categories?.length" class="dialog-subtitle">
+					Creates a new task in the selected category using its template.
+				</p>
+				<p v-else class="dialog-subtitle">
 					Creates a new task in <code>{{ initialStage }}</code> using the category template.
 				</p>
 
 				<ErrorBanner :message="error ?? null" />
 
 				<form class="dialog-form" @submit.prevent="handleSubmit">
+					<label v-if="categories?.length" class="field">
+						<span>Category</span>
+						<select v-model="selectedCategory" :disabled="loading" required>
+							<option v-for="cat in categories" :key="cat.id" :value="cat.id">
+								{{ cat.title }}
+							</option>
+						</select>
+					</label>
 					<VoiceDictationBar
 						v-if="sttState.speechEnabled"
 						:phase="sttState.phase"
@@ -234,6 +250,7 @@ onUnmounted(() => {
 	font-weight: 500;
 }
 
+.field select,
 .field textarea {
 	padding: 0.5rem 0.65rem;
 	border-radius: 6px;
@@ -242,9 +259,13 @@ onUnmounted(() => {
 	color: var(--text-h);
 	font: inherit;
 	font-size: 0.9rem;
+}
+
+.field textarea {
 	resize: vertical;
 }
 
+.field select:focus,
 .field textarea:focus {
 	outline: 2px solid var(--accent);
 	outline-offset: 1px;
