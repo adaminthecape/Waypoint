@@ -190,8 +190,8 @@ async function handleConfirmClearChat(): Promise<void> {
 			<SectionCard
 				heading-id="task-notes-heading"
 				title="Notes"
-				:empty="!task.notes?.length"
-				empty-text="No notes yet."
+				:empty="false"
+				empty-text=""
 			>
 				<TaskNotes
 					class="pt-1"
