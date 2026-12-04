@@ -1,5 +1,5 @@
 import { computed, ref, readonly } from 'vue';
-import type { ChecklistEntry, InstanceMeta } from '@core/pipeline/instances/document-helpers.js';
+import type { ChecklistEntry, InstanceMeta, NoteEntry } from '@core/pipeline/instances/document-helpers.js';
 import type { InstanceDocument } from '@core/pipeline/instances/instance-document.js';
 import { resolveAllowedTransitions, resolveCategoryStages, type Stage } from '@core/pipeline/utils.js';
 import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
@@ -15,12 +15,14 @@ export interface LoadedTask {
 	title: string;
 	text: string;
 	checklist: ChecklistEntry[];
+	notes: NoteEntry[];
 	metadata: InstanceMeta | null;
 }
 
 const task = ref<LoadedTask | null>(null);
 const transitioning = ref(false);
 const checklistBusy = ref(false);
+const notesBusy = ref(false);
 const actionError = ref<string | null>(null);
 const runner = createAsyncRunner();
 
@@ -74,6 +76,7 @@ export async function loadTask(
 			title: doc.extractHeadingTitle(),
 			text: doc.getText(),
 			checklist: doc.getChecklistEntries(),
+			notes: doc.getNotes(),
 			metadata: parseMetadataSafely(doc),
 		};
 		task.value = loaded;
@@ -143,6 +146,7 @@ async function mutateChecklist(
 			...current,
 			text: doc.getText(),
 			checklist: doc.getChecklistEntries(),
+			notes: doc.getNotes(),
 			metadata: parseMetadataSafely(doc),
 		};
 		return true;
@@ -187,6 +191,65 @@ export function resetChecklist(): Promise<boolean> {
 	});
 }
 
+async function mutateNotes(
+	action: (current: LoadedTask, instances: ReturnType<Awaited<ReturnType<typeof getCoreApp>>['instances']>) => Promise<void>,
+): Promise<boolean> {
+	const current = task.value;
+	if (!current || notesBusy.value) {
+		return false;
+	}
+	notesBusy.value = true;
+	actionError.value = null;
+	try {
+		const app = await getCoreApp();
+		const instances = app.instances();
+		await action(current, instances);
+		const doc = await instances.getInstanceDocument(
+			current.workspaceId,
+			current.categoryId,
+			current.stage,
+			current.id,
+		);
+		task.value = {
+			...current,
+			text: doc.getText(),
+			checklist: doc.getChecklistEntries(),
+			notes: doc.getNotes(),
+			metadata: parseMetadataSafely(doc),
+		};
+		return true;
+	} catch (err) {
+		actionError.value = toErrorMessage(err);
+		return false;
+	} finally {
+		notesBusy.value = false;
+	}
+}
+
+/** Adds a new numbered note to the active task's Notes section and records it in Timeline. */
+export function addNote(noteText: string): Promise<boolean> {
+	const trimmed = noteText.trim();
+	if (!trimmed) {
+		actionError.value = 'Note text cannot be empty.';
+		return Promise.resolve(false);
+	}
+	return mutateNotes(async (current, instances) => {
+		await instances.addNote(current.workspaceId, current.categoryId, current.stage, current.id, trimmed);
+	});
+}
+
+/** Updates an existing note on the active task and records the update in Timeline. */
+export function updateNote(noteId: number, noteText: string): Promise<boolean> {
+	const trimmed = noteText.trim();
+	if (!trimmed) {
+		actionError.value = 'Note text cannot be empty.';
+		return Promise.resolve(false);
+	}
+	return mutateNotes(async (current, instances) => {
+		await instances.updateNote(current.workspaceId, current.categoryId, current.stage, current.id, noteId, trimmed);
+	});
+}
+
 /** Exposes reactive task document state, stage transitions, and checklist actions. */
 export function useTaskState() {
 	return {
@@ -196,6 +259,7 @@ export function useTaskState() {
 		actionError: readonly(actionError),
 		transitioning: readonly(transitioning),
 		checklistBusy: readonly(checklistBusy),
+		notesBusy: readonly(notesBusy),
 		loadTask,
 		clearTask,
 		transitionTask,
@@ -203,5 +267,7 @@ export function useTaskState() {
 		addChecklistItem,
 		removeChecklistItem,
 		resetChecklist,
+		addNote,
+		updateNote,
 	};
 }

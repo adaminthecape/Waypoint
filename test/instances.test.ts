@@ -1,7 +1,7 @@
 import { afterEach, beforeEach, describe, expect, it } from 'vitest';
 import { WorkspaceFileApi } from '../src/core/file-api/WorkspaceFileApi.js';
 import { addCategory, createTempWorkspace, getApp, logAuditNotes, removeWorkspace, workspaceRoot } from './helpers.js';
-import { appendLinesToSection, markChecklistItemDone, parseMetadataBlock } from '../src/core/pipeline/instances/document-helpers.js';
+import { appendLinesToSection, markChecklistItemDone, parseMetadataBlock, addNote, updateNote, getNotes, getLatestNoteId } from '../src/core/pipeline/instances/document-helpers.js';
 import { App } from '../src/core/domain/AppService.js';
 
 const NOW = new Date(2026, 0, 2, 9, 30, 15);
@@ -196,5 +196,100 @@ describe('listInstances', () => {
 		expect(pendingIds).toEqual([BASE_ID]);
 		expect(activeIds).toEqual(['2026-01-02_100000']);
 		expect(allIds).toEqual([BASE_ID, '2026-01-02_100000']);
+	});
+});
+
+describe('instance notes', () => {
+	const BASE_DOC = [
+		'# Garden',
+		'',
+		'## Content',
+		'',
+		'### Intent',
+		'',
+		'I need to do a thing.',
+		'',
+		'## Timeline',
+		'- 2026-12-03T21:01:25+02:00 created (pending)',
+		'',
+	].join('\n');
+
+	it('adds sequential notes in ## Notes and records creation only in ## Timeline', () => {
+		const t1 = new Date('2026-12-04T17:48:19+02:00');
+		const t2 = new Date('2026-12-04T17:50:00+02:00');
+
+		const r1 = addNote(BASE_DOC, 'Started doing the thing.', t1);
+		expect(r1.note).toEqual({ id: 1, text: 'Started doing the thing.' });
+		expect(getLatestNoteId(r1.text)).toBe(1);
+
+		const r2 = addNote(r1.text, 'Second note.', t2);
+		expect(r2.note).toEqual({ id: 2, text: 'Second note.' });
+		expect(getLatestNoteId(r2.text)).toBe(2);
+		expect(getNotes(r2.text)).toEqual([
+			{ id: 1, text: 'Started doing the thing.' },
+			{ id: 2, text: 'Second note.' },
+		]);
+
+		// ## Notes appears above ## Timeline and contains no timestamps
+		const notesIdx = r2.text.indexOf('## Notes');
+		const timelineIdx = r2.text.indexOf('## Timeline');
+		expect(notesIdx).toBeGreaterThan(-1);
+		expect(notesIdx).toBeLessThan(timelineIdx);
+		expect(r2.text.slice(notesIdx, timelineIdx)).toContain('- [1] Started doing the thing.\n- [2] Second note.');
+
+		// Timeline has separate creation records without repeating note body
+		const timeline = r2.text.slice(timelineIdx);
+		expect(timeline).toMatch(/note \[1\]: added/);
+		expect(timeline).toMatch(/note \[2\]: added/);
+		expect(timeline).not.toContain('Started doing the thing.');
+	});
+
+	it('updates an existing note in ## Notes and appends a separate update record in ## Timeline', () => {
+		const t1 = new Date('2026-12-04T17:48:19+02:00');
+		const t2 = new Date('2026-12-04T17:55:00+02:00');
+
+		const added = addNote(BASE_DOC, 'Initial note.', t1);
+		const updated = updateNote(added.text, 1, 'Revised note.', t2);
+
+		expect(updated.note).toEqual({ id: 1, text: 'Revised note.' });
+		expect(getNotes(updated.text)).toEqual([{ id: 1, text: 'Revised note.' }]);
+
+		const timeline = updated.text.slice(updated.text.indexOf('## Timeline'));
+		expect(timeline).toMatch(/note \[1\]: added/);
+		expect(timeline).toMatch(/note \[1\]: updated/);
+	});
+
+	it('avoids ID conflicts even if a note line is removed from ## Notes', () => {
+		const r1 = addNote(BASE_DOC, 'First note.');
+		const withoutNoteLine = r1.text.replace('- [1] First note.\n', '');
+		expect(getLatestNoteId(withoutNoteLine)).toBe(1);
+
+		const r2 = addNote(withoutNoteLine, 'Next note.');
+		expect(r2.note.id).toBe(2);
+	});
+
+	it('rejects empty, multi-line, or unknown-id notes', () => {
+		expect(() => addNote(BASE_DOC, '   ')).toThrow('Note text cannot be empty.');
+		expect(() => addNote(BASE_DOC, 'line 1\nline 2')).toThrow('Note text must be a single line.');
+		expect(() => updateNote(BASE_DOC, 1, 'nope')).toThrow('Note [1] not found.');
+	});
+
+	it('persists notes and audit entries through InstanceService', async () => {
+		await app.categories().createCategory('main', 'garden', 'Garden');
+		const created = await app.categories().createInstance('main', 'garden', NOW);
+
+		const added = await app.instances().addNote('main', 'garden', created.stage, created.id, 'Started watering.');
+		expect(added).toEqual({ id: 1, text: 'Started watering.' });
+
+		const updated = await app.instances().updateNote('main', 'garden', created.stage, created.id, 1, 'Finished watering.');
+		expect(updated).toEqual({ id: 1, text: 'Finished watering.' });
+
+		const doc = await app.instances().getInstanceDocument('main', 'garden', created.stage, created.id);
+		expect(doc.getNotes()).toEqual([{ id: 1, text: 'Finished watering.' }]);
+		expect(await logAuditNotes(ws)).toEqual([
+			'created',
+			'added note [1]',
+			'updated note [1]',
+		]);
 	});
 });

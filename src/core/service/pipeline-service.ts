@@ -23,6 +23,7 @@ import { choiceList, DEFAULT_PROVIDERS, FALLBACK_MODELS } from './catalog.js';
 import { PipelineError, formatZodIssues } from '../utils/errors.js';
 import { assertCategoryName, DEFAULT_STAGES, resolveCategoryStages, Stage } from '../pipeline/utils.js';
 import { InstanceFile, InstanceListing, InstanceSummary } from '../pipeline/instances/types.js';
+import type { NoteEntry } from '../pipeline/instances/document-helpers.js';
 import { App } from '../domain/AppService.js';
 import { CategoryMetadata, categoryMetadataSchema } from '../file-api/CategoryFileApi.js';
 
@@ -94,6 +95,8 @@ export interface PipelineService {
 	createInstance(category: string): Promise<InstanceFile>;
 	createNote(input: { category: string; text: string }): Promise<InstanceFile>;
 	appendToInstance(input: { category: string; id: string; text: string }): Promise<void>;
+	addInstanceNote(input: { category?: string; id: string; text: string }): Promise<NoteEntry>;
+	updateInstanceNote(input: { category?: string; id: string; noteId: number; text: string }): Promise<NoteEntry>;
 	listInstances(options?: ListOptions): Promise<InstanceListing[]>;
 	/** The stage agent jobs queued or running for a category, in the order they were enqueued. */
 	listAiQueue(category: string): Promise<AiQueueJob[]>;
@@ -256,6 +259,24 @@ export function createPipelineService({
 			const wid = await this.wid();
 			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
 			await app.instances().appendContent(wid, input.category, ref.stage, ref.id, text);
+		},
+
+		async addInstanceNote(input) {
+			if (input.category !== undefined) {
+				assertCategoryName(input.category);
+			}
+			const wid = await this.wid();
+			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
+			return app.instances().addNote(wid, ref.category, ref.stage, ref.id, input.text);
+		},
+
+		async updateInstanceNote(input) {
+			if (input.category !== undefined) {
+				assertCategoryName(input.category);
+			}
+			const wid = await this.wid();
+			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
+			return app.instances().updateNote(wid, ref.category, ref.stage, ref.id, input.noteId, input.text);
 		},
 
 		async listInstances(options = {}) {

@@ -12,6 +12,7 @@ const categoryBody = z.object({
 const templateBody = z.object({ template: z.string() });
 const instanceBody = z.object({ category: z.string() });
 const transitionBody = z.object({ target: z.string().min(1), category: z.string().optional() });
+const noteBody = z.object({ text: z.string(), category: z.string().optional() });
 const listQuery = z.object({ category: z.string().optional(), stage: z.string().optional() });
 const fileQuery = z.object({ category: z.string() });
 const workspaceBody = z.object({
@@ -103,6 +104,33 @@ export function createApiApp(service: PipelineService, options: ApiOptions): exp
 	app.get('/api/instances/:id/file', async (req, res) => {
 		const query = parse(fileQuery, req.query);
 		res.json(await service.getInstanceFile({ category: query.category, id: req.params.id }));
+	});
+
+	app.post('/api/instances/:id/notes', async (req, res) => {
+		const body = parse(noteBody, req.body);
+		res.status(201).json(
+			await service.addInstanceNote({
+				category: body.category,
+				id: req.params.id,
+				text: body.text,
+			}),
+		);
+	});
+
+	app.put('/api/instances/:id/notes/:noteId', async (req, res) => {
+		const body = parse(noteBody, req.body);
+		const noteId = Number(req.params.noteId);
+		if (!Number.isInteger(noteId) || noteId < 1) {
+			throw new PipelineError(`Invalid note id "${req.params.noteId}".`, 'invalid');
+		}
+		res.json(
+			await service.updateInstanceNote({
+				category: body.category,
+				id: req.params.id,
+				noteId,
+				text: body.text,
+			}),
+		);
 	});
 
 	app.post('/api/categories', async (req, res) => {

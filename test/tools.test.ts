@@ -357,3 +357,20 @@ describe('stage agent using the tool registry', () => {
 		expect(server.requests[0].messages[1].content).toContain('=== Reminders for instance');
 	});
 });
+
+describe('add_note and update_note tools', () => {
+	it('adds and updates numbered notes in ## Notes and records events in Timeline', async () => {
+		const ctx = { app, wid: 'main', category: 'garden', id: ID, stage: 'pending' as const };
+		const added = await TOOL_REGISTRY.add_note.invoke({ text: 'Checked soil moisture' }, ctx);
+		expect(added).toEqual({ id: 1, text: 'Checked soil moisture' });
+
+		const updated = await TOOL_REGISTRY.update_note.invoke({ id: 1, text: 'Soil is dry' }, ctx);
+		expect(updated).toEqual({ id: 1, text: 'Soil is dry' });
+
+		const instance = await app.instances().loadInstance('main', 'garden', 'pending', ID);
+		const text = instance?.doc?.getText() ?? '';
+		expect(sectionLines(text, 'Notes')).toEqual(['- [1] Soil is dry']);
+		expect(sectionLines(text, 'Timeline').some((l) => /note \[1\]: added$/.test(l))).toBe(true);
+		expect(sectionLines(text, 'Timeline').some((l) => /note \[1\]: updated$/.test(l))).toBe(true);
+	});
+});

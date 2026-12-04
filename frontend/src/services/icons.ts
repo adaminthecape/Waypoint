@@ -16,6 +16,7 @@ import {
 	faListCheck,
 	faPalette,
 	faPaperPlane,
+	faPen,
 	faPlay,
 	faPlus,
 	faRotateLeft,
@@ -45,6 +46,7 @@ library.add(
 	faListCheck,
 	faPalette,
 	faPaperPlane,
+	faPen,
 	faPlay,
 	faPlus,
 	faRotateLeft,
@@ -63,6 +65,7 @@ export type AppIconName =
 	| 'chevron-down'
 	| 'chevron-right'
 	| 'cog'
+	| 'edit'
 	| 'external-link'
 	| 'folder'
 	| 'folder-open'
@@ -88,6 +91,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	'chevron-down': ['fas', 'chevron-down'],
 	'chevron-right': ['fas', 'chevron-right'],
 	cog: ['fas', 'cog'],
+	edit: ['fas', 'pen'],
 	'external-link': ['fas', 'arrow-up-right-from-square'],
 	folder: ['fas', 'folder'],
 	'folder-open': ['fas', 'folder-open'],

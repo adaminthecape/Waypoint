@@ -9,6 +9,7 @@ import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
 import SectionCard from '@/components/common/SectionCard.vue';
 import StageTransitionBar from '@/components/task/StageTransitionBar.vue';
 import TaskChecklist from '@/components/task/TaskChecklist.vue';
+import TaskNotes from '@/components/task/TaskNotes.vue';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useTaskChatState } from '@/state/taskChatState.js';
 import { useTaskState } from '@/state/taskState.js';
@@ -26,6 +27,7 @@ const {
 	actionError,
 	transitioning,
 	checklistBusy,
+	notesBusy,
 	loadTask,
 	clearTask,
 	transitionTask,
@@ -33,6 +35,8 @@ const {
 	addChecklistItem,
 	removeChecklistItem,
 	resetChecklist,
+	addNote,
+	updateNote,
 } = useTaskState();
 const {
 	messages: chatMessages,
@@ -104,6 +108,14 @@ function handleResetChecklist(): void {
 	void resetChecklist();
 }
 
+function handleAddNote(text: string): void {
+	void addNote(text);
+}
+
+function handleUpdateNote(id: number, text: string): void {
+	void updateNote(id, text);
+}
+
 function handleSendChat(message: string): void {
 	void sendChatMessage(message);
 }
@@ -172,6 +184,21 @@ async function handleConfirmClearChat(): Promise<void> {
 					@add="handleAddChecklist"
 					@remove="handleRemoveChecklist"
 					@reset="handleResetChecklist"
+				/>
+			</SectionCard>
+
+			<SectionCard
+				heading-id="task-notes-heading"
+				title="Notes"
+				:empty="!task.notes?.length"
+				empty-text="No notes yet."
+			>
+				<TaskNotes
+					class="pt-1"
+					:notes="task.notes"
+					:busy="notesBusy"
+					@add="handleAddNote"
+					@update="handleUpdateNote"
 				/>
 			</SectionCard>
 

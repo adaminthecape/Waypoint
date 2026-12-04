@@ -1,6 +1,6 @@
 import { AppDataManager } from "../files/AppDataManager.js";
 import { ChatHistoryTurn, chatFileSchema, ChatHistoryToolCall } from "../pipeline/chat-history.js";
-import { ID_QUERY_PATTERN, appendLinesToSection, addContentSection, promoteSectionHeadings, INSTANCE_ID_PATTERN } from "../pipeline/instances/document-helpers.js";
+import { ID_QUERY_PATTERN, appendLinesToSection, addContentSection, promoteSectionHeadings, INSTANCE_ID_PATTERN, type NoteEntry } from "../pipeline/instances/document-helpers.js";
 import { InstanceDocument } from "../pipeline/instances/instance-document.js";
 import { InstanceSummary, InstanceFile } from "../pipeline/instances/types.js";
 import { resolveAllowedTransitions, resolveCategoryStages, Stage } from "../pipeline/utils.js";
@@ -112,6 +112,47 @@ export class InstanceService {
 		const doc = await this.getInstanceDocument(wid, cid, stage, id);
 		doc.appendLinesToSection(heading, [line]);
 		await this.adm.instance(wid, cid).updateInstance({ stage, id }, doc.getText());
+	}
+	/** Adds a new numbered note to `## Notes` and records its creation timestamp in `## Timeline`. */
+	async addNote(
+		wid: string,
+		cid: string,
+		stage: Stage,
+		id: string,
+		text: string,
+		now: Date = new Date(),
+	): Promise<NoteEntry> {
+		const doc = await this.getInstanceDocument(wid, cid, stage, id);
+		const note = doc.addNote(text, now);
+		await this.adm.instance(wid, cid).updateInstance({ stage, id }, doc.getText());
+		await this.adm.workspace(wid).appendAudit({
+			category: cid,
+			stage,
+			id,
+			notes: `added note [${note.id}]`,
+		});
+		return note;
+	}
+	/** Updates an existing note in `## Notes` by ID and records the update timestamp in `## Timeline`. */
+	async updateNote(
+		wid: string,
+		cid: string,
+		stage: Stage,
+		id: string,
+		noteId: number,
+		text: string,
+		now: Date = new Date(),
+	): Promise<NoteEntry> {
+		const doc = await this.getInstanceDocument(wid, cid, stage, id);
+		const note = doc.updateNote(noteId, text, now);
+		await this.adm.instance(wid, cid).updateInstance({ stage, id }, doc.getText());
+		await this.adm.workspace(wid).appendAudit({
+			category: cid,
+			stage,
+			id,
+			notes: `updated note [${note.id}]`,
+		});
+		return note;
 	}
 	/** Rewrites an instance's header status to `stage` and appends an optional timeline note. */
 	async addTimelineEntryToInstance(wid: string, cid: string, stage: Stage, id: string, note?: string): Promise<void> {

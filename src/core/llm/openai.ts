@@ -151,7 +151,7 @@ function toWireTool(tool: ToolDefinition): WireTool {
 
 /** `false` turns thinking off, which the OpenAI-style `reasoning_effort` field spells `none`. */
 function toReasoningEffort(level: ThinkingLevel): ReasoningEffort {
-	return level === false ? 'none' : level;
+	return ['low', 'medium', 'high'].includes(level) ? level : 'low';
 }
 
 function fromWireToolCall(call: WireToolCall): ToolCall[] {

@@ -263,6 +263,139 @@ export function resetChecklistItems(text: string): string {
 	return lines.join(eol);
 }
 
+export interface NoteEntry {
+	id: number;
+	text: string;
+}
+
+export const NOTE_ENTRY_PATTERN = /^- \[(\d+)\] (.+)$/;
+export const TIMELINE_NOTE_ID_PATTERN = /\bnote \[(\d+)\]:/;
+
+function validateNoteText(noteText: string): string {
+	const trimmed = noteText.trim();
+	if (trimmed === '') {
+		throw new PipelineError('Note text cannot be empty.', 'invalid');
+	}
+	if (/[\r\n]/.test(trimmed)) {
+		throw new PipelineError('Note text must be a single line.', 'invalid');
+	}
+	return trimmed;
+}
+
+/**
+ * Extracts all note entries from the `## Notes` section of the document.
+ * @param text The full text of the document.
+ * @returns An array of note entries with numerical id and text.
+ */
+export function getNotes(text: string): NoteEntry[] {
+	const { lines } = getEolAndLines(text);
+	const section = findSection(lines, 'Notes');
+	if (!section) {
+		return [];
+	}
+	const notes: NoteEntry[] = [];
+	for (let i = section.start + 1; i < section.end; i++) {
+		const match = NOTE_ENTRY_PATTERN.exec(lines[i].trim());
+		if (match) {
+			notes.push({ id: Number(match[1]), text: match[2] });
+		}
+	}
+	return notes;
+}
+
+/**
+ * Returns the highest note ID present in `## Notes` or `## Timeline` note events, or 0 if none exist.
+ * @param text The full text of the document.
+ * @returns The latest (highest) numerical note ID, or 0.
+ */
+export function getLatestNoteId(text: string): number {
+	const { lines } = getEolAndLines(text);
+	let maxId = 0;
+	const notesSection = findSection(lines, 'Notes');
+	if (notesSection) {
+		for (let i = notesSection.start + 1; i < notesSection.end; i++) {
+			const match = NOTE_ENTRY_PATTERN.exec(lines[i].trim());
+			if (match) {
+				maxId = Math.max(maxId, Number(match[1]));
+			}
+		}
+	}
+	const timelineSection = findSection(lines, 'Timeline');
+	if (timelineSection) {
+		for (let i = timelineSection.start + 1; i < timelineSection.end; i++) {
+			const match = TIMELINE_NOTE_ID_PATTERN.exec(lines[i]);
+			if (match) {
+				maxId = Math.max(maxId, Number(match[1]));
+			}
+		}
+	}
+	return maxId;
+}
+
+/**
+ * Adds a new note to the `## Notes` section with the next sequential numerical ID,
+ * and records its creation timestamp in `## Timeline`.
+ * @param text The full text of the document.
+ * @param noteText The note content (single line, non-empty).
+ * @param now The timestamp for the Timeline entry. Defaults to the current date and time.
+ * @returns The updated document text and the created note entry.
+ */
+export function addNote(
+	text: string,
+	noteText: string,
+	now: Date = new Date(),
+): { text: string; note: NoteEntry } {
+	const trimmed = validateNoteText(noteText);
+	const id = getLatestNoteId(text) + 1;
+	const withNote = appendLinesToSection(text, 'Notes', [`- [${id}] ${trimmed}`]);
+	const updated = appendLinesToSection(withNote, 'Timeline', [
+		formatTimelineEntry(`note [${id}]: added`, now),
+	]);
+	return { text: updated, note: { id, text: trimmed } };
+}
+
+/**
+ * Updates an existing note in `## Notes` by its ID, and records the update timestamp in `## Timeline`.
+ * Throws a PipelineError if the note ID is not found or the new text is invalid.
+ * @param text The full text of the document.
+ * @param id The numerical ID of the note to update.
+ * @param noteText The updated note content (single line, non-empty).
+ * @param now The timestamp for the Timeline entry. Defaults to the current date and time.
+ * @returns The updated document text and the updated note entry.
+ */
+export function updateNote(
+	text: string,
+	id: number,
+	noteText: string,
+	now: Date = new Date(),
+): { text: string; note: NoteEntry } {
+	if (!Number.isInteger(id) || id < 1) {
+		throw new PipelineError(`Invalid note id "${id}".`, 'invalid');
+	}
+	const trimmed = validateNoteText(noteText);
+	const { eol, lines } = getEolAndLines(text);
+	const section = findSection(lines, 'Notes');
+	if (!section) {
+		throw new PipelineError(`Note [${id}] not found.`, 'not_found');
+	}
+	let foundIndex = -1;
+	for (let i = section.start + 1; i < section.end; i++) {
+		const match = NOTE_ENTRY_PATTERN.exec(lines[i].trim());
+		if (match && Number(match[1]) === id) {
+			foundIndex = i;
+			break;
+		}
+	}
+	if (foundIndex === -1) {
+		throw new PipelineError(`Note [${id}] not found.`, 'not_found');
+	}
+	lines[foundIndex] = `- [${id}] ${trimmed}`;
+	const updated = appendLinesToSection(lines.join(eol), 'Timeline', [
+		formatTimelineEntry(`note [${id}]: updated`, now),
+	]);
+	return { text: updated, note: { id, text: trimmed } };
+}
+
 /**
  * Finds the section with the specified heading in the given lines.
  * @param lines The array of lines representing the document.
@@ -337,7 +470,7 @@ export function addContentSection(text: string): string {
 	if (findSection(lines, 'Content')) {
 		return text;
 	}
-	const later = lines.findIndex((line) => /^## (Checklist|Achieved|Problems|Remarks|Timeline)\s*$/.test(line));
+	const later = lines.findIndex((line) => /^## (Checklist|Achieved|Problems|Remarks|Notes|Timeline)\s*$/.test(line));
 	lines.splice(later === -1 ? lines.length : later, 0, '## Content', '');
 	return lines.join(eol);
 }

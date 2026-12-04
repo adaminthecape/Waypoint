@@ -11,6 +11,11 @@ import {
 	resetChecklistItems,
 	getChecklistEntries,
 	type ChecklistEntry,
+	getNotes,
+	getLatestNoteId,
+	addNote as addNoteToText,
+	updateNote as updateNoteInText,
+	type NoteEntry,
 	addContentSection,
 	formatTimelineEntry
 } from "./document-helpers.js";
@@ -102,6 +107,26 @@ export class InstanceDocument {
 
 	getChecklistEntries(): ChecklistEntry[] {
 		return getChecklistEntries(this.text);
+	}
+
+	getNotes(): NoteEntry[] {
+		return getNotes(this.text);
+	}
+
+	getLatestNoteId(): number {
+		return getLatestNoteId(this.text);
+	}
+
+	addNote(noteText: string, now: Date = new Date()): NoteEntry {
+		const result = addNoteToText(this.text, noteText, now);
+		this.text = result.text;
+		return result.note;
+	}
+
+	updateNote(id: number, noteText: string, now: Date = new Date()): NoteEntry {
+		const result = updateNoteInText(this.text, id, noteText, now);
+		this.text = result.text;
+		return result.note;
 	}
 
 	addContentSection() {

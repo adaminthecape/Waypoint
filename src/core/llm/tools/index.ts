@@ -7,6 +7,8 @@ import {
 	markChecklistItemDone,
 	formatTimelineEntry,
 	unmarkChecklistItemDone,
+	addNote as addNoteToText,
+	updateNote as updateNoteInText,
 } from '../../pipeline/instances/document-helpers.js';
 import { InstanceDocument } from '../../pipeline/instances/instance-document.js';
 import type { App } from '../../domain/AppService.js';
@@ -159,6 +161,37 @@ const recordEvent = defineTool({
 	},
 });
 
+const addNoteTool = defineTool({
+	name: 'add_note',
+	description:
+		'Adds a numbered note to the Notes section of the current task instance and records its creation in the Timeline.',
+	schema: z.object({
+		text: singleLineText,
+	}),
+	run: async ({ text }, ctx) => {
+		const current = await readCurrentText(ctx);
+		const result = addNoteToText(current, text);
+		await writeCurrentText(ctx, result.text);
+		return result.note;
+	},
+});
+
+const updateNoteTool = defineTool({
+	name: 'update_note',
+	description:
+		'Updates an existing numbered note in the Notes section of the current task instance and records the update in the Timeline.',
+	schema: z.object({
+		id: z.number().int().min(1),
+		text: singleLineText,
+	}),
+	run: async ({ id, text }, ctx) => {
+		const current = await readCurrentText(ctx);
+		const result = updateNoteInText(current, id, text);
+		await writeCurrentText(ctx, result.text);
+		return result.note;
+	},
+});
+
 const addToTemplateChecklist = defineTool({
 	name: 'add_to_template_checklist',
 	description:
@@ -306,6 +339,8 @@ export const TOOL_REGISTRY: ToolRegistry = createRegistry([
 	markChecklistItemDoneTool,
 	unmarkChecklistItemDoneTool,
 	recordEvent,
+	addNoteTool,
+	updateNoteTool,
 	addTags,
 	addToTemplateChecklist,
 	addToTemplate,
