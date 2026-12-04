@@ -1,13 +1,13 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
-import type { InstanceListing } from '@core/pipeline/instances/types.js';
+import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
 
 const props = withDefaults(
 	defineProps<{
 		open: boolean;
-		task: InstanceListing | null;
+		task: InstanceSummary | null;
 		categoryTitle?: string;
 	}>(),
 	{
@@ -17,7 +17,7 @@ const props = withDefaults(
 
 const emit = defineEmits<{
 	close: [];
-	openOverview: [task: InstanceListing];
+	openOverview: [task: InstanceSummary];
 }>();
 
 function handleKeydown(event: KeyboardEvent): void {

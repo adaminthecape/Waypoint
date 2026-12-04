@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import type { InstanceListing } from '@core/pipeline/instances/types.js';
+import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
@@ -39,7 +39,7 @@ const {
 
 const addCategoryOpen = ref(false);
 const addTaskOpen = ref(false);
-const selectedTask = ref<InstanceListing | null>(null);
+const selectedTask = ref<InstanceSummary | null>(null);
 
 const categoryTitleMap = computed<Record<string, string>>(() => {
 	const map: Record<string, string> = {};
@@ -99,7 +99,7 @@ async function handleCreateTask(payload: {
 	}
 }
 
-function openTaskModal(task: InstanceListing): void {
+function openTaskModal(task: InstanceSummary): void {
 	selectedTask.value = task;
 }
 
@@ -107,7 +107,7 @@ function closeTaskModal(): void {
 	selectedTask.value = null;
 }
 
-function handleOpenTaskOverview(task: InstanceListing): void {
+function handleOpenTaskOverview(task: InstanceSummary): void {
 	const wid = appState.activeWorkspaceId;
 	selectedTask.value = null;
 	if (wid) {
@@ -116,14 +116,18 @@ function handleOpenTaskOverview(task: InstanceListing): void {
 }
 
 onMounted(() => {
-	void loadDashboard();
+	if (state.loadedWorkspaceId !== appState.activeWorkspaceId) {
+		void loadDashboard();
+	}
 });
 
 watch(
 	() => appState.activeWorkspaceId,
-	() => {
+	(wid) => {
 		selectedTask.value = null;
-		void loadDashboard();
+		if (wid !== state.loadedWorkspaceId) {
+			void loadDashboard();
+		}
 	},
 );
 </script>
@@ -171,14 +175,16 @@ watch(
 
 		<ErrorBanner :message="error" />
 
-		<p v-if="loading" class="status-note">Loading workspace...</p>
-
-		<div v-else-if="!appState.activeWorkspaceId" class="empty-workspace">
+		<div v-if="!appState.activeWorkspaceId && !loading" class="empty-workspace">
 			<p class="status-note">No workspace selected.</p>
 			<button type="button" class="btn-action" @click="emit('openSettings')">
 				Open App Settings
 			</button>
 		</div>
+
+		<p v-else-if="!appState.activeWorkspaceId && loading" class="status-note">
+			Loading workspace...
+		</p>
 
 		<template v-else>
 			<section class="dashboard-section" aria-labelledby="categories-heading">
@@ -201,7 +207,8 @@ watch(
 
 			<section class="dashboard-section" aria-labelledby="tasks-heading">
 				<h2 id="tasks-heading" class="section-heading">Tasks</h2>
-				<p v-if="state.tasks.length === 0" class="status-note">No tasks found.</p>
+				<p v-if="loading && state.tasks.length === 0" class="status-note">Loading tasks...</p>
+				<p v-else-if="state.tasks.length === 0" class="status-note">No tasks found.</p>
 				<WorkspaceTaskTable
 					v-else
 					:tasks="state.tasks"

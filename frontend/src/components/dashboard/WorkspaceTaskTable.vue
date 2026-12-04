@@ -1,10 +1,10 @@
 <script setup lang="ts">
-import type { InstanceListing } from '@core/pipeline/instances/types.js';
+import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 
 const props = withDefaults(
 	defineProps<{
-		tasks: readonly InstanceListing[];
+		tasks: readonly InstanceSummary[];
 		categoryTitles?: Record<string, string>;
 	}>(),
 	{
@@ -13,14 +13,14 @@ const props = withDefaults(
 );
 
 const emit = defineEmits<{
-	select: [task: InstanceListing];
+	select: [task: InstanceSummary];
 }>();
 
 function resolveCategoryLabel(categoryId: string): string {
 	return props.categoryTitles[categoryId] ?? categoryId;
 }
 
-function resolveTaskTitle(task: InstanceListing): string {
+function resolveTaskTitle(task: InstanceSummary): string {
 	return task.title.trim() || task.id;
 }
 </script>

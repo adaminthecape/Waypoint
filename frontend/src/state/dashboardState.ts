@@ -1,5 +1,5 @@
 import { computed, reactive, readonly } from 'vue';
-import type { InstanceFile, InstanceListing } from '@core/pipeline/instances/types.js';
+import type { InstanceFile, InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { WorkspaceCategoryItem } from '@/types/dashboard.js';
 import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
@@ -14,16 +14,20 @@ export interface NewDashboardTaskInput {
 }
 
 interface DashboardInternalState {
-	tasks: InstanceListing[];
+	loadedWorkspaceId: string | null;
+	tasks: InstanceSummary[];
 }
 
 const state = reactive<DashboardInternalState>({
+	loadedWorkspaceId: null,
 	tasks: [],
 });
 
 const runner = createAsyncRunner();
 const createCategoryRunner = createAsyncRunner();
 const createTaskRunner = createAsyncRunner();
+let loadGeneration = 0;
+let inflightLoad: { wid: string | null; promise: Promise<void> } | null = null;
 
 const categories = computed<WorkspaceCategoryItem[]>(() => {
 	const { state: appState } = useAppState();
@@ -45,23 +49,48 @@ const categories = computed<WorkspaceCategoryItem[]>(() => {
  * Loads dashboard categories and all task instances across categories for the active workspace.
  */
 export async function loadDashboard(): Promise<void> {
-	await runner.run(async () => {
-		const { state: appState } = useAppState();
+	const { state: appState } = useAppState();
+	const targetWid = appState.activeWorkspaceId ?? null;
+	if (inflightLoad && inflightLoad.wid === targetWid) {
+		return inflightLoad.promise;
+	}
+	const generation = ++loadGeneration;
+	const promise = runner.run(async () => {
 		if (!appState.initialized) {
 			await initializeAppState();
-		} else {
-			await refreshCategories();
+		}
+		if (generation !== loadGeneration) {
+			return;
 		}
 		if (appState.error) {
 			runner.setError(appState.error);
 		}
-		if (!appState.activeWorkspaceId) {
+		const wid = appState.activeWorkspaceId;
+		if (!wid) {
+			state.loadedWorkspaceId = null;
 			state.tasks = [];
 			return;
 		}
-		const { service } = await getTauriApp();
-		state.tasks = await service.listInstances();
-	});
+		if (state.loadedWorkspaceId !== wid) {
+			state.tasks = [];
+			state.loadedWorkspaceId = wid;
+		}
+		const app = await getCoreApp();
+		const instances = await app.instances().listInstances(wid);
+		if (generation !== loadGeneration) {
+			return;
+		}
+		state.loadedWorkspaceId = wid;
+		state.tasks = instances;
+	}).then(() => {});
+	inflightLoad = { wid: targetWid, promise };
+	try {
+		await promise;
+	} finally {
+		if (inflightLoad?.promise === promise) {
+			inflightLoad = null;
+		}
+	}
 }
 
 /** Creates a new category in the active workspace and refreshes dashboard and sidebar lists. */
@@ -98,12 +127,13 @@ export async function createDashboardTask(input: NewDashboardTaskInput): Promise
 		return null;
 	}
 	const created = await createTaskRunner.run(async () => {
-		const { service } = await getTauriApp();
+		const { app, service } = await getTauriApp();
 		const trimmed = input.content?.trim() ?? '';
 		const instance = trimmed
 			? await service.createNote({ category: cid, text: input.content! })
 			: await service.createInstance(cid);
-		state.tasks = await service.listInstances();
+		state.tasks = await app.instances().listInstances(wid);
+		state.loadedWorkspaceId = wid;
 		void loadCategoryInstances(wid, cid);
 		return instance;
 	});

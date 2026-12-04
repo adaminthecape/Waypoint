@@ -39,11 +39,12 @@ export class InstanceService {
 		// 	results.push({ ref, doc });
 		// }
 		// return results;
-		const summaries: InstanceSummary[] = [];
-		for (const file of files) {
-			const doc = await this.getInstanceDocument(wid, file.category, file.stage, file.id);
-			summaries.push(this.adm.instance(wid, file.category).toInstanceSummary(file, doc));
-		}
+		const summaries = await Promise.all(
+			files.map(async (file) => {
+				const doc = await this.getInstanceDocument(wid, file.category, file.stage, file.id);
+				return this.adm.instance(wid, file.category).toInstanceSummary(file, doc);
+			}),
+		);
 		return summaries.sort((a, b) => a.category.localeCompare(b.category) || a.id.localeCompare(b.id));
 	}
 	// Instance-single-level
@@ -221,25 +222,27 @@ export class InstanceService {
 		} else {
 			categories = await this.adm.workspace(wid).listCategories()
 		}
-		const files: InstanceFile[] = [];
-		for (const category of categories) {
-			let stages: readonly Stage[];
-			if (options.stage) {
-				stages = [options.stage];
-			} else {
-				const categoryMeta = await this.adm.category(wid, category).loadMetadata();
-				stages = resolveCategoryStages(categoryMeta);
-			}
-			for (const stage of stages) {
-				const instanceIds = await this.adm.instance(wid, category).listInstances(stage);
-				for (const id of instanceIds) {
-					if (INSTANCE_ID_PATTERN.test(id)) {
-						files.push({ id, category, stage });
-					}
+		const perCategory = await Promise.all(
+			categories.map(async (category) => {
+				let stages: readonly Stage[];
+				if (options.stage) {
+					stages = [options.stage];
+				} else {
+					const categoryMeta = await this.adm.category(wid, category).loadMetadata();
+					stages = resolveCategoryStages(categoryMeta);
 				}
-			}
-		}
-		return files;
+				const perStage = await Promise.all(
+					stages.map(async (stage) => {
+						const instanceIds = await this.adm.instance(wid, category).listInstances(stage);
+						return instanceIds
+							.filter((id) => INSTANCE_ID_PATTERN.test(id))
+							.map((id): InstanceFile => ({ id, category, stage }));
+					}),
+				);
+				return perStage.flat();
+			}),
+		);
+		return perCategory.flat();
 	}
 	// Chat history (one file per instance)
 	/** Saved turns for one instance, oldest first. A missing history counts as none. */
