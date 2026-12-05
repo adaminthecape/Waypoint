@@ -90,6 +90,7 @@ fn scan_models(dir: &Path) -> Result<Vec<SttModelInfo>, String> {
     Ok(models)
 }
 
+#[cfg(not(target_os = "android"))]
 fn validate_model_id(id: &str) -> Result<&str, String> {
     let trimmed = id.trim();
     if trimmed.is_empty()
