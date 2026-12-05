@@ -10,10 +10,12 @@ const props = withDefaults(
 		transcript: string;
 		disabled?: boolean;
 		error?: string | null;
+		placeholder?: string;
 	}>(),
 	{
 		disabled: false,
 		error: null,
+		placeholder: 'Dictate into task content',
 	},
 );
 
@@ -58,7 +60,7 @@ const recordButtonLabel = computed(() => {
 				<span v-if="isRecording" class="status-text">Recording…</span>
 				<span v-else-if="isTranscribing" class="status-text">Transcribing…</span>
 				<span v-else-if="hasTranscript" class="transcript-text">{{ props.transcript }}</span>
-				<span v-else class="placeholder-text">Dictate into task content</span>
+				<span v-else class="placeholder-text">{{ props.placeholder }}</span>
 			</div>
 
 			<div v-if="hasTranscript" class="transcript-actions">

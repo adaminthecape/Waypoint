@@ -21,8 +21,8 @@
 		"tauri": "tauri",
 		"tauri:dev": "npm run tauri dev --workspace=frontend",
 		"vue-dev": "npm run build",
-		"gui:dev": "tauri dev",
-		"gui:build": "tauri build"
+		"gui:dev": "node scripts/tauri-cli.mjs dev",
+		"gui:build": "node scripts/tauri-cli.mjs build"
 	},
 	"dependencies": {
 		"@tailwindcss/vite": "^4.3.5",

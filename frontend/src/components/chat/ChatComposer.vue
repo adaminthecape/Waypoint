@@ -20,7 +20,18 @@ const emit = defineEmits<{
 }>();
 
 const draft = ref('');
+const inputRef = ref<HTMLTextAreaElement | null>(null);
 const canSend = computed(() => !props.disabled && !props.sending && draft.value.trim().length > 0);
+
+function appendText(text: string): void {
+	const trimmed = text.trim();
+	if (trimmed) {
+		draft.value = draft.value.trim() ? `${draft.value.trimEnd()}\n${trimmed}` : trimmed;
+	}
+	inputRef.value?.focus();
+}
+
+defineExpose({ appendText });
 
 function handleSubmit(): void {
 	if (!canSend.value) {
@@ -42,6 +53,7 @@ function handleKeydown(event: KeyboardEvent): void {
 <template>
 	<form class="chat-composer" @submit.prevent="handleSubmit">
 		<textarea
+			ref="inputRef"
 			v-model="draft"
 			class="composer-input"
 			rows="2"

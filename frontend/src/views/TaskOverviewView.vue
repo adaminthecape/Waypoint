@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, ref, watch } from 'vue';
+import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Stage } from '@core/pipeline/utils.js';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
 import AppIcon from '@/components/common/AppIcon.vue';
@@ -11,6 +11,7 @@ import StageTransitionBar from '@/components/task/StageTransitionBar.vue';
 import TaskChecklist from '@/components/task/TaskChecklist.vue';
 import TaskNotes from '@/components/task/TaskNotes.vue';
 import { useNavigationState } from '@/state/navigationState.js';
+import { useSttState } from '@/state/sttState.js';
 import { useTaskChatState } from '@/state/taskChatState.js';
 import { useTaskState } from '@/state/taskState.js';
 
@@ -50,7 +51,16 @@ const {
 	clearChatHistory,
 } = useTaskChatState();
 
+const {
+	state: sttState,
+	loadSttSettings,
+	startRecording,
+	stopAndTranscribe,
+	cancelRecording,
+} = useSttState();
+
 const confirmClearChatOpen = ref(false);
+const pendingTranscript = ref('');
 
 const workspaceId = computed(() => activeTaskTarget.value?.workspaceId ?? '');
 const categoryId = computed(() => activeTaskTarget.value?.categoryId ?? '');
@@ -58,6 +68,8 @@ const taskId = computed(() => activeTaskTarget.value?.taskId ?? '');
 const displayError = computed(() => error.value ?? actionError.value);
 
 async function refreshTask(): Promise<void> {
+	cancelRecording();
+	pendingTranscript.value = '';
 	if (!workspaceId.value || !categoryId.value || !taskId.value) {
 		clearTask();
 		clearLocalTaskChat();
@@ -70,8 +82,34 @@ async function refreshTask(): Promise<void> {
 }
 
 onMounted(() => {
+	void loadSttSettings();
 	void refreshTask();
 });
+
+onUnmounted(() => {
+	cancelRecording();
+});
+
+async function handleToggleRecord(): Promise<void> {
+	if (sttState.phase === 'recording') {
+		const text = await stopAndTranscribe();
+		if (text !== null) {
+			pendingTranscript.value = text;
+		}
+	} else if (sttState.phase === 'idle') {
+		pendingTranscript.value = '';
+		await startRecording();
+	}
+}
+
+function handleAcceptTranscript(): void {
+	pendingTranscript.value = '';
+}
+
+async function handleRedoTranscript(): Promise<void> {
+	pendingTranscript.value = '';
+	await startRecording();
+}
 
 watch(
 	() => [workspaceId.value, categoryId.value, taskId.value] as const,
@@ -224,10 +262,17 @@ async function handleConfirmClearChat(): Promise<void> {
 					:sending="chatSending"
 					:clearing="chatClearing"
 					:error="chatError"
+					:speech-enabled="sttState.speechEnabled"
+					:stt-phase="sttState.phase"
+					:stt-transcript="pendingTranscript"
+					:stt-error="sttState.error"
 					title="Conversation"
 					placeholder="Message the task assistant..."
 					@send="handleSendChat"
 					@clear="confirmClearChatOpen = true"
+					@toggle-record="handleToggleRecord"
+					@accept-transcript="handleAcceptTranscript"
+					@redo-transcript="handleRedoTranscript"
 				/>
 			</SectionCard>
 		</template>

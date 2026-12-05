@@ -1,10 +1,12 @@
 <script setup lang="ts">
-import type { DeepReadonly } from 'vue';
+import { ref, type DeepReadonly } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import ChatComposer from '@/components/chat/ChatComposer.vue';
 import ChatMessageList from '@/components/chat/ChatMessageList.vue';
+import VoiceDictationBar from '@/components/speech/VoiceDictationBar.vue';
 import type { ChatMessageItem } from '@/state/chatState.js';
+import type { SttPhase } from '@/state/sttState.js';
 
 withDefaults(
 	defineProps<{
@@ -17,6 +19,10 @@ withDefaults(
 		showHeader?: boolean;
 		placeholder?: string;
 		emptyText?: string;
+		speechEnabled?: boolean;
+		sttPhase?: SttPhase;
+		sttTranscript?: string;
+		sttError?: string | null;
 	}>(),
 	{
 		loading: false,
@@ -27,13 +33,27 @@ withDefaults(
 		showHeader: true,
 		placeholder: undefined,
 		emptyText: undefined,
+		speechEnabled: false,
+		sttPhase: 'idle',
+		sttTranscript: '',
+		sttError: null,
 	},
 );
 
 const emit = defineEmits<{
 	send: [message: string];
 	clear: [];
+	'toggle-record': [];
+	'accept-transcript': [];
+	'redo-transcript': [];
 }>();
+
+const composerRef = ref<InstanceType<typeof ChatComposer> | null>(null);
+
+function handleAcceptTranscript(text: string): void {
+	composerRef.value?.appendText(text);
+	emit('accept-transcript');
+}
 </script>
 
 <template>
@@ -57,7 +77,19 @@ const emit = defineEmits<{
 
 		<ChatMessageList :messages="messages" :loading="loading" :empty-text="emptyText" />
 
-		<ChatComposer :disabled="loading || clearing" :sending="sending" :placeholder="placeholder" @send="emit('send', $event)" />
+		<VoiceDictationBar
+			v-if="speechEnabled"
+			:phase="sttPhase"
+			:transcript="sttTranscript"
+			:disabled="loading || sending || clearing"
+			:error="sttError"
+			placeholder="Dictate a chat message"
+			@toggle-record="emit('toggle-record')"
+			@accept="handleAcceptTranscript"
+			@redo="emit('redo-transcript')"
+		/>
+
+		<ChatComposer ref="composerRef" :disabled="loading || clearing" :sending="sending" :placeholder="placeholder" @send="emit('send', $event)" />
 	</div>
 </template>
 
