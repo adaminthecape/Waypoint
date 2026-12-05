@@ -122,6 +122,36 @@ fn resolve_model_path(dir: &Path, requested: Option<&str>) -> Result<(String, Pa
     ))
 }
 
+fn load_whisper_context(path_str: &str) -> Result<Arc<WhisperContext>, String> {
+    let gpu_params = WhisperContextParameters::default();
+    if !gpu_params.use_gpu {
+        return WhisperContext::new_with_params(path_str, gpu_params)
+            .map(Arc::new)
+            .map_err(|e| format!("Failed to load Whisper model {}: {}", path_str, e));
+    }
+
+    match WhisperContext::new_with_params(path_str, gpu_params) {
+        Ok(ctx) => Ok(Arc::new(ctx)),
+        Err(gpu_err) => {
+            log::warn!(
+                "Failed to load Whisper model {} with GPU ({}), falling back to CPU",
+                path_str,
+                gpu_err
+            );
+            let mut cpu_params = WhisperContextParameters::default();
+            cpu_params.use_gpu(false);
+            WhisperContext::new_with_params(path_str, cpu_params)
+                .map(Arc::new)
+                .map_err(|cpu_err| {
+                    format!(
+                        "Failed to load Whisper model {} (GPU: {}; CPU fallback: {})",
+                        path_str, gpu_err, cpu_err
+                    )
+                })
+        }
+    }
+}
+
 #[tauri::command]
 pub fn stt_list_models(app: AppHandle) -> Result<Vec<SttModelInfo>, String> {
     let dir = whisper_models_dir(&app)?;
@@ -184,11 +214,7 @@ pub async fn stt_transcribe(
             // Drop any previously loaded model before loading the new one to save RAM on mobile.
             *guard = None;
             let path_str = model_path.to_string_lossy().to_string();
-            let loaded = tokio::task::spawn_blocking(move || {
-                WhisperContext::new_with_params(&path_str, WhisperContextParameters::default())
-                    .map(Arc::new)
-                    .map_err(|e| format!("Failed to load Whisper model {}: {}", path_str, e))
-            })
+            let loaded = tokio::task::spawn_blocking(move || load_whisper_context(&path_str))
             .await
             .map_err(|e| format!("Whisper model load task failed: {}", e))??;
 
@@ -206,10 +232,11 @@ pub async fn stt_transcribe(
             .map_err(|e| format!("Failed to create Whisper state: {}", e))?;
 
         let mut params = FullParams::new(SamplingStrategy::Greedy { best_of: 1 });
-        let threads = std::thread::available_parallelism()
-            .map(|n| n.get().min(4) as i32)
-            .unwrap_or(4);
-        params.set_n_threads(threads);
+        // let threads = std::thread::available_parallelism()
+        //     .map(|n| n.get().min(4) as i32)
+        //     .unwrap_or(4);
+        // params.set_n_threads(threads);
+        params.set_n_threads(4);
         params.set_print_progress(false);
         params.set_print_realtime(false);
         params.set_print_special(false);
