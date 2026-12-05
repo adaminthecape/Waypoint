@@ -198,7 +198,7 @@ const emit = defineEmits<{
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: transparent;
 	color: var(--text-h);

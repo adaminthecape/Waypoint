@@ -7,6 +7,11 @@ import {
 	type ThemeColorKey,
 	type ThemeColors,
 	type ThemeConfig,
+	type ThemeDensity,
+	type ThemeFontFamily,
+	type ThemeFontSize,
+	type ThemePaddingSize,
+	type ThemeRadiusPreset,
 } from '@core/config/theme.js';
 import { applyThemeToDocument } from '@/services/theme.js';
 import {
@@ -41,10 +46,27 @@ async function persistTheme(nextTheme: ThemeConfig): Promise<boolean> {
 	});
 }
 
+function currentStyleFields(current?: ThemeConfig): Partial<ThemeConfig> {
+	if (!current) {
+		return {};
+	}
+	return {
+		...(current.radius ? { radius: current.radius } : {}),
+		...(current.fontFamily ? { fontFamily: current.fontFamily } : {}),
+		...(current.fontSize ? { fontSize: current.fontSize } : {}),
+		...(current.density ? { density: current.density } : {}),
+		...(current.padding ? { padding: current.padding } : {}),
+	};
+}
+
 /** Selects a preset theme by name, clearing individual colour overrides, and saves immediately. */
 export async function selectPreset(presetName: string): Promise<boolean> {
+	const { settings } = useSettingsState();
 	const validName = THEME_PRESETS[presetName] ? presetName : DEFAULT_THEME_NAME;
-	return persistTheme({ name: validName });
+	return persistTheme({
+		...currentStyleFields(settings.value?.theme),
+		name: validName,
+	});
 }
 
 /** Sets a single colour override on top of the active preset and saves immediately. */
@@ -57,6 +79,7 @@ export async function setColorOverride(key: ThemeColorKey, hex: string): Promise
 		[key]: hex,
 	};
 	return persistTheme({
+		...currentStyleFields(currentTheme),
 		name: activeName,
 		colors: nextColors,
 	});
@@ -71,11 +94,44 @@ export async function clearColorOverride(key: ThemeColorKey): Promise<boolean> {
 	}
 	const { [key]: _removed, ...rest } = currentTheme.colors;
 	const hasRemaining = Object.keys(rest).length > 0;
-	return persistTheme(
-		hasRemaining
-			? { name: currentTheme.name, colors: rest }
-			: { name: currentTheme.name },
-	);
+	return persistTheme({
+		...currentStyleFields(currentTheme),
+		name: currentTheme.name,
+		...(hasRemaining ? { colors: rest } : {}),
+	});
+}
+
+/** Updates a style token (radius, fontFamily, fontSize, density, or padding) and saves immediately. */
+export async function setThemeStyle(
+	patch: Pick<ThemeConfig, 'radius' | 'fontFamily' | 'fontSize' | 'density' | 'padding'>,
+): Promise<boolean> {
+	const { settings } = useSettingsState();
+	const currentTheme = settings.value?.theme;
+	return persistTheme({
+		...currentTheme,
+		name: currentTheme?.name ?? DEFAULT_THEME_NAME,
+		...patch,
+	});
+}
+
+export function setRadius(radius: ThemeRadiusPreset): Promise<boolean> {
+	return setThemeStyle({ radius });
+}
+
+export function setFontFamily(fontFamily: ThemeFontFamily): Promise<boolean> {
+	return setThemeStyle({ fontFamily });
+}
+
+export function setFontSize(fontSize: ThemeFontSize): Promise<boolean> {
+	return setThemeStyle({ fontSize });
+}
+
+export function setDensity(density: ThemeDensity): Promise<boolean> {
+	return setThemeStyle({ density });
+}
+
+export function setPadding(padding: ThemePaddingSize): Promise<boolean> {
+	return setThemeStyle({ padding });
 }
 
 /** Resets theme configuration to the default preset with no overrides and saves immediately. */
@@ -104,6 +160,11 @@ export function useThemeState() {
 		selectPreset,
 		setColorOverride,
 		clearColorOverride,
+		setRadius,
+		setFontFamily,
+		setFontSize,
+		setDensity,
+		setPadding,
 		resetTheme,
 	};
 }

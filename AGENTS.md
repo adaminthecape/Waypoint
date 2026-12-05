@@ -63,3 +63,26 @@ The essential concerns for any UI development are:
 - Any shared utilities, constants, or helper functions must be centralized and documented, ensuring that they are easily discoverable and consistently used across the application to avoid duplication and inconsistencies.
 - Performance considerations must be taken into account at both the component and application levels, with careful attention to rendering efficiency, memoization of expensive computations, and avoidance of unnecessary re-renders to maintain a responsive and performant user interface.
 - Security must be taken into account at both the component and application levels, with careful handling of sensitive data, proper validation and sanitization of user inputs, and adherence to best practices for secure coding to protect the application and its users from potential vulnerabilities.
+
+### Theme Tokens & Standardized UI Components
+
+All frontend views and feature components must use the centralized theme tokens and standardized UI primitives instead of hardcoding colours, border radii, fonts, font sizes, or spacing.
+
+- **Theme Configuration & Tokens**:
+  - Defined in `src/core/config/theme.ts` and validated in `src/core/config/app-config.ts`.
+  - Applied live to `:root` CSS custom properties by `frontend/src/services/theme.ts` and mapped into Tailwind `@theme inline` in `frontend/src/style.css`.
+  - **Colours**: `--bg`, `--code-bg` (surface), `--text`, `--text-h` (heading), `--border`, `--accent`, `--accent-bg` (hover), `--accent-border`.
+  - **Border Radius**: `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-pill` (customizable via `theme.radius`: `'none' | 'sm' | 'md' | 'lg' | 'xl'`).
+  - **Typography**: `--sans`, `--heading`, `--mono`, `--font-size-base` (customizable via `theme.fontFamily` and `theme.fontSize`).
+  - **Spacing / Padding**: `--pad`, `--space-xs`, `--space-sm`, `--space-md`, `--space-lg`, `--space-xl` (customizable via `theme.padding`: `'xs' | 'sm' | 'md' | 'lg' | 'xl'`, or legacy `theme.density`).
+- **Standardized UI Primitives (`frontend/src/components/ui/`)**:
+  - `UiButton.vue`: Standard button (`variant`: `'primary' | 'secondary' | 'ghost' | 'danger'`, `size`: `'sm' | 'md'`, optional `icon` and `loading`).
+  - `UiHeading.vue`: Section/page heading (`level`: `1 | 2 | 3 | 4`, optional `subtitle`).
+  - `UiInput.vue`, `UiSelect.vue`, `UiTextarea.vue`: Form controls with optional `label` and `error` display.
+  - `UiModal.vue`: Accessible teleported dialog with backdrop, `Escape` handling, header close button, and `#footer` slot.
+  - `UiTooltip.vue`: Hover/focus-visible tooltip (`text`, `position`: `'top' | 'bottom' | 'left' | 'right'`).
+  - `UiBanner.vue`: Notification/alert banner (`variant`: `'info' | 'success' | 'warning' | 'error'`, optional `dismissible`).
+  - `UiBadge.vue`: Pill badge (`variant`: `'default' | 'accent'`).
+  - `UiCard.vue`: Themed container (`padding`: `'sm' | 'md' | 'lg'`).
+- **Iconography**: Always render icons via `AppIcon.vue` (`frontend/src/components/common/AppIcon.vue`) with named keys from `frontend/src/services/icons.ts` rather than inline SVGs or raw FontAwesome imports.
+- **Rule for New UI**: Never introduce raw `<button>`, `<input>`, `<select>`, `<textarea>`, or custom modal overlays in feature views when a `Ui*` primitive fits, and never hardcode hex colours or pixel radii/spacing where a CSS custom property exists.

@@ -10,6 +10,7 @@ import IntegrationForm from '@/components/settings/IntegrationForm.vue';
 import AppSettingsSummary from '@/components/settings/AppSettingsSummary.vue';
 import ThemePresetPicker from '@/components/theme/ThemePresetPicker.vue';
 import ThemeColorEditor from '@/components/theme/ThemeColorEditor.vue';
+import ThemeStyleEditor from '@/components/theme/ThemeStyleEditor.vue';
 import LanTransferSettings from '@/components/lan-transfer/LanTransferSettings.vue';
 import AiQueueSettingsLink from '@/components/settings/AiQueueSettingsLink.vue';
 import SttSettings from '@/components/settings/SttSettings.vue';
@@ -62,6 +63,10 @@ const {
 	selectPreset,
 	setColorOverride,
 	clearColorOverride,
+	setRadius,
+	setFontFamily,
+	setFontSize,
+	setPadding,
 	resetTheme,
 } = useThemeState();
 
@@ -229,6 +234,18 @@ function handleToggleSttRecord(): void {
 				:disabled="themeSaving"
 				@change="handleChangeColor"
 				@clear="handleClearColor"
+			/>
+
+			<ThemeStyleEditor
+				:radius="resolvedTheme.radiusPreset"
+				:font-family="resolvedTheme.fontFamilyKey"
+				:font-size="resolvedTheme.fontSizeKey"
+				:padding="resolvedTheme.paddingKey"
+				:disabled="themeSaving"
+				@change-radius="(v) => void setRadius(v)"
+				@change-font-family="(v) => void setFontFamily(v)"
+				@change-font-size="(v) => void setFontSize(v)"
+				@change-padding="(v) => void setPadding(v)"
 			/>
 		</section>
 

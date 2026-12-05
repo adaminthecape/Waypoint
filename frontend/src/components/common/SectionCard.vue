@@ -26,8 +26,8 @@ defineProps<{
 <style scoped>
 .section-card {
 	border: 1px solid var(--border);
-	border-radius: 8px;
-	padding: 1rem;
+	border-radius: var(--radius-md);
+	padding: var(--space-md);
 }
 
 .section-header h2 {

@@ -30,7 +30,7 @@ const emit = defineEmits<{
 				:key="preset.name"
 				type="button"
 				:disabled="disabled"
-				class="flex flex-col gap-3 rounded-lg border p-3.5 text-left transition-colors cursor-pointer disabled:cursor-default disabled:opacity-60"
+				class="flex flex-col gap-3 rounded-md border p-3.5 text-left transition-colors cursor-pointer disabled:cursor-default disabled:opacity-60"
 				:class="
 					preset.name === activePresetName
 						? 'border-accent-border bg-accent-bg'

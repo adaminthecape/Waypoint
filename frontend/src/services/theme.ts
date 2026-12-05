@@ -1,8 +1,9 @@
 import type { ResolvedTheme } from '@core/config/theme.js';
 
 /**
- * Applies a resolved theme palette to the document root as CSS custom properties
- * so both Tailwind `@theme inline` tokens and legacy CSS variables update live.
+ * Applies a resolved theme palette, typography, border radius, and spacing scale
+ * to the document root as CSS custom properties so both Tailwind `@theme inline`
+ * tokens and custom CSS variables update live.
  */
 export function applyThemeToDocument(theme: ResolvedTheme): void {
 	if (typeof document === 'undefined') {
@@ -17,5 +18,19 @@ export function applyThemeToDocument(theme: ResolvedTheme): void {
 	root.style.setProperty('--accent', theme.colors.accent);
 	root.style.setProperty('--accent-bg', theme.colors.hover);
 	root.style.setProperty('--accent-border', theme.accentBorder);
+	root.style.setProperty('--radius-sm', theme.radius.sm);
+	root.style.setProperty('--radius-md', theme.radius.md);
+	root.style.setProperty('--radius-lg', theme.radius.lg);
+	root.style.setProperty('--radius-pill', theme.radius.pill);
+	root.style.setProperty('--sans', theme.fontFamily);
+	root.style.setProperty('--heading', theme.fontFamily);
+	root.style.setProperty('--font-size-base', theme.fontSize);
+	root.style.setProperty('font-size', theme.fontSize);
+	root.style.setProperty('--pad', theme.paddingBase);
+	root.style.setProperty('--space-xs', theme.spacing.xs);
+	root.style.setProperty('--space-sm', theme.spacing.sm);
+	root.style.setProperty('--space-md', theme.spacing.md);
+	root.style.setProperty('--space-lg', theme.spacing.lg);
+	root.style.setProperty('--space-xl', theme.spacing.xl);
 	root.style.setProperty('color-scheme', theme.scheme);
 }

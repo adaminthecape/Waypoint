@@ -10,9 +10,35 @@ export interface ThemeColors {
 
 export type ThemeColorKey = keyof ThemeColors;
 
+export type ThemeRadiusPreset = 'none' | 'sm' | 'md' | 'lg' | 'xl';
+export type ThemeFontFamily = 'system' | 'inter' | 'serif' | 'mono';
+export type ThemeFontSize = 'sm' | 'md' | 'lg';
+export type ThemeDensity = 'compact' | 'comfortable' | 'spacious';
+export type ThemePaddingSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
+
+export interface ThemeRadiusScale {
+	sm: string;
+	md: string;
+	lg: string;
+	pill: string;
+}
+
+export interface ThemeSpacingScale {
+	xs: string;
+	sm: string;
+	md: string;
+	lg: string;
+	xl: string;
+}
+
 export interface ThemeConfig {
 	name: string;
 	colors?: Partial<ThemeColors>;
+	radius?: ThemeRadiusPreset;
+	fontFamily?: ThemeFontFamily;
+	fontSize?: ThemeFontSize;
+	density?: ThemeDensity;
+	padding?: ThemePaddingSize;
 }
 
 export interface ThemePreset {
@@ -27,9 +53,103 @@ export interface ResolvedTheme {
 	scheme: 'light' | 'dark';
 	colors: ThemeColors;
 	accentBorder: string;
+	radiusPreset: ThemeRadiusPreset;
+	radius: ThemeRadiusScale;
+	fontFamilyKey: ThemeFontFamily;
+	fontFamily: string;
+	fontSizeKey: ThemeFontSize;
+	fontSize: string;
+	densityKey: ThemeDensity;
+	paddingKey: ThemePaddingSize;
+	paddingBase: string;
+	spacing: ThemeSpacingScale;
 }
 
 export const DEFAULT_THEME_NAME = 'dark';
+export const DEFAULT_RADIUS_PRESET: ThemeRadiusPreset = 'md';
+export const DEFAULT_FONT_FAMILY: ThemeFontFamily = 'system';
+export const DEFAULT_FONT_SIZE: ThemeFontSize = 'md';
+export const DEFAULT_DENSITY: ThemeDensity = 'comfortable';
+export const DEFAULT_PADDING_SIZE: ThemePaddingSize = 'md';
+
+export const THEME_RADIUS_OPTIONS: Record<
+	ThemeRadiusPreset,
+	{ label: string; scale: ThemeRadiusScale }
+> = {
+	none: { label: 'Sharp (0px)', scale: { sm: '0px', md: '0px', lg: '0px', pill: '0px' } },
+	sm: { label: 'Subtle', scale: { sm: '2px', md: '4px', lg: '6px', pill: '9999px' } },
+	md: { label: 'Default', scale: { sm: '4px', md: '8px', lg: '12px', pill: '9999px' } },
+	lg: { label: 'Rounded', scale: { sm: '6px', md: '12px', lg: '16px', pill: '9999px' } },
+	xl: { label: 'Pill / Soft', scale: { sm: '10px', md: '16px', lg: '22px', pill: '9999px' } },
+};
+
+export const THEME_FONT_OPTIONS: Record<
+	ThemeFontFamily,
+	{ label: string; stack: string }
+> = {
+	system: { label: 'System Sans', stack: "system-ui, 'Segoe UI', Roboto, sans-serif" },
+	inter: { label: 'Modern Sans', stack: "'Inter', 'Segoe UI', system-ui, sans-serif" },
+	serif: { label: 'Editorial Serif', stack: "Georgia, 'Times New Roman', serif" },
+	mono: { label: 'Monospace', stack: "ui-monospace, 'Cascadia Code', Consolas, monospace" },
+};
+
+export const THEME_FONT_SIZE_OPTIONS: Record<
+	ThemeFontSize,
+	{ label: string; size: string }
+> = {
+	sm: { label: 'Small (14px)', size: '14px' },
+	md: { label: 'Medium (16px)', size: '16px' },
+	lg: { label: 'Large (18px)', size: '18px' },
+};
+
+export const THEME_DENSITY_OPTIONS: Record<
+	ThemeDensity,
+	{ label: string; scale: ThemeSpacingScale }
+> = {
+	compact: {
+		label: 'Compact',
+		scale: { xs: '0.2rem', sm: '0.35rem', md: '0.6rem', lg: '0.85rem', xl: '1.15rem' },
+	},
+	comfortable: {
+		label: 'Comfortable',
+		scale: { xs: '0.25rem', sm: '0.5rem', md: '0.85rem', lg: '1.25rem', xl: '1.75rem' },
+	},
+	spacious: {
+		label: 'Spacious',
+		scale: { xs: '0.35rem', sm: '0.65rem', md: '1.1rem', lg: '1.6rem', xl: '2.25rem' },
+	},
+};
+
+export const THEME_PADDING_OPTIONS: Record<
+	ThemePaddingSize,
+	{ label: string; base: string; scale: ThemeSpacingScale }
+> = {
+	xs: {
+		label: 'XS',
+		base: '0.45rem',
+		scale: { xs: '0.125rem', sm: '0.25rem', md: '0.45rem', lg: '0.7rem', xl: '0.95rem' },
+	},
+	sm: {
+		label: 'SM',
+		base: '0.65rem',
+		scale: { xs: '0.18rem', sm: '0.35rem', md: '0.65rem', lg: '0.95rem', xl: '1.3rem' },
+	},
+	md: {
+		label: 'MD',
+		base: '0.85rem',
+		scale: { xs: '0.25rem', sm: '0.5rem', md: '0.85rem', lg: '1.25rem', xl: '1.75rem' },
+	},
+	lg: {
+		label: 'LG',
+		base: '1.1rem',
+		scale: { xs: '0.32rem', sm: '0.65rem', md: '1.1rem', lg: '1.6rem', xl: '2.2rem' },
+	},
+	xl: {
+		label: 'XL',
+		base: '1.4rem',
+		scale: { xs: '0.42rem', sm: '0.85rem', md: '1.4rem', lg: '2.05rem', xl: '2.8rem' },
+	},
+};
 
 export const THEME_COLOR_LABELS: Record<ThemeColorKey, { label: string; description: string }> = {
 	background: { label: 'Background', description: 'Main app canvas background' },
@@ -148,10 +268,38 @@ export function resolveTheme(config?: ThemeConfig): ResolvedTheme {
 
 	const accentBorder = hexToRgba(colors.accent, 0.5) ?? colors.accent;
 
+	const radiusPreset =
+		config?.radius && THEME_RADIUS_OPTIONS[config.radius] ? config.radius : DEFAULT_RADIUS_PRESET;
+	const fontFamilyKey =
+		config?.fontFamily && THEME_FONT_OPTIONS[config.fontFamily]
+			? config.fontFamily
+			: DEFAULT_FONT_FAMILY;
+	const fontSizeKey =
+		config?.fontSize && THEME_FONT_SIZE_OPTIONS[config.fontSize]
+			? config.fontSize
+			: DEFAULT_FONT_SIZE;
+	const densityKey =
+		config?.density && THEME_DENSITY_OPTIONS[config.density] ? config.density : DEFAULT_DENSITY;
+	const fallbackPadding: ThemePaddingSize =
+		densityKey === 'compact' ? 'sm' : densityKey === 'spacious' ? 'lg' : DEFAULT_PADDING_SIZE;
+	const paddingKey =
+		config?.padding && THEME_PADDING_OPTIONS[config.padding] ? config.padding : fallbackPadding;
+	const paddingOption = THEME_PADDING_OPTIONS[paddingKey];
+
 	return {
 		name: preset.name,
 		scheme: preset.scheme,
 		colors,
 		accentBorder,
+		radiusPreset,
+		radius: THEME_RADIUS_OPTIONS[radiusPreset].scale,
+		fontFamilyKey,
+		fontFamily: THEME_FONT_OPTIONS[fontFamilyKey].stack,
+		fontSizeKey,
+		fontSize: THEME_FONT_SIZE_OPTIONS[fontSizeKey].size,
+		densityKey,
+		paddingKey,
+		paddingBase: paddingOption.base,
+		spacing: paddingOption.scale,
 	};
 }

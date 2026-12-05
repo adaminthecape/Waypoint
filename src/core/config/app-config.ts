@@ -69,6 +69,11 @@ const sharedFields = {
 					hover: z.string().min(1).optional(),
 				})
 				.optional(),
+			radius: z.enum(['none', 'sm', 'md', 'lg', 'xl']).optional(),
+			fontFamily: z.enum(['system', 'inter', 'serif', 'mono']).optional(),
+			fontSize: z.enum(['sm', 'md', 'lg']).optional(),
+			density: z.enum(['compact', 'comfortable', 'spacious']).optional(),
+			padding: z.enum(['xs', 'sm', 'md', 'lg', 'xl']).optional(),
 		})
 		.optional(),
 	// Reserved by the proposal for default times and sounds; unused in v1.
