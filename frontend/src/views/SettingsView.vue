@@ -292,7 +292,7 @@ function handleToggleSttRecord(): void {
 
 button {
 	padding: 0.45rem 0.85rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -313,7 +313,7 @@ button {
 	gap: 0.75rem;
 	padding: 1rem;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	text-align: left;
 }
 

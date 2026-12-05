@@ -95,7 +95,7 @@ function handleClick(stage: Stage): void {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.35rem 0.75rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text);

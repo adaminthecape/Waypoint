@@ -85,7 +85,7 @@ const visibleInstances = computed(() => {
 	display: flex;
 	align-items: center;
 	gap: 0.15rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .category-row:hover,
@@ -101,7 +101,7 @@ const visibleInstances = computed(() => {
 	height: 1.75rem;
 	padding: 0;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--text-h);
 	cursor: pointer;
@@ -120,7 +120,7 @@ const visibleInstances = computed(() => {
 	gap: 0.45rem;
 	padding: 0.35rem 0.45rem 0.35rem 0.15rem;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--text-h);
 	font: inherit;
@@ -181,7 +181,7 @@ const visibleInstances = computed(() => {
 	gap: 0.4rem;
 	padding: 0.25rem 0.4rem;
 	border: none;
-	border-radius: 5px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text);
 	font: inherit;
@@ -213,7 +213,7 @@ const visibleInstances = computed(() => {
 .instance-stage {
 	font-size: 0.68rem;
 	padding: 0.05rem 0.35rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
 	flex-shrink: 0;
 }

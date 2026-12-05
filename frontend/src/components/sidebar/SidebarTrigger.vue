@@ -30,7 +30,7 @@ const emit = defineEmits<{
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

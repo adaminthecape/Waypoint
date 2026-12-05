@@ -87,7 +87,7 @@ function handleKeydown(event: KeyboardEvent): void {
 	max-height: 140px;
 	resize: vertical;
 	padding: 0.5rem 0.7rem;
-	border-radius: 7px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -112,7 +112,7 @@ function handleKeydown(event: KeyboardEvent): void {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.5rem 0.9rem;
-	border-radius: 7px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--accent-border);
 	background: var(--accent-bg);
 	color: var(--text-h);

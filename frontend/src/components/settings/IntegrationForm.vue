@@ -293,7 +293,7 @@ function handleSubmit(): void {
 
 .field input {
 	padding: 0.45rem 0.65rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -335,7 +335,7 @@ function handleSubmit(): void {
 
 button {
 	padding: 0.45rem 0.85rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

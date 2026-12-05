@@ -139,7 +139,7 @@ function handleResetDefaults(): void {
 	flex-wrap: wrap;
 	padding: 0.6rem 0.75rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .from-stage {
@@ -184,7 +184,7 @@ function handleResetDefaults(): void {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.38rem 0.7rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

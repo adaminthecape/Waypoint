@@ -102,7 +102,7 @@ function highlightedTaskForCategory(
 	display: flex;
 	align-items: center;
 	gap: 0.15rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .workspace-row:hover,
@@ -118,7 +118,7 @@ function highlightedTaskForCategory(
 	height: 2rem;
 	padding: 0;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--text-h);
 	cursor: pointer;
@@ -137,7 +137,7 @@ function highlightedTaskForCategory(
 	gap: 0.5rem;
 	padding: 0.45rem 0.55rem 0.45rem 0.15rem;
 	border: none;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--text-h);
 	font: inherit;

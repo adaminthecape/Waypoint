@@ -133,7 +133,7 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 	box-sizing: border-box;
 	padding: 0.4rem 0.75rem;
 	border: 1px solid var(--accent-border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	background: var(--accent-bg);
 }
 
@@ -187,7 +187,7 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 	gap: 0.3rem;
 	font-size: 0.75rem;
 	padding: 0.1rem 0.45rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -197,7 +197,7 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 .stage-dot {
 	width: 0.5rem;
 	height: 0.5rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	flex-shrink: 0;
 }
 
@@ -229,7 +229,7 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 	align-items: center;
 	gap: 0.3rem;
 	padding: 0.25rem 0.55rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

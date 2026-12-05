@@ -268,7 +268,7 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 	font-size: 0.75rem;
 	font-weight: 600;
 	padding: 0.1rem 0.5rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	background: var(--accent);
 	color: var(--bg);
 }
@@ -285,7 +285,7 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 	gap: 0.85rem;
 	padding: 1rem;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 }
 
 .settings-card h2 {
@@ -314,7 +314,7 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 .field input,
 .field textarea {
 	padding: 0.45rem 0.65rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -374,7 +374,7 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 	gap: 0.75rem;
 	padding: 0.65rem 0.8rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .category-info {
@@ -409,7 +409,7 @@ button {
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.45rem 0.85rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

@@ -472,7 +472,7 @@ function handleConfirmClearReminders(): void {
 	gap: 0.85rem;
 	padding: 1rem;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 }
 
 .settings-card h2 {
@@ -506,7 +506,7 @@ function handleConfirmClearReminders(): void {
 .field input,
 .field textarea {
 	padding: 0.45rem 0.65rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -593,7 +593,7 @@ button {
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.45rem 0.85rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

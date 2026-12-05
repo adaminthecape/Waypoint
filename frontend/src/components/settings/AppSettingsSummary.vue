@@ -53,7 +53,7 @@ defineProps<{
 	gap: 0.75rem;
 	padding: 1rem;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	text-align: left;
 }
 
@@ -98,7 +98,7 @@ defineProps<{
 .raw-json pre {
 	margin: 0.5rem 0 0;
 	padding: 0.75rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: var(--code-bg);
 	color: var(--text-h);
 	font-family: var(--mono);

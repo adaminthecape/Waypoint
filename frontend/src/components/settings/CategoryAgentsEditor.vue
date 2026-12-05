@@ -308,7 +308,7 @@ function handleConfirmRemove(): void {
 	gap: 0.75rem;
 	padding: 0.65rem 0.8rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .agent-info {
@@ -334,7 +334,7 @@ function handleConfirmRemove(): void {
 .tools-count {
 	font-size: 0.72rem;
 	padding: 0.08rem 0.45rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
 }
 
@@ -373,7 +373,7 @@ function handleConfirmRemove(): void {
 	gap: 0.8rem;
 	padding: 0.9rem;
 	border: 1px solid var(--accent-border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	background: var(--code-bg);
 }
 
@@ -404,7 +404,7 @@ function handleConfirmRemove(): void {
 .field input,
 .field textarea {
 	padding: 0.45rem 0.65rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -447,7 +447,7 @@ button {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.38rem 0.72rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

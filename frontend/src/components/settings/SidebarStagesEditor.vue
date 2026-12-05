@@ -110,7 +110,7 @@ function handleResetDefaults(): void {
 	gap: 0.75rem 1rem;
 	padding: 0.65rem 0.85rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .stage-checkbox {
@@ -131,7 +131,7 @@ function handleResetDefaults(): void {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.38rem 0.7rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

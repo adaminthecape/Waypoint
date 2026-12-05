@@ -123,7 +123,7 @@ function handleConfirmClear(): void {
 	width: 100%;
 	box-sizing: border-box;
 	padding: 0.6rem 0.75rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -167,7 +167,7 @@ button {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.42rem 0.78rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

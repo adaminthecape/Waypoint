@@ -42,13 +42,13 @@ const emit = defineEmits<{
 					<span class="font-medium text-heading text-sm">{{ preset.label }}</span>
 					<span
 						v-if="preset.name === activePresetName"
-						class="rounded-full border border-accent-border bg-accent-bg px-2 py-0.5 text-[11px] font-medium text-heading"
+						class="rounded-pill border border-accent-border bg-accent-bg px-2 py-0.5 text-[11px] font-medium text-heading"
 					>
 						{{ hasOverrides ? 'Customized' : 'Active' }}
 					</span>
 					<span
 						v-else
-						class="rounded-full border border-border px-2 py-0.5 text-[11px] text-text"
+						class="rounded-pill border border-border px-2 py-0.5 text-[11px] text-text"
 					>
 						{{ preset.scheme }}
 					</span>

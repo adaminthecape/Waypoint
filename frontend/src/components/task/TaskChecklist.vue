@@ -159,7 +159,7 @@ function handleReset(): void {
 	gap: 0.5rem;
 	padding: 0.35rem 0.5rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .checklist-label {
@@ -194,7 +194,7 @@ function handleReset(): void {
 	justify-content: center;
 	padding: 0.25rem 0.4rem;
 	border: none;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text);
 	cursor: pointer;
@@ -210,7 +210,7 @@ function handleReset(): void {
 .btn-text {
 	padding: 0.2rem 0.5rem;
 	border: none;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--accent);
 	font: inherit;
@@ -232,7 +232,7 @@ function handleReset(): void {
 	min-width: 0;
 	padding: 0.45rem 0.65rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: var(--bg);
 	color: var(--text-h);
 	font: inherit;
@@ -250,7 +250,7 @@ function handleReset(): void {
 	gap: 0.35rem;
 	padding: 0.45rem 0.8rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: var(--bg);
 	color: var(--text-h);
 	font: inherit;

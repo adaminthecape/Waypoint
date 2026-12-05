@@ -104,7 +104,7 @@ const recordButtonLabel = computed(() => {
 	gap: 0.6rem;
 	padding: 0.45rem 0.55rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: var(--surface, var(--bg));
 }
 
@@ -116,7 +116,7 @@ const recordButtonLabel = computed(() => {
 	align-items: center;
 	justify-content: center;
 	padding: 0;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -164,7 +164,7 @@ const recordButtonLabel = computed(() => {
 	align-items: center;
 	gap: 0.3rem;
 	padding: 0.3rem 0.55rem;
-	border-radius: 5px;
+	border-radius: var(--radius-sm);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

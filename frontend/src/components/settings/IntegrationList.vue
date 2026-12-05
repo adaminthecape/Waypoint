@@ -199,7 +199,7 @@ function handleRemove(id: string): void {
 	gap: 1rem;
 	padding: 0.85rem 1rem;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 }
 
 .integration-item.active {
@@ -240,7 +240,7 @@ function handleRemove(id: string): void {
 	font-size: 0.75rem;
 	font-weight: 600;
 	padding: 0.1rem 0.45rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	background: var(--accent);
 	color: var(--bg);
 }
@@ -293,7 +293,7 @@ function handleRemove(id: string): void {
 
 button {
 	padding: 0.4rem 0.75rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

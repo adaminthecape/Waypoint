@@ -334,7 +334,7 @@ async function handleConfirmClearChat(): Promise<void> {
 	display: inline-flex;
 	align-items: center;
 	padding: 0.2rem 0.6rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	border: 1px solid var(--accent-border);
 	background: var(--accent-bg);
 	color: var(--text-h);
@@ -365,7 +365,7 @@ async function handleConfirmClearChat(): Promise<void> {
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.45rem 0.85rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

@@ -174,7 +174,7 @@ function handleConfirmClear(): void {
 	gap: 0.75rem;
 	padding: 0.5rem 0.7rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .data-kv {
@@ -207,7 +207,7 @@ function handleConfirmClear(): void {
 	flex: 1;
 	min-width: 140px;
 	padding: 0.42rem 0.65rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -220,7 +220,7 @@ button {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.38rem 0.72rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

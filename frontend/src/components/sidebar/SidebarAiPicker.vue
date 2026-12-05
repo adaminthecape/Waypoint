@@ -144,7 +144,7 @@ function handleModelChange(event: Event): void {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	border: 1px solid transparent;
 	background: transparent;
 	color: var(--text);
@@ -193,7 +193,7 @@ function handleModelChange(event: Event): void {
 	width: 100%;
 	min-width: 0;
 	padding: 0.35rem 0.5rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--code-bg);
 	color: var(--text-h);

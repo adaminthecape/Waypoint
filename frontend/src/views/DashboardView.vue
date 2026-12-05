@@ -308,7 +308,7 @@ watch(
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.42rem 0.75rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -362,7 +362,7 @@ watch(
 	align-items: center;
 	gap: 0.45rem;
 	padding: 0.4rem 0.7rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -382,7 +382,7 @@ watch(
 
 .category-count {
 	padding: 0.05rem 0.4rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	background: var(--code-bg);
 	color: var(--text);
 	font-size: 0.76rem;

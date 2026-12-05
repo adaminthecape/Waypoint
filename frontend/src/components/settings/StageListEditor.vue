@@ -185,7 +185,7 @@ function handleResetDefaults(): void {
 	gap: 0.75rem;
 	padding: 0.5rem 0.7rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 }
 
 .stage-info {
@@ -210,7 +210,7 @@ function handleResetDefaults(): void {
 	font-size: 0.72rem;
 	font-weight: 600;
 	padding: 0.1rem 0.45rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	background: var(--accent-bg);
 	border: 1px solid var(--accent-border);
 	color: var(--text-h);
@@ -231,7 +231,7 @@ function handleResetDefaults(): void {
 	flex: 1;
 	min-width: 180px;
 	padding: 0.42rem 0.65rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -249,7 +249,7 @@ button {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.4rem 0.7rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

@@ -113,7 +113,7 @@ const sanitizedHtml = computed(() => {
 	padding: 0.4rem 0.9rem;
 	border-left: 3px solid var(--accent-border);
 	background: var(--accent-bg);
-	border-radius: 0 6px 6px 0;
+	border-radius: 0 var(--radius-md) var(--radius-md) 0;
 }
 
 .markdown-viewer :deep(blockquote p:last-child) {
@@ -124,7 +124,7 @@ const sanitizedHtml = computed(() => {
 	font-family: var(--mono);
 	font-size: 0.85em;
 	padding: 0.15rem 0.35rem;
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	background: var(--code-bg);
 	color: var(--text-h);
 }
@@ -133,7 +133,7 @@ const sanitizedHtml = computed(() => {
 	margin: 0.75rem 0;
 	padding: 0.85rem 1rem;
 	border: 1px solid var(--border);
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	background: var(--code-bg);
 	overflow-x: auto;
 }

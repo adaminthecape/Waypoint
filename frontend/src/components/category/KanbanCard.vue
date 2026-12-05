@@ -45,7 +45,7 @@ const emit = defineEmits<{
 	flex-direction: column;
 	gap: 0.35rem;
 	padding: 0.65rem 0.75rem;
-	border-radius: 7px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text);
@@ -105,7 +105,7 @@ const emit = defineEmits<{
 	gap: 0.3rem;
 	font-size: 0.7rem;
 	padding: 0.1rem 0.4rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	color: var(--accent);
 	background: color-mix(in srgb, var(--accent) 12%, transparent);
 }

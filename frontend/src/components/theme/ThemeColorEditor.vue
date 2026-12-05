@@ -52,7 +52,7 @@ function onColorInput(key: ThemeColorKey, event: Event): void {
 						<span class="text-sm font-medium text-heading">{{ meta.label }}</span>
 						<span
 							v-if="overrides[key]"
-							class="rounded-full border border-accent-border bg-accent-bg px-1.5 py-0.5 text-[10px] font-medium text-heading"
+							class="rounded-pill border border-accent-border bg-accent-bg px-1.5 py-0.5 text-[10px] font-medium text-heading"
 						>
 							Custom
 						</span>

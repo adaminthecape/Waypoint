@@ -118,7 +118,7 @@ function handleAcceptTranscript(text: string): void {
 	align-items: center;
 	gap: 0.3rem;
 	padding: 0.25rem 0.55rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: transparent;
 	color: var(--text);

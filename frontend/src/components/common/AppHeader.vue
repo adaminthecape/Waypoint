@@ -56,7 +56,7 @@ const emit = defineEmits<{
 
 .nav-btn {
 	padding: 0.4rem 0.85rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

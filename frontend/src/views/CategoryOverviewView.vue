@@ -301,7 +301,7 @@ button {
 	align-items: center;
 	gap: 0.4rem;
 	padding: 0.45rem 0.85rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

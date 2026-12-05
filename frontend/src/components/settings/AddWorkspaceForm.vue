@@ -107,7 +107,7 @@ function handleSubmit(): void {
 	gap: 0.75rem;
 	padding: 1rem;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	text-align: left;
 }
 
@@ -136,7 +136,7 @@ function handleSubmit(): void {
 
 .field input {
 	padding: 0.45rem 0.65rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -168,7 +168,7 @@ function handleSubmit(): void {
 
 .btn-primary {
 	padding: 0.5rem 1rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--accent-border);
 	background: var(--accent-bg);
 	color: var(--text-h);

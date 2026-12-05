@@ -211,7 +211,7 @@ onUnmounted(() => {
 	flex-direction: column;
 	gap: 0.75rem;
 	padding: 1.25rem;
-	border-radius: 10px;
+	border-radius: var(--radius-lg);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text);
@@ -253,7 +253,7 @@ onUnmounted(() => {
 .field select,
 .field textarea {
 	padding: 0.5rem 0.65rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);
@@ -290,7 +290,7 @@ onUnmounted(() => {
 .btn-cancel,
 .btn-confirm {
 	padding: 0.45rem 0.9rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	font: inherit;
 	font-size: 0.88rem;
 	cursor: pointer;

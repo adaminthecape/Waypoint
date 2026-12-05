@@ -81,7 +81,7 @@ function resolveTaskTitle(task: InstanceSummary): string {
 .table-wrap {
 	width: 100%;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	background: var(--bg);
 	overflow: hidden;
 }
@@ -161,7 +161,7 @@ function resolveTaskTitle(task: InstanceSummary): string {
 .stage-badge {
 	display: inline-block;
 	padding: 0.15rem 0.5rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
 	background: var(--code-bg);
 	color: var(--text-h);
@@ -180,7 +180,7 @@ function resolveTaskTitle(task: InstanceSummary): string {
 	align-items: center;
 	justify-content: center;
 	padding: 0.35rem 0.5rem;
-	border-radius: 6px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text-h);

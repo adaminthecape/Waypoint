@@ -166,7 +166,7 @@ onUnmounted(() => {
 	flex-direction: column;
 	border: 1px solid var(--border);
 	border-top: 3px solid var(--column-color, var(--border));
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	background: var(--code-bg);
 }
 
@@ -197,7 +197,7 @@ onUnmounted(() => {
 .column-dot {
 	width: 0.6rem;
 	height: 0.6rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	background: var(--column-color, var(--text));
 	flex-shrink: 0;
 }
@@ -216,7 +216,7 @@ onUnmounted(() => {
 .column-count {
 	font-size: 0.75rem;
 	padding: 0.05rem 0.45rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text);
@@ -233,7 +233,7 @@ onUnmounted(() => {
 	justify-content: center;
 	padding: 0.25rem 0.35rem;
 	border: 1px solid transparent;
-	border-radius: 5px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text);
 	cursor: pointer;
@@ -257,7 +257,7 @@ onUnmounted(() => {
 	z-index: 30;
 	width: 184px;
 	padding: 0.6rem;
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	box-shadow: var(--shadow);
@@ -276,7 +276,7 @@ onUnmounted(() => {
 	width: 100%;
 	height: 24px;
 	padding: 0;
-	border-radius: 5px;
+	border-radius: var(--radius-sm);
 	border: 2px solid transparent;
 	cursor: pointer;
 }
@@ -308,14 +308,14 @@ onUnmounted(() => {
 	height: 22px;
 	padding: 0;
 	border: 1px solid var(--border);
-	border-radius: 4px;
+	border-radius: var(--radius-sm);
 	background: transparent;
 	cursor: pointer;
 }
 
 .reset-color-btn {
 	padding: 0.2rem 0.45rem;
-	border-radius: 5px;
+	border-radius: var(--radius-sm);
 	border: 1px solid var(--border);
 	background: transparent;
 	color: var(--text-h);

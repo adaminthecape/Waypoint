@@ -61,7 +61,7 @@ function formatTime(value: string | undefined): string {
 .ai-queue-table-wrapper {
 	overflow-x: auto;
 	border: 1px solid var(--border);
-	border-radius: 8px;
+	border-radius: var(--radius-md);
 }
 
 .ai-queue-table {
@@ -116,7 +116,7 @@ function formatTime(value: string | undefined): string {
 	align-items: center;
 	gap: 0.35rem;
 	padding: 0.1rem 0.5rem;
-	border-radius: 999px;
+	border-radius: var(--radius-pill);
 	font-size: 0.75rem;
 	font-weight: 500;
 	white-space: nowrap;
