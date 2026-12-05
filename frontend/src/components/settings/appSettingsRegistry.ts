@@ -130,6 +130,13 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 		keywords: ['radius', 'font', 'size', 'typography', 'padding', 'spacing', 'density'],
 	},
 	{
+		id: 'saved-themes',
+		categoryId: 'theme',
+		label: 'Saved Custom Themes',
+		description: 'Save your current theme configuration and switch back to it later.',
+		keywords: ['save', 'custom', 'theme', 'preset', 'export'],
+	},
+	{
 		id: 'settings-summary',
 		categoryId: 'config',
 		label: 'App Settings File & Raw JSON',

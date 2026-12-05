@@ -4,6 +4,7 @@ import {
 	DEFAULT_THEME_NAME,
 	resolveTheme,
 	THEME_PRESETS,
+	type SavedTheme,
 	type ThemeColorKey,
 	type ThemeColors,
 	type ThemeConfig,
@@ -139,6 +140,76 @@ export async function resetTheme(): Promise<boolean> {
 	return persistTheme({ name: DEFAULT_THEME_NAME });
 }
 
+function toSavedThemeId(label: string): string {
+	const slug = label
+		.toLowerCase()
+		.trim()
+		.replace(/[^a-z0-9]+/g, '-')
+		.replace(/^-+|-+$/g, '');
+	return slug || `theme-${Date.now()}`;
+}
+
+function snapshotThemeConfig(theme?: ThemeConfig): ThemeConfig {
+	const base = theme ?? { name: DEFAULT_THEME_NAME };
+	return {
+		name: base.name,
+		...(base.colors && Object.keys(base.colors).length > 0 ? { colors: { ...base.colors } } : {}),
+		...(base.radius ? { radius: base.radius } : {}),
+		...(base.fontFamily ? { fontFamily: base.fontFamily } : {}),
+		...(base.fontSize ? { fontSize: base.fontSize } : {}),
+		...(base.density ? { density: base.density } : {}),
+		...(base.padding ? { padding: base.padding } : {}),
+	};
+}
+
+/** Saves the active theme configuration as a named custom theme in app settings. */
+export async function saveCustomTheme(label: string): Promise<boolean> {
+	const trimmed = label.trim();
+	if (!trimmed) {
+		return false;
+	}
+	const { settings } = useSettingsState();
+	const current: AppConfig = settings.value ?? emptyAppConfig();
+	const id = toSavedThemeId(trimmed);
+	const savedEntry: SavedTheme = {
+		label: trimmed,
+		theme: snapshotThemeConfig(current.theme),
+	};
+	return saveAppSettings({
+		...current,
+		saved_themes: {
+			...(current.saved_themes ?? {}),
+			[id]: savedEntry,
+		},
+	});
+}
+
+/** Applies a previously saved custom theme from app settings. */
+export async function applySavedTheme(id: string): Promise<boolean> {
+	const { settings } = useSettingsState();
+	const current: AppConfig = settings.value ?? emptyAppConfig();
+	const saved = current.saved_themes?.[id];
+	if (!saved) {
+		return false;
+	}
+	return persistTheme(snapshotThemeConfig(saved.theme));
+}
+
+/** Deletes a saved custom theme from app settings. */
+export async function deleteSavedTheme(id: string): Promise<boolean> {
+	const { settings } = useSettingsState();
+	const current: AppConfig = settings.value ?? emptyAppConfig();
+	if (!current.saved_themes || !(id in current.saved_themes)) {
+		return true;
+	}
+	const { [id]: _removed, ...rest } = current.saved_themes;
+	const { saved_themes: _old, ...withoutSaved } = current;
+	return saveAppSettings({
+		...withoutSaved,
+		...(Object.keys(rest).length > 0 ? { saved_themes: rest } : {}),
+	});
+}
+
 /** Exposes reactive theme state, presets, overrides, and immediate-save actions. */
 export function useThemeState() {
 	ensureThemeWatcher();
@@ -149,12 +220,16 @@ export function useThemeState() {
 	const colorOverrides = computed<Partial<ThemeColors>>(
 		() => settings.value?.theme?.colors ?? {},
 	);
+	const savedThemes = computed<Record<string, SavedTheme>>(
+		() => settings.value?.saved_themes ?? {},
+	);
 
 	return {
 		presets: Object.values(THEME_PRESETS),
 		resolvedTheme,
 		activePresetName,
 		colorOverrides,
+		savedThemes,
 		saving: loading,
 		error,
 		selectPreset,
@@ -166,5 +241,8 @@ export function useThemeState() {
 		setDensity,
 		setPadding,
 		resetTheme,
+		saveCustomTheme,
+		applySavedTheme,
+		deleteSavedTheme,
 	};
 }

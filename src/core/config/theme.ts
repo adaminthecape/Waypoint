@@ -41,6 +41,11 @@ export interface ThemeConfig {
 	padding?: ThemePaddingSize;
 }
 
+export interface SavedTheme {
+	label: string;
+	theme: ThemeConfig;
+}
+
 export interface ThemePreset {
 	name: string;
 	label: string;

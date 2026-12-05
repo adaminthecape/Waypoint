@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type {
+	SavedTheme,
 	ThemeColorKey,
 	ThemeColors,
 	ThemeFontFamily,
@@ -8,6 +9,7 @@ import type {
 	ThemePreset,
 	ThemeRadiusPreset,
 } from '@core/config/theme.js';
+import SavedThemesEditor from '@/components/theme/SavedThemesEditor.vue';
 import ThemePresetPicker from '@/components/theme/ThemePresetPicker.vue';
 import ThemeColorEditor from '@/components/theme/ThemeColorEditor.vue';
 import ThemeStyleEditor from '@/components/theme/ThemeStyleEditor.vue';
@@ -25,6 +27,7 @@ defineProps<{
 	fontFamily: ThemeFontFamily;
 	fontSize: ThemeFontSize;
 	padding: ThemePaddingSize;
+	savedThemes: Record<string, SavedTheme>;
 	disabled: boolean;
 }>();
 
@@ -36,6 +39,9 @@ const emit = defineEmits<{
 	changeFontFamily: [value: ThemeFontFamily];
 	changeFontSize: [value: ThemeFontSize];
 	changePadding: [value: ThemePaddingSize];
+	saveTheme: [label: string];
+	applySavedTheme: [id: string];
+	deleteSavedTheme: [id: string];
 	reset: [];
 }>();
 </script>
@@ -88,6 +94,14 @@ const emit = defineEmits<{
 				@change-font-family="emit('changeFontFamily', $event)"
 				@change-font-size="emit('changeFontSize', $event)"
 				@change-padding="emit('changePadding', $event)"
+			/>
+
+			<SavedThemesEditor
+				:saved-themes="savedThemes"
+				:disabled="disabled"
+				@save="emit('saveTheme', $event)"
+				@apply="emit('applySavedTheme', $event)"
+				@remove="emit('deleteSavedTheme', $event)"
 			/>
 		</section>
 	</UiCard>

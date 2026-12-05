@@ -63,6 +63,7 @@ const {
 	resolvedTheme,
 	activePresetName,
 	colorOverrides,
+	savedThemes,
 	saving: themeSaving,
 	selectPreset,
 	setColorOverride,
@@ -72,6 +73,9 @@ const {
 	setFontSize,
 	setPadding,
 	resetTheme,
+	saveCustomTheme,
+	applySavedTheme,
+	deleteSavedTheme,
 } = useThemeState();
 
 const hasThemeOverrides = computed(() => Object.keys(colorOverrides.value).length > 0);
@@ -231,6 +235,7 @@ function handleToggleSttRecord(): void {
 				:font-family="resolvedTheme.fontFamilyKey"
 				:font-size="resolvedTheme.fontSizeKey"
 				:padding="resolvedTheme.paddingKey"
+				:saved-themes="savedThemes"
 				:disabled="themeSaving"
 				@select-preset="handleSelectPreset"
 				@change-color="handleChangeColor"
@@ -239,6 +244,9 @@ function handleToggleSttRecord(): void {
 				@change-font-family="(v) => void setFontFamily(v)"
 				@change-font-size="(v) => void setFontSize(v)"
 				@change-padding="(v) => void setPadding(v)"
+				@save-theme="(label) => void saveCustomTheme(label)"
+				@apply-saved-theme="(id) => void applySavedTheme(id)"
+				@delete-saved-theme="(id) => void deleteSavedTheme(id)"
 				@reset="handleResetTheme"
 			/>
 

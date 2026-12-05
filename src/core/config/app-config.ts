@@ -42,6 +42,31 @@ export const integrationSchema = z.strictObject({
 	runner: runnerSchema.optional(),
 });
 
+const themeConfigSchema = z.strictObject({
+	name: z.string().min(1),
+	colors: z
+		.strictObject({
+			background: z.string().min(1).optional(),
+			surface: z.string().min(1).optional(),
+			text: z.string().min(1).optional(),
+			heading: z.string().min(1).optional(),
+			border: z.string().min(1).optional(),
+			accent: z.string().min(1).optional(),
+			hover: z.string().min(1).optional(),
+		})
+		.optional(),
+	radius: z.enum(['none', 'sm', 'md', 'lg', 'xl']).optional(),
+	fontFamily: z.enum(['system', 'inter', 'serif', 'mono']).optional(),
+	fontSize: z.enum(['sm', 'md', 'lg']).optional(),
+	density: z.enum(['compact', 'comfortable', 'spacious']).optional(),
+	padding: z.enum(['xs', 'sm', 'md', 'lg', 'xl']).optional(),
+});
+
+const savedThemeSchema = z.strictObject({
+	label: z.string().trim().min(1),
+	theme: themeConfigSchema,
+});
+
 const sharedFields = {
 	workspaces: z.record(z.string(), workspaceConfigSchema),
 	selected_workspace: z.string().trim().optional(),
@@ -55,27 +80,8 @@ const sharedFields = {
 			speed: z.number().min(MIN_VOICE_SPEED).max(MAX_VOICE_SPEED).optional(),
 		})
 		.optional(),
-	theme: z
-		.strictObject({
-			name: z.string().min(1),
-			colors: z
-				.strictObject({
-					background: z.string().min(1).optional(),
-					surface: z.string().min(1).optional(),
-					text: z.string().min(1).optional(),
-					heading: z.string().min(1).optional(),
-					border: z.string().min(1).optional(),
-					accent: z.string().min(1).optional(),
-					hover: z.string().min(1).optional(),
-				})
-				.optional(),
-			radius: z.enum(['none', 'sm', 'md', 'lg', 'xl']).optional(),
-			fontFamily: z.enum(['system', 'inter', 'serif', 'mono']).optional(),
-			fontSize: z.enum(['sm', 'md', 'lg']).optional(),
-			density: z.enum(['compact', 'comfortable', 'spacious']).optional(),
-			padding: z.enum(['xs', 'sm', 'md', 'lg', 'xl']).optional(),
-		})
-		.optional(),
+	theme: themeConfigSchema.optional(),
+	saved_themes: z.record(z.string(), savedThemeSchema).optional(),
 	// Reserved by the proposal for default times and sounds; unused in v1.
 	defaults: z.unknown().optional(),
 };
