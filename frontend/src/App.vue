@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed } from 'vue';
+import { computed, onMounted } from 'vue';
 import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import SidebarTrigger from '@/components/sidebar/SidebarTrigger.vue';
 import DashboardView from '@/views/DashboardView.vue';
@@ -29,6 +29,7 @@ const {
 } = useNavigationState();
 const {
 	state: appState,
+	initializeAppState,
 	selectWorkspace,
 	selectIntegration,
 	setIntegrationModel,
@@ -98,6 +99,12 @@ async function handleSelectTask(wid: string, cid: string, tid: string): Promise<
 function handleOpenSettings(): void {
 	navigateTo('settings');
 }
+
+onMounted(() => {
+	if (!appState.initialized) {
+		void initializeAppState();
+	}
+});
 </script>
 
 <template>

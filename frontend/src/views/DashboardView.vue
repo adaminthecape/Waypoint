@@ -123,7 +123,7 @@ function handleOpenTaskOverview(task: InstanceSummary): void {
 }
 
 onMounted(() => {
-	if (state.loadedWorkspaceId !== appState.activeWorkspaceId) {
+	if (!appState.initialized || state.loadedWorkspaceId !== appState.activeWorkspaceId) {
 		void loadDashboard();
 	}
 });

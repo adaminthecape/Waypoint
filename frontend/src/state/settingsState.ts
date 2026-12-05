@@ -6,6 +6,7 @@ import { createAsyncRunner } from '@/state/asyncState.js';
 const settings = ref<AppConfig | null>(null);
 const initialized = ref(false);
 const runner = createAsyncRunner();
+let inflightSettingsLoad: Promise<AppConfig | null> | null = null;
 
 export function emptyAppConfig(): AppConfig {
 	return {
@@ -31,7 +32,12 @@ export async function ensureSettingsLoaded(): Promise<AppConfig | null> {
 	if (initialized.value) {
 		return settings.value;
 	}
-	return loadAppSettings();
+	if (!inflightSettingsLoad) {
+		inflightSettingsLoad = loadAppSettings().finally(() => {
+			inflightSettingsLoad = null;
+		});
+	}
+	return inflightSettingsLoad;
 }
 
 /** Persists updated app-level settings and updates reactive state. */

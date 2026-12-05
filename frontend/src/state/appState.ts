@@ -34,10 +34,19 @@ import {
 
 export type { IntegrationPayload, NewIntegrationInput, NewWorkspaceInput };
 
+let inflightInit: Promise<void> | null = null;
+
 /** Loads app settings, selects the preferred workspace, and loads its categories. */
 export async function initializeAppState(): Promise<void> {
-	await initializeWorkspaceSelection();
-	await refreshCategories();
+	if (!inflightInit) {
+		inflightInit = (async () => {
+			await initializeWorkspaceSelection();
+			await refreshCategories();
+		})().finally(() => {
+			inflightInit = null;
+		});
+	}
+	return inflightInit;
 }
 
 /** Adds a workspace and refreshes categories if it becomes active. */
