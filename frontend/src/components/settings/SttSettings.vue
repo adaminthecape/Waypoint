@@ -1,17 +1,24 @@
 <script setup lang="ts">
 import type { SttModelInfo } from '@core/ports.js';
 import type { SttPhase } from '@/state/sttState.js';
+import { isAndroidPlatform } from '@/services/nativeStt.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 
-const props = defineProps<{
-	speechEnabled: boolean;
-	selectedModel: string;
-	models: SttModelInfo[];
-	phase: SttPhase;
-	loading: boolean;
-	error: string | null;
-	lastTranscript: string;
-}>();
+const props = withDefaults(
+	defineProps<{
+		speechEnabled: boolean;
+		selectedModel: string;
+		models: SttModelInfo[];
+		phase: SttPhase;
+		loading: boolean;
+		error: string | null;
+		lastTranscript: string;
+		isAndroid?: boolean;
+	}>(),
+	{
+		isAndroid: () => isAndroidPlatform(),
+	},
+);
 
 const emit = defineEmits<{
 	'toggle-speech': [enabled: boolean];
@@ -44,12 +51,17 @@ function handleModelChange(event: Event): void {
 	<section class="stt-card" aria-labelledby="stt-settings-heading">
 		<div class="stt-header">
 			<div>
-				<h2 id="stt-settings-heading">Speech-to-Text (Whisper)</h2>
-				<p class="subtitle">
+				<h2 id="stt-settings-heading">
+					{{ props.isAndroid ? 'Speech-to-Text (Android)' : 'Speech-to-Text (Whisper)' }}
+				</h2>
+				<p v-if="props.isAndroid" class="subtitle">
+					Uses Android's built-in SpeechRecognizer for voice dictation. Enable speech features and test microphone input.
+				</p>
+				<p v-else class="subtitle">
 					Select a GGML Whisper model from <code>models/whisper/</code> in your app data folder and test microphone input.
 				</p>
 			</div>
-			<div class="stt-actions">
+			<div v-if="!props.isAndroid" class="stt-actions">
 				<button
 					type="button"
 					class="btn-secondary"
@@ -81,7 +93,7 @@ function handleModelChange(event: Event): void {
 			<span>Enable speech features</span>
 		</label>
 
-		<div class="model-row">
+		<div v-if="!props.isAndroid" class="model-row">
 			<label for="stt-model-select">Voice Model</label>
 			<select
 				id="stt-model-select"
@@ -105,7 +117,11 @@ function handleModelChange(event: Event): void {
 			<button
 				type="button"
 				class="btn-primary"
-				:disabled="!props.speechEnabled || props.phase === 'transcribing' || props.models.length === 0"
+				:disabled="
+					!props.speechEnabled ||
+					props.phase === 'transcribing' ||
+					(!props.isAndroid && props.models.length === 0)
+				"
 				@click="emit('toggle-test-record')"
 			>
 				<span v-if="props.phase === 'recording'">Stop &amp; Transcribe</span>

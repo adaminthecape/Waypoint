@@ -46,7 +46,7 @@ export function useSttState() {
 			const { service } = await getTauriApp();
 			const [settings, models] = await Promise.all([
 				service.getSettings(),
-				service.listSttModels(),
+				isAndroidPlatform() ? Promise.resolve([]) : service.listSttModels(),
 			]);
 			state.speechEnabled = settings.speechEnabled;
 			state.selectedModel = settings.sttModel ?? '';
