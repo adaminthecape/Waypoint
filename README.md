@@ -1,107 +1,158 @@
 # Waypoint
 
-A simple personal organizer for your notes, plans, and projects — with a friendly AI assistant to help you move things forward.
+*A simple personal organizer for your notes, plans, and projects — with a friendly AI assistant to help you move things forward.*
 
 ---
 
-## What it is
+## 🎯 What it is
 
-`Waypoint` is a place where you can keep all of your written work in one spot. Think of it like a digital notebook that's organized into areas (called **categories**) such as "Recipes," "Home improvement," or "Job search." Each item you put in there — whether it's a to-do, a project idea, or a note — is treated as a document that can be worked on step by step.
+**Waypoint** is a digital notebook that keeps all your written work in one place.
 
-The app is built around three simple ideas:
+Instead of a pile of loose notes and half-finished plans, everything gets organized into neat **categories** (like "Recipes," "Home improvement," or "Job search"), and every item inside them follows a clear path from *just an idea* to *done*.
 
-1. **Organize your work into categories** — group items however makes sense for you.
-2. **Move documents through stages** — every item has a life cycle from "just started" to "done," and the app keeps track of each step.
-3. **Get help from an AI assistant** — at each stage, the assistant can suggest next steps, add checklists, set reminders, or answer questions about your work.
+Three simple ideas hold it all together:
 
----
-
-## How it works
-
-### Organize with categories
-
-You decide how to group your items. For example:
-
-- **Recipes** — recipes you want to try
-- **Work projects** — tasks and goals at work
-- **Personal goals** — things you want to accomplish in your daily life
-- **Home renovation** — projects around your home
-
-Each category has its own title, its own set of documents, and its own AI helpers. You can also write a template for a category — a starting point that gets copied into every new document you create there.
-
-### Documents have stages
-
-Every document moves through a simple life cycle:
-
-1. **Pending** — the idea is captured, but nothing has been started yet.
-2. **Active** — you're working on it.
-3. **Paused** — you've put it on hold.
-4. **Completed** — finished and ready to close.
-5. **Archived** — put away for good.
-
-When a document moves from one stage to the next, the app records what happened so you can always look back at your history.
-
-**NOTE:** You can change these stages to fit your workflow. For example, you might add a "Review" stage before "Completed," or rename "Paused" to "On hold." The app will track whatever stages you define. You might have a category with just "started" and "completed," or one with many more detailed stages.
-
-### Get help from an AI assistant
-
-At each stage, an AI helper looks at your document and offers suggestions:
-
-- **When you start a task**, it might suggest the next steps.
-- **While you're working**, it can add checklists or reminders.
-- **When you finish**, it can write up a quick summary of what went well.
-- **You can ask questions** — for example, "What's left to do?" or "Turn these notes into a shopping list."
-
-The assistant is a helper, not a boss. It suggests ideas and takes action based on your input.
-
-The assistant can add checklists, set reminders, and make changes to your documents — all designed to help you stay organized and move forward at each stage of your work.
-
-### Chat with your documents
-
-You can open a conversation about any document. The assistant reads your current notes and answers questions based on what you've written. You can also:
-
-- Add checklist items to a document
-- Set reminders for specific tasks
-- Ask the assistant to make changes, like adding a new section or updating a list
-- See the full history of your conversations about that document
-
-### Reminders
-
-You can set reminders on individual documents. The app remembers them and shows them when you ask — but it doesn't send alerts or notifications. Think of it as a personal reminder list you can check whenever you want. Reminders can be tied to specific tasks or deadlines, helping you stay on top of your work without needing external notification systems.
+| Idea | What it means for you |
+| --- | --- |
+| 🗂 **Organize by category** | Group your items however makes sense to you |
+| 🚶 **Move through stages** | Every item has a life cycle, and the app tracks each step |
+| 🤖 **Get AI help** | An assistant suggests next steps, adds checklists, sets reminders, and answers questions |
 
 ---
 
-## A quick example
+## 🗂 Categories — your shelves
 
-Imagine you have a "Recipes" category:
+A **category** is a kind of recurring work you do. Each one gets its own folder, its own notes, and its own AI helpers.
 
-1. **Capture** — You jot down: "Try making a lemon tart. Needs lemons, butter, and flour." The app creates a document in the Pending stage.
-2. **Start working** — You decide to make it, so you move it to Active. The assistant suggests a shopping list.
-3. **Chat** — You ask: "Can you turn that into a checklist?" The assistant adds checklist items like "Buy lemons," "Melt butter," and "Preheat oven."
-4. **Finish** — After baking, you mark it as Completed. The app records the finish and closes the document.
+Examples you might set up:
 
-Throughout the process, every step is recorded in the document's timeline, so you can always see what happened and when.
+- 🍳 **Recipes** — meals you want to try
+- 💼 **Work projects** — tasks and goals
+- 🌱 **Personal goals** — things you want to accomplish
+- 🏠 **Home renovation** — projects around the house
 
----
-
-## What you can do with it
-
-- **Keep track of projects** — from start to finish, with a clear record of where things stand
-- **Work through tasks step by step** — the app guides you through each stage and suggests what to do next
-- **Capture ideas on the fly** — jot down a note and turn it into a full document later
-- **Organize everything in one place** — your notes, plans, and projects stay together, with no other apps or accounts to manage
-- **Chat about your work** — ask questions, get suggestions, and make changes without leaving the app
-- **Use templates** — set up a starting point for documents in a category so every new item starts with the same structure
+You can also write a **template** for a category — a reusable starting structure that gets copied into every new item you create there.
 
 ---
 
-## Important things to know
+## 🚦 Stages — every item's journey
 
-- **Your files are yours.** Everything is saved as plain text, so your work stays readable even if you stop using the app. You can open it in any text editor.
-- **The assistant gives suggestions, not orders.** It's a helper — check important details yourself before acting on its advice.
-- **Reminders are stored but not sent.** You'll see them in the app, but no alert will pop up on your phone or computer.
-- **Some things are still being built.** Right now, documents hold text only (no attached files), and there's no way to delete a document from the app.
+Each item you add moves through a simple life cycle:
+
+| Stage | What's happening |
+| --- | --- |
+| **Pending** 💡 | The idea is captured, nothing started yet |
+| **Active** 🔨 | You're working on it |
+| **Paused** ⏸️ | You've put it on hold |
+| **Completed** ✅ | Finished, ready to close |
+| **Archived** 📦 | Put away for good |
+
+Every time an item moves to a new stage, the app **records what happened** — so you can always look back at the history of a task.
+
+> 🛠 **Stages are customizable.** Add a "Review" step before "Completed," rename "Paused" to "On hold," or use just two stages ("started" → "completed"). The app tracks whatever you define.
 
 ---
 
-That's it! Whether you're keeping track of recipes, work projects, or personal goals, `Waypoint` is here to help you stay organized — with a friendly AI assistant that walks you through each step.
+## 🤖 The AI assistant
+
+At each stage, an assistant looks at your item and offers help:
+
+- 💡 **Starting something?** → it suggests next steps
+- 🔨 **Working on it?** → it adds checklists and reminders
+- ✅ **Wrapping up?** → it writes a quick summary of what went well
+- 💬 **Ask questions** → "What's left to do?" or "Turn these notes into a shopping list"
+
+The assistant is **a helper, not a boss.** It suggests ideas and makes changes based on your input.
+
+You can open a **conversation** about any item:
+
+- Add checklist items 📝
+- Set reminders ⏰
+- Ask it to make changes (add a section, update a list) ✍️
+- See the full history of your conversations 💬
+
+> ⚙️ **AI models are fully BYOK** — Bring Your Own Key, meaning you control which AI can see your data and when. Providers can be switched at will. You can use local models or cloud models, using any OpenAI-compatible API.
+
+---
+
+## ⏰ Reminders
+
+You can attach reminders to individual items. The app **remembers** them and shows them when you ask.
+
+> ⚠️ Reminders are **stored, not sent** — no alerts pop up. Think of it as a personal reminder list you check on your own time.
+
+---
+
+## 🍳 A quick example
+
+Imagine a **"Recipes"** category:
+
+1. 💡 **Capture** — you jot: *"Try making a lemon tart. Needs lemons, butter, flour."* → the app creates an item in **Pending**
+2. 🔨 **Start** — you decide to make it, so you move it to **Active**. The assistant suggests a shopping list 🛒
+3. 💬 **Chat** — you ask: *"Turn that into a checklist."* → it adds *"Buy lemons," "Melt butter," "Preheat oven"*
+4. ✅ **Finish** — you bake it and mark it **Completed**. The app records the finish and closes the item.
+
+Throughout, **every step is logged** in the item's timeline — you can always see what happened and when.
+
+---
+
+## ✨ What you can do with it
+
+- 📊 **Track projects** from start to finish, with a clear record of where things stand
+- 🪜 **Work through tasks step by step**, guided by stage-specific suggestions
+- ⚡ **Capture ideas on the fly** — jot a note now, turn it into a full item later
+- 🏠 **Keep everything in one place** — no other apps or accounts to manage
+- 💬 **Chat about your work** — ask, get suggestions, and make changes without leaving the app
+- 📄 **Use templates** — so every new item in a category starts the same way
+
+---
+
+## 🖥️ Three ways to use it
+
+Waypoint isn't only a desktop app — you can meet it in several forms:
+
+| Form | Who it's for |
+| --- | --- |
+| 🖥️ **Desktop app** (Windows/macOS, graphical) | Most people — a visual dashboard for your workspaces, categories, and items |
+| ⌨️ **Terminal interface** | Typists and CLI fans — everything happens in text-based screens |
+| 📟 **Simple command-line tool** | Quick, scripted actions like creating or moving items |
+
+---
+
+## 📁 Where your files live
+
+Everything is saved as **plain text files** in a folder you choose. That means:
+
+- 📖 **Human-readable** — your work stays readable even if you stop using the app
+- ✏️ **No special software needed** — you can open anything in a plain text editor
+- 🔓 **No lock-in** — no proprietary format
+- 🗂️ **Organized structure** — your items are neatly arranged in folders and categories for easy navigation, and you can point another AI at it to understand your work context without extra setup
+
+---
+
+## ⚠️ Important things to know
+
+- 🤖 **Suggestions, not orders** — double-check important details before acting on advice
+- ⏰ **Reminders are stored, not pushed** — you'll see them in the app, nothing pings you
+- 📄 **Text only for now** — items hold written text, no attached files
+- 🚫 **No deletion yet** — there's currently no way to remove an item from the app
+- 🧩 **Some features are still being built** — the app is early-stage and evolving
+- 🔑 **You control your data** — all your work stays in your chosen folder, and you decide which AI models can access it and when, giving you full ownership and privacy over your information. This app does **NOT** log or transmit your data externally, for any reason, except for when you explicitly configure it to do so with a chosen AI model or service.
+
+Take note that while the app is powerful, it is still early-stage and evolving. Always back up your data and double-check critical actions. This is more of a sandbox for experimenting with AI-assisted organization rather than a fully polished production tool.
+
+---
+
+## 🎁 Bonus extras
+
+A few capabilities sit outside the core organizer:
+
+- 🎤 **Voice input** — speak your notes instead of typing them
+- 🔊 **Spoken output** — have the app read results back to you
+- 📤 **Transfer bundles** — move a package of your data between machines
+
+---
+
+## 🏁 That's it!
+
+Whether you're tracking recipes, work projects, or personal goals, **Waypoint** is here to help you stay organized — with a friendly AI assistant walking you through each step. 🧭
