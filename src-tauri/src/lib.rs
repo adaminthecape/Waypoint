@@ -1,74 +1,13 @@
 mod lan_transfer;
+mod secrets;
 mod stt;
 
 use serde::{Deserialize, Serialize};
 use std::time::Duration;
 
-const KEYRING_SERVICE: &str = "agent-pipeline";
-
-fn resolve_secret_value(key: &str) -> Result<Option<String>, String> {
-    let trimmed = key.trim();
-    if trimmed.is_empty() {
-        return Ok(None);
-    }
-    let entry = keyring::Entry::new(KEYRING_SERVICE, trimmed)
-        .map_err(|e| format!("Failed to open keyring entry {}: {}", trimmed, e))?;
-    match entry.get_password() {
-        Ok(secret) if !secret.trim().is_empty() => return Ok(Some(secret)),
-        Ok(_) | Err(keyring::Error::NoEntry) => {}
-        Err(e) => return Err(format!("Failed to read secret {}: {}", trimmed, e)),
-    }
-    match std::env::var(trimmed) {
-        Ok(val) if !val.trim().is_empty() => Ok(Some(val)),
-        _ => Ok(None),
-    }
-}
-
 #[tauri::command]
 fn get_env_var(key: String) -> Result<String, String> {
     std::env::var(&key).map_err(|_| format!("Environment variable {} not found", key))
-}
-
-#[tauri::command]
-fn get_secret(key: String) -> Result<Option<String>, String> {
-    let trimmed = key.trim();
-    if trimmed.is_empty() {
-        return Ok(None);
-    }
-    let entry = keyring::Entry::new(KEYRING_SERVICE, trimmed)
-        .map_err(|e| format!("Failed to open keyring entry {}: {}", trimmed, e))?;
-    match entry.get_password() {
-        Ok(secret) => Ok(Some(secret)),
-        Err(keyring::Error::NoEntry) => Ok(None),
-        Err(e) => Err(format!("Failed to read secret {}: {}", trimmed, e)),
-    }
-}
-
-#[tauri::command]
-fn set_secret(key: String, value: String) -> Result<(), String> {
-    let trimmed_key = key.trim();
-    if trimmed_key.is_empty() {
-        return Err("Secret key name cannot be empty".to_string());
-    }
-    let entry = keyring::Entry::new(KEYRING_SERVICE, trimmed_key)
-        .map_err(|e| format!("Failed to open keyring entry {}: {}", trimmed_key, e))?;
-    entry
-        .set_password(&value)
-        .map_err(|e| format!("Failed to save secret {}: {}", trimmed_key, e))
-}
-
-#[tauri::command]
-fn delete_secret(key: String) -> Result<(), String> {
-    let trimmed = key.trim();
-    if trimmed.is_empty() {
-        return Ok(());
-    }
-    let entry = keyring::Entry::new(KEYRING_SERVICE, trimmed)
-        .map_err(|e| format!("Failed to open keyring entry {}: {}", trimmed, e))?;
-    match entry.delete_credential() {
-        Ok(()) | Err(keyring::Error::NoEntry) => Ok(()),
-        Err(e) => Err(format!("Failed to delete secret {}: {}", trimmed, e)),
-    }
 }
 
 #[derive(Deserialize)]
@@ -137,7 +76,7 @@ fn format_reqwest_error(err: &reqwest::Error, base_url: &str, timeout_ms: u64) -
 
 #[tauri::command]
 async fn llm_list_models(request: LlmListModelsRequest) -> Result<Vec<String>, String> {
-    let api_key = resolve_secret_value(&request.api_key_ref)?;
+    let api_key = secrets::resolve_secret_value(&request.api_key_ref)?;
     let base = request.base_url.trim_end_matches('/');
     let url = format!("{}/models", base);
     let client = reqwest::Client::builder()
@@ -180,7 +119,7 @@ async fn llm_list_models(request: LlmListModelsRequest) -> Result<Vec<String>, S
 
 #[tauri::command]
 async fn llm_chat(request: LlmChatRequest) -> Result<LlmChatReply, String> {
-    let api_key = resolve_secret_value(&request.api_key_ref)?
+    let api_key = secrets::resolve_secret_value(&request.api_key_ref)?
         .ok_or_else(|| format!("Missing API key for credential ref \"{}\".", request.api_key_ref))?;
 
     let wire_messages: Vec<serde_json::Value> = request
@@ -386,9 +325,9 @@ pub fn run() {
     builder
         .invoke_handler(tauri::generate_handler![
             get_env_var,
-            get_secret,
-            set_secret,
-            delete_secret,
+            secrets::get_secret,
+            secrets::set_secret,
+            secrets::delete_secret,
             llm_chat,
             llm_list_models,
             open_in_file_explorer,

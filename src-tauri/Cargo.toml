@@ -24,16 +24,18 @@ log = "0.4"
 tauri = { version = "2.12.7", features = [] }
 tauri-plugin-log = "2"
 tauri-plugin-fs = "2"
-keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
 reqwest = { version = "0.12", default-features = false, features = ["json", "rustls-tls"] }
 mdns-sd = "0.22.0"
 rand = "0.10.4"
 tokio = { version = "1.54.1", features = ["net", "io-util", "sync", "time", "rt", "macros"] }
 
 [target.'cfg(not(target_os = "android"))'.dependencies]
+keyring = { version = "3", features = ["windows-native", "apple-native", "sync-secret-service"] }
 whisper-rs = { version = "0.16.0", features = ["vulkan", "log_backend"] }
 
 [target.'cfg(target_os = "android")'.dependencies]
+jni = "0.21"
+ndk-context = "0.1"
 tauri-plugin-stt = "0.2.2"
 
 # Optimize math dependencies even in debug/dev mode

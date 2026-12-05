@@ -161,7 +161,7 @@ function clearSearch(): void {
 <style scoped>
 .categorized-nav {
 	display: grid;
-	grid-template-columns: 240px minmax(0, 1fr);
+	grid-template-columns: 200px minmax(0, 1fr);
 	gap: var(--space-lg);
 	align-items: start;
 	width: 100%;
