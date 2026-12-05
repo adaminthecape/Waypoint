@@ -1,87 +1,286 @@
 <script setup lang="ts">
-import type { ThemePreset } from '@core/config/theme.js';
+import { computed, ref } from 'vue';
+import { resolveTheme, type SavedTheme, type ThemePreset } from '@core/config/theme.js';
+import UiBadge from '@/components/ui/UiBadge.vue';
+import UiButton from '@/components/ui/UiButton.vue';
+import UiHeading from '@/components/ui/UiHeading.vue';
+import UiInput from '@/components/ui/UiInput.vue';
 
-defineProps<{
+const props = defineProps<{
 	presets: readonly ThemePreset[];
 	activePresetName: string;
 	hasOverrides: boolean;
+	savedThemes: Record<string, SavedTheme>;
 	disabled: boolean;
 }>();
 
 const emit = defineEmits<{
 	select: [presetName: string];
+	save: [label: string];
+	applySaved: [id: string];
+	deleteSaved: [id: string];
 }>();
+
+const newThemeName = ref('');
+
+const savedEntries = computed(() =>
+	Object.entries(props.savedThemes).map(([id, entry]) => ({
+		id,
+		entry,
+		resolved: resolveTheme(entry.theme),
+	})),
+);
+
+function handleSave(): void {
+	const trimmed = newThemeName.value.trim();
+	if (!trimmed) {
+		return;
+	}
+	emit('save', trimmed);
+	newThemeName.value = '';
+}
 </script>
 
 <template>
-	<section class="flex flex-col gap-3 text-left" aria-labelledby="theme-presets-heading">
-		<div>
-			<h2 id="theme-presets-heading" class="m-0 text-base font-semibold text-heading">
-				Presets
-			</h2>
-			<p class="mt-0.5 text-sm text-text">
-				Pick a preset to configure all theme colours at once.
-			</p>
-		</div>
+	<section class="presets-section" aria-labelledby="theme-presets-heading">
+		<UiHeading
+			id="theme-presets-heading"
+			:level="3"
+			subtitle="Click any built-in preset or saved custom theme to apply it."
+		>
+			Presets
+		</UiHeading>
 
-		<div class="grid grid-cols-1 gap-3 sm:grid-cols-2 lg:grid-cols-3">
+		<div class="presets-grid">
 			<button
 				v-for="preset in presets"
 				:key="preset.name"
 				type="button"
 				:disabled="disabled"
-				class="flex flex-col gap-3 rounded-md border p-3.5 text-left transition-colors cursor-pointer disabled:cursor-default disabled:opacity-60"
-				:class="
-					preset.name === activePresetName
-						? 'border-accent-border bg-accent-bg'
-						: 'border-border bg-bg hover:border-accent-border hover:bg-accent-bg/40'
-				"
+				class="preset-card"
+				:class="{ active: preset.name === activePresetName }"
 				@click="emit('select', preset.name)"
 			>
-				<div class="flex items-center justify-between gap-2">
-					<span class="font-medium text-heading text-sm">{{ preset.label }}</span>
-					<span
-						v-if="preset.name === activePresetName"
-						class="rounded-pill border border-accent-border bg-accent-bg px-2 py-0.5 text-[11px] font-medium text-heading"
-					>
+				<div class="preset-card-top">
+					<span class="preset-label">{{ preset.label }}</span>
+					<UiBadge v-if="preset.name === activePresetName" variant="accent">
 						{{ hasOverrides ? 'Customized' : 'Active' }}
-					</span>
-					<span
-						v-else
-						class="rounded-pill border border-border px-2 py-0.5 text-[11px] text-text"
-					>
-						{{ preset.scheme }}
-					</span>
+					</UiBadge>
+					<UiBadge v-else>{{ preset.scheme }}</UiBadge>
 				</div>
 
-				<div class="flex items-center gap-1.5" aria-hidden="true">
+				<div class="preset-swatches" aria-hidden="true">
 					<span
-						class="h-5 w-5 rounded-full border border-border"
+						class="swatch"
 						:style="{ backgroundColor: preset.colors.background }"
 						title="Background"
 					/>
 					<span
-						class="h-5 w-5 rounded-full border border-border"
+						class="swatch"
 						:style="{ backgroundColor: preset.colors.surface }"
 						title="Surface"
 					/>
 					<span
-						class="h-5 w-5 rounded-full border border-border"
+						class="swatch"
 						:style="{ backgroundColor: preset.colors.heading }"
 						title="Heading"
 					/>
 					<span
-						class="h-5 w-5 rounded-full border border-border"
+						class="swatch"
 						:style="{ backgroundColor: preset.colors.accent }"
 						title="Accent"
 					/>
 					<span
-						class="h-5 w-5 rounded-full border border-border"
+						class="swatch"
 						:style="{ backgroundColor: preset.colors.hover }"
 						title="Hover"
 					/>
 				</div>
 			</button>
+
+			<div
+				v-for="item in savedEntries"
+				:key="`saved-${item.id}`"
+				class="saved-preset-wrap"
+			>
+				<button
+					type="button"
+					:disabled="disabled"
+					class="preset-card saved-preset-card"
+					@click="emit('applySaved', item.id)"
+				>
+					<div class="preset-card-top saved-card-top">
+						<span class="preset-label">{{ item.entry.label }}</span>
+						<UiBadge>Custom</UiBadge>
+					</div>
+
+					<div class="preset-swatches" aria-hidden="true">
+						<span
+							class="swatch"
+							:style="{ backgroundColor: item.resolved.colors.background }"
+							title="Background"
+						/>
+						<span
+							class="swatch"
+							:style="{ backgroundColor: item.resolved.colors.surface }"
+							title="Surface"
+						/>
+						<span
+							class="swatch"
+							:style="{ backgroundColor: item.resolved.colors.heading }"
+							title="Heading"
+						/>
+						<span
+							class="swatch"
+							:style="{ backgroundColor: item.resolved.colors.accent }"
+							title="Accent"
+						/>
+						<span
+							class="swatch"
+							:style="{ backgroundColor: item.resolved.colors.hover }"
+							title="Hover"
+						/>
+					</div>
+				</button>
+
+				<UiButton
+					variant="ghost"
+					size="sm"
+					icon="trash"
+					:disabled="disabled"
+					:aria-label="`Delete ${item.entry.label}`"
+					class="delete-saved-btn"
+					@click="emit('deleteSaved', item.id)"
+				/>
+			</div>
 		</div>
+
+		<form class="save-theme-form" @submit.prevent="handleSave">
+			<div class="save-theme-input">
+				<UiInput
+					id="new-saved-theme-name"
+					v-model="newThemeName"
+					placeholder="Save current theme as... (e.g. Cozy Dark)"
+					:disabled="disabled"
+					aria-label="Custom theme name"
+				/>
+			</div>
+			<UiButton
+				type="submit"
+				variant="secondary"
+				icon="save"
+				:disabled="disabled || !newThemeName.trim()"
+			>
+				Save Current Theme
+			</UiButton>
+		</form>
 	</section>
 </template>
+
+<style scoped>
+.presets-section {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-md);
+	text-align: left;
+}
+
+.presets-grid {
+	display: grid;
+	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	gap: var(--space-sm);
+}
+
+.saved-preset-wrap {
+	position: relative;
+	display: flex;
+}
+
+.preset-card {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-sm);
+	width: 100%;
+	padding: var(--space-md);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: var(--bg);
+	text-align: left;
+	font-family: var(--sans);
+	cursor: pointer;
+	transition:
+		border-color 0.15s ease,
+		background-color 0.15s ease;
+}
+
+.preset-card:hover:not(:disabled) {
+	border-color: var(--accent-border);
+	background: var(--accent-bg);
+}
+
+.preset-card:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.preset-card:disabled {
+	opacity: 0.6;
+	cursor: default;
+}
+
+.preset-card.active {
+	border-color: var(--accent-border);
+	background: var(--accent-bg);
+}
+
+.preset-card-top {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-xs);
+}
+
+.saved-card-top {
+	padding-right: 1.75rem;
+}
+
+.preset-label {
+	font-size: 0.9rem;
+	font-weight: 500;
+	color: var(--text-h);
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.preset-swatches {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+}
+
+.swatch {
+	width: 1.25rem;
+	height: 1.25rem;
+	border-radius: var(--radius-pill);
+	border: 1px solid var(--border);
+}
+
+.delete-saved-btn {
+	position: absolute;
+	top: var(--space-xs);
+	right: var(--space-xs);
+}
+
+.save-theme-form {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: var(--space-sm);
+}
+
+.save-theme-input {
+	flex: 1;
+	min-width: 220px;
+}
+</style>

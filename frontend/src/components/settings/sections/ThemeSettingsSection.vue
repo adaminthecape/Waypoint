@@ -9,7 +9,6 @@ import type {
 	ThemePreset,
 	ThemeRadiusPreset,
 } from '@core/config/theme.js';
-import SavedThemesEditor from '@/components/theme/SavedThemesEditor.vue';
 import ThemePresetPicker from '@/components/theme/ThemePresetPicker.vue';
 import ThemeColorEditor from '@/components/theme/ThemeColorEditor.vue';
 import ThemeStyleEditor from '@/components/theme/ThemeStyleEditor.vue';
@@ -72,8 +71,12 @@ const emit = defineEmits<{
 				:presets="presets"
 				:active-preset-name="activePresetName"
 				:has-overrides="hasOverrides"
+				:saved-themes="savedThemes"
 				:disabled="disabled"
 				@select="emit('selectPreset', $event)"
+				@save="emit('saveTheme', $event)"
+				@apply-saved="emit('applySavedTheme', $event)"
+				@delete-saved="emit('deleteSavedTheme', $event)"
 			/>
 
 			<ThemeColorEditor
@@ -94,14 +97,6 @@ const emit = defineEmits<{
 				@change-font-family="emit('changeFontFamily', $event)"
 				@change-font-size="emit('changeFontSize', $event)"
 				@change-padding="emit('changePadding', $event)"
-			/>
-
-			<SavedThemesEditor
-				:saved-themes="savedThemes"
-				:disabled="disabled"
-				@save="emit('saveTheme', $event)"
-				@apply="emit('applySavedTheme', $event)"
-				@remove="emit('deleteSavedTheme', $event)"
 			/>
 		</section>
 	</UiCard>
