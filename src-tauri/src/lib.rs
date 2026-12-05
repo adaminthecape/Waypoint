@@ -367,7 +367,7 @@ fn open_in_file_explorer(path: String) -> Result<(), String> {
 
 #[cfg_attr(mobile, tauri::mobile_entry_point)]
 pub fn run() {
-    tauri::Builder::default()
+    let builder = tauri::Builder::default()
         .setup(|app| {
             app.handle().plugin(
                 tauri_plugin_log::Builder::default()
@@ -378,7 +378,12 @@ pub fn run() {
         })
         .manage(lan_transfer::LanTransferState::new())
         .manage(stt::SttState::new())
-        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_fs::init());
+
+    #[cfg(target_os = "android")]
+    let builder = builder.plugin(tauri_plugin_stt::init());
+
+    builder
         .invoke_handler(tauri::generate_handler![
             get_env_var,
             get_secret,

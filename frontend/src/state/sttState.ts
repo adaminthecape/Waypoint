@@ -3,6 +3,11 @@ import type { SttModelInfo } from '@core/ports.js';
 import { openWhisperModelsFolder } from '@tauri/platform.js';
 import { getTauriApp } from '@/services/tauriApp.js';
 import { startAudioRecording, type AudioRecording } from '@/services/audioRecorder.js';
+import {
+	isAndroidPlatform,
+	startNativeAndroidStt,
+	type NativeSttSession,
+} from '@/services/nativeStt.js';
 
 export type SttPhase = 'idle' | 'recording' | 'transcribing';
 
@@ -27,6 +32,7 @@ const state = reactive<SttStateData>({
 });
 
 let activeRecording: AudioRecording | null = null;
+let activeNativeStt: NativeSttSession | null = null;
 
 function formatError(err: unknown): string {
 	return err instanceof Error ? err.message : String(err);
@@ -78,17 +84,41 @@ export function useSttState() {
 		if (state.phase !== 'idle') return;
 		state.error = null;
 		try {
-			activeRecording = await startAudioRecording();
+			if (isAndroidPlatform()) {
+				activeNativeStt = await startNativeAndroidStt();
+			} else {
+				activeRecording = await startAudioRecording();
+			}
 			state.phase = 'recording';
 		} catch (err) {
 			activeRecording = null;
+			activeNativeStt = null;
 			state.phase = 'idle';
 			state.error = formatError(err);
 		}
 	}
 
 	async function stopAndTranscribe(modelOverride?: string): Promise<string | null> {
-		if (state.phase !== 'recording' || !activeRecording) return null;
+		if (state.phase !== 'recording') return null;
+
+		if (activeNativeStt) {
+			const session = activeNativeStt;
+			activeNativeStt = null;
+			state.phase = 'transcribing';
+			state.error = null;
+			try {
+				const transcript = await session.stop();
+				state.lastTranscript = transcript;
+				return transcript;
+			} catch (err) {
+				state.error = formatError(err);
+				return null;
+			} finally {
+				state.phase = 'idle';
+			}
+		}
+
+		if (!activeRecording) return null;
 		const recording = activeRecording;
 		activeRecording = null;
 		state.phase = 'transcribing';
@@ -111,6 +141,10 @@ export function useSttState() {
 	}
 
 	function cancelRecording(): void {
+		if (activeNativeStt) {
+			activeNativeStt.cancel();
+			activeNativeStt = null;
+		}
 		if (activeRecording) {
 			activeRecording.cancel();
 			activeRecording = null;

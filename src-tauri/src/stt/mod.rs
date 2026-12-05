@@ -1,8 +1,13 @@
 use serde::Serialize;
+#[cfg(not(target_os = "android"))]
 use std::path::{Path, PathBuf};
+#[cfg(not(target_os = "android"))]
 use std::sync::Arc;
+#[cfg(not(target_os = "android"))]
 use tauri::{AppHandle, Manager, State};
+#[cfg(not(target_os = "android"))]
 use tokio::sync::Mutex;
+#[cfg(not(target_os = "android"))]
 use whisper_rs::{FullParams, SamplingStrategy, WhisperContext, WhisperContextParameters};
 
 #[derive(Serialize, Clone)]
@@ -13,23 +18,27 @@ pub struct SttModelInfo {
     pub size_bytes: Option<u64>,
 }
 
+#[cfg(not(target_os = "android"))]
 struct CachedModel {
     id: String,
     ctx: Arc<WhisperContext>,
 }
 
 pub struct SttState {
+    #[cfg(not(target_os = "android"))]
     cached: Arc<Mutex<Option<CachedModel>>>,
 }
 
 impl SttState {
     pub fn new() -> Self {
         Self {
+            #[cfg(not(target_os = "android"))]
             cached: Arc::new(Mutex::new(None)),
         }
     }
 }
 
+#[cfg(not(target_os = "android"))]
 fn whisper_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
     let base = app
         .path()
@@ -38,12 +47,14 @@ fn whisper_models_dir(app: &AppHandle) -> Result<PathBuf, String> {
     Ok(base.join("models").join("whisper"))
 }
 
+#[cfg(not(target_os = "android"))]
 fn format_model_name(filename: &str) -> String {
     let stem = filename.strip_suffix(".bin").unwrap_or(filename);
     let clean = stem.strip_prefix("ggml-").unwrap_or(stem);
     clean.to_string()
 }
 
+#[cfg(not(target_os = "android"))]
 fn scan_models(dir: &Path) -> Result<Vec<SttModelInfo>, String> {
     if !dir.exists() {
         return Ok(Vec::new());
@@ -91,6 +102,7 @@ fn validate_model_id(id: &str) -> Result<&str, String> {
     Ok(trimmed)
 }
 
+#[cfg(not(target_os = "android"))]
 fn resolve_model_path(dir: &Path, requested: Option<&str>) -> Result<(String, PathBuf), String> {
     if let Some(raw_id) = requested {
         let id = validate_model_id(raw_id)?;
@@ -122,6 +134,7 @@ fn resolve_model_path(dir: &Path, requested: Option<&str>) -> Result<(String, Pa
     ))
 }
 
+#[cfg(not(target_os = "android"))]
 fn load_whisper_context(path_str: &str) -> Result<Arc<WhisperContext>, String> {
     whisper_rs::install_logging_hooks();
     let started = std::time::Instant::now();
@@ -174,12 +187,20 @@ fn load_whisper_context(path_str: &str) -> Result<Arc<WhisperContext>, String> {
     }
 }
 
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub fn stt_list_models(app: AppHandle) -> Result<Vec<SttModelInfo>, String> {
     let dir = whisper_models_dir(&app)?;
     scan_models(&dir)
 }
 
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub fn stt_list_models() -> Result<Vec<SttModelInfo>, String> {
+    Ok(Vec::new())
+}
+
+#[cfg(not(target_os = "android"))]
 #[tauri::command]
 pub async fn stt_transcribe(
     app: AppHandle,
@@ -299,4 +320,10 @@ pub async fn stt_transcribe(
     })
     .await
     .map_err(|e| format!("Whisper transcription task failed: {}", e))?
+}
+
+#[cfg(target_os = "android")]
+#[tauri::command]
+pub async fn stt_transcribe() -> Result<String, String> {
+    Err("Desktop Whisper STT is not used on Android; use tauri-plugin-stt.".to_string())
 }
