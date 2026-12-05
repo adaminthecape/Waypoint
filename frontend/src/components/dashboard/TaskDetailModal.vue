@@ -2,15 +2,22 @@
 import { onMounted, onUnmounted } from 'vue';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
 
 const props = withDefaults(
 	defineProps<{
 		open: boolean;
 		task: InstanceSummary | null;
+		documentText?: string;
+		loading?: boolean;
+		error?: string | null;
 		categoryTitle?: string;
 	}>(),
 	{
+		documentText: '',
+		loading: false,
+		error: null,
 		categoryTitle: undefined,
 	},
 );
@@ -82,8 +89,11 @@ onUnmounted(() => {
 				</header>
 
 				<div class="modal-body">
+					<ErrorBanner :message="error" />
+					<p v-if="loading" class="status-note">Loading task document...</p>
 					<MarkdownViewer
-						:content="task.content"
+						v-else-if="!error"
+						:content="documentText"
 						empty-text="This task document is empty."
 					/>
 				</div>
@@ -221,6 +231,12 @@ onUnmounted(() => {
 	flex: 1;
 	overflow-y: auto;
 	padding: 1.1rem;
+}
+
+.status-note {
+	margin: 0;
+	font-size: 0.9rem;
+	opacity: 0.8;
 }
 
 @media (max-width: 540px) {

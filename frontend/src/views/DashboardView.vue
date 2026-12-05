@@ -30,11 +30,15 @@ const {
 	createCategoryError,
 	creatingTask,
 	createTaskError,
+	taskDocumentLoading,
+	taskDocumentError,
 	loadDashboard,
 	createCategory,
 	clearCreateCategoryError,
 	createTask,
 	clearCreateTaskError,
+	loadTaskDocument,
+	clearTaskDocument,
 } = useDashboardState();
 
 const addCategoryOpen = ref(false);
@@ -101,15 +105,18 @@ async function handleCreateTask(payload: {
 
 function openTaskModal(task: InstanceSummary): void {
 	selectedTask.value = task;
+	void loadTaskDocument(task);
 }
 
 function closeTaskModal(): void {
 	selectedTask.value = null;
+	clearTaskDocument();
 }
 
 function handleOpenTaskOverview(task: InstanceSummary): void {
 	const wid = appState.activeWorkspaceId;
 	selectedTask.value = null;
+	clearTaskDocument();
 	if (wid) {
 		openTaskOverview(wid, task.category, task.id);
 	}
@@ -125,6 +132,7 @@ watch(
 	() => appState.activeWorkspaceId,
 	(wid) => {
 		selectedTask.value = null;
+		clearTaskDocument();
 		if (wid !== state.loadedWorkspaceId) {
 			void loadDashboard();
 		}
@@ -221,6 +229,9 @@ watch(
 		<TaskDetailModal
 			:open="selectedTask !== null"
 			:task="selectedTask"
+			:document-text="state.selectedTaskDocumentText"
+			:loading="taskDocumentLoading"
+			:error="taskDocumentError"
 			:category-title="selectedTask ? categoryTitleMap[selectedTask.category] : undefined"
 			@close="closeTaskModal"
 			@open-overview="handleOpenTaskOverview"

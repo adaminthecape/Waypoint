@@ -29,7 +29,7 @@ reqwest = { version = "0.12", default-features = false, features = ["json", "rus
 mdns-sd = "0.22.0"
 rand = "0.10.4"
 tokio = { version = "1.54.1", features = ["net", "io-util", "sync", "time", "rt", "macros"] }
-whisper-rs = { version = "0.16.0", features = ["vulkan"] }
+whisper-rs = { version = "0.16.0", features = ["vulkan", "log_backend"] }
 
 # Optimize math dependencies even in debug/dev mode
 [profile.dev.package.whisper-rs]

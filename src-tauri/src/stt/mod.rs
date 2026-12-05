@@ -123,31 +123,53 @@ fn resolve_model_path(dir: &Path, requested: Option<&str>) -> Result<(String, Pa
 }
 
 fn load_whisper_context(path_str: &str) -> Result<Arc<WhisperContext>, String> {
+    whisper_rs::install_logging_hooks();
+    let started = std::time::Instant::now();
     let gpu_params = WhisperContextParameters::default();
     if !gpu_params.use_gpu {
-        return WhisperContext::new_with_params(path_str, gpu_params)
+        let ctx = WhisperContext::new_with_params(path_str, gpu_params)
             .map(Arc::new)
-            .map_err(|e| format!("Failed to load Whisper model {}: {}", path_str, e));
+            .map_err(|e| format!("Failed to load Whisper model {}: {}", path_str, e))?;
+        log::info!(
+            "Loaded Whisper model {} on CPU in {}ms",
+            path_str,
+            started.elapsed().as_millis()
+        );
+        return Ok(ctx);
     }
 
     match WhisperContext::new_with_params(path_str, gpu_params) {
-        Ok(ctx) => Ok(Arc::new(ctx)),
+        Ok(ctx) => {
+            log::info!(
+                "Loaded Whisper model {} with GPU enabled in {}ms",
+                path_str,
+                started.elapsed().as_millis()
+            );
+            Ok(Arc::new(ctx))
+        }
         Err(gpu_err) => {
             log::warn!(
                 "Failed to load Whisper model {} with GPU ({}), falling back to CPU",
                 path_str,
                 gpu_err
             );
+            let cpu_started = std::time::Instant::now();
             let mut cpu_params = WhisperContextParameters::default();
             cpu_params.use_gpu(false);
-            WhisperContext::new_with_params(path_str, cpu_params)
+            let ctx = WhisperContext::new_with_params(path_str, cpu_params)
                 .map(Arc::new)
                 .map_err(|cpu_err| {
                     format!(
                         "Failed to load Whisper model {} (GPU: {}; CPU fallback: {})",
                         path_str, gpu_err, cpu_err
                     )
-                })
+                })?;
+            log::info!(
+                "Loaded Whisper model {} on CPU fallback in {}ms",
+                path_str,
+                cpu_started.elapsed().as_millis()
+            );
+            Ok(ctx)
         }
     }
 }
@@ -227,6 +249,8 @@ pub async fn stt_transcribe(
     };
 
     tokio::task::spawn_blocking(move || {
+        let started = std::time::Instant::now();
+        let sample_count = samples.len();
         let mut whisper_state = ctx
             .create_state()
             .map_err(|e| format!("Failed to create Whisper state: {}", e))?;
@@ -252,6 +276,13 @@ pub async fn stt_transcribe(
         whisper_state
             .full(params, &samples)
             .map_err(|e| format!("Whisper transcription failed: {}", e))?;
+
+        log::info!(
+            "Whisper transcribed {} samples ({:.2}s audio) in {}ms",
+            sample_count,
+            sample_count as f64 / 16000.0,
+            started.elapsed().as_millis()
+        );
 
         let mut out = String::new();
         for segment in whisper_state.as_iter() {

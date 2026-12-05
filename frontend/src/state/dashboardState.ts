@@ -16,17 +16,21 @@ export interface NewDashboardTaskInput {
 interface DashboardInternalState {
 	loadedWorkspaceId: string | null;
 	tasks: InstanceSummary[];
+	selectedTaskDocumentText: string;
 }
 
 const state = reactive<DashboardInternalState>({
 	loadedWorkspaceId: null,
 	tasks: [],
+	selectedTaskDocumentText: '',
 });
 
 const runner = createAsyncRunner();
 const createCategoryRunner = createAsyncRunner();
 const createTaskRunner = createAsyncRunner();
+const taskDocumentRunner = createAsyncRunner();
 let loadGeneration = 0;
+let taskDocumentGeneration = 0;
 let inflightLoad: { wid: string | null; promise: Promise<void> } | null = null;
 
 const categories = computed<WorkspaceCategoryItem[]>(() => {
@@ -140,6 +144,35 @@ export async function createDashboardTask(input: NewDashboardTaskInput): Promise
 	return created ?? null;
 }
 
+/** Clears the currently loaded task document text and error state. */
+export function clearTaskDocument(): void {
+	taskDocumentGeneration++;
+	state.selectedTaskDocumentText = '';
+	taskDocumentRunner.clearError();
+}
+
+/** Loads the full raw markdown document text for a task instance from disk. */
+export async function loadTaskDocument(task: InstanceSummary): Promise<void> {
+	const { state: appState } = useAppState();
+	const wid = appState.activeWorkspaceId;
+	const generation = ++taskDocumentGeneration;
+	state.selectedTaskDocumentText = '';
+	if (!wid) {
+		taskDocumentRunner.setError('No active workspace selected.');
+		return;
+	}
+	await taskDocumentRunner.run(async () => {
+		const app = await getCoreApp();
+		const doc = await app
+			.instances()
+			.getInstanceDocument(wid, task.category, task.stage, task.id);
+		if (generation !== taskDocumentGeneration) {
+			return;
+		}
+		state.selectedTaskDocumentText = doc.getText();
+	});
+}
+
 export function useDashboardState() {
 	return {
 		state: readonly(state),
@@ -152,8 +185,12 @@ export function useDashboardState() {
 		creatingTask: computed(() => createTaskRunner.status.loading),
 		createTaskError: computed(() => createTaskRunner.status.error),
 		clearCreateTaskError: createTaskRunner.clearError,
+		taskDocumentLoading: computed(() => taskDocumentRunner.status.loading),
+		taskDocumentError: computed(() => taskDocumentRunner.status.error),
 		loadDashboard,
 		createCategory: createDashboardCategory,
 		createTask: createDashboardTask,
+		loadTaskDocument,
+		clearTaskDocument,
 	};
 }
