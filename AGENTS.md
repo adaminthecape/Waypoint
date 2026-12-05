@@ -84,5 +84,15 @@ All frontend views and feature components must use the centralized theme tokens 
   - `UiBanner.vue`: Notification/alert banner (`variant`: `'info' | 'success' | 'warning' | 'error'`, optional `dismissible`).
   - `UiBadge.vue`: Pill badge (`variant`: `'default' | 'accent'`).
   - `UiCard.vue`: Themed container (`padding`: `'sm' | 'md' | 'lg'`).
+  - `UiCategorizedNav.vue`: Responsive sidebar/tab navigation container with built-in search (`categorizedNav.ts` types and filtering helpers).
 - **Iconography**: Always render icons via `AppIcon.vue` (`frontend/src/components/common/AppIcon.vue`) with named keys from `frontend/src/services/icons.ts` rather than inline SVGs or raw FontAwesome imports.
 - **Rule for New UI**: Never introduce raw `<button>`, `<input>`, `<select>`, `<textarea>`, or custom modal overlays in feature views when a `Ui*` primitive fits, and never hardcode hex colours or pixel radii/spacing where a CSS custom property exists.
+
+### Repeatable Categorized Navigation & Search Pattern
+
+When a view grows too large or mixes distinct configuration categories (as in `SettingsView.vue`), apply this four-part pattern:
+
+1. **Registry (`*Registry.ts`)**: Define `CategorizedNavItem[]` (top-level categories with `id`, `label`, `icon`, `description`, `keywords`) and `CategorizedSearchItem[]` (granular searchable options mapped via `categoryId`) in a dedicated TypeScript module (e.g., `frontend/src/components/settings/appSettingsRegistry.ts`).
+2. **Presentational Section Components (`sections/*Section.vue`)**: Split each category's UI into a focused component that accepts domain props and emits events without owning global state.
+3. **Navigation & Search Container (`UiCategorizedNav.vue`)**: Wrap the sections in `UiCategorizedNav` bound to `activeCategory`, passing `:categories` and `:search-items`. It provides a sticky desktop sidebar, a horizontally scrollable mobile tab bar (`< 768px`), and instant multi-token search with per-category match counts and jump-to-category results.
+4. **Orchestrating View**: The parent view (`*View.vue`) owns state composable calls, holds `activeCategory`, and renders the matching section component inside `UiCategorizedNav`'s default slot.

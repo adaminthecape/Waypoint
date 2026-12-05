@@ -9,15 +9,19 @@ import {
 	faChevronDown,
 	faChevronRight,
 	faCog,
+	faFileLines,
 	faFloppyDisk,
 	faFolder,
 	faFolderOpen,
 	faLayerGroup,
 	faListCheck,
+	faMagnifyingGlass,
+	faMicrophone,
 	faPalette,
 	faPaperPlane,
 	faPen,
 	faPlay,
+	faPlug,
 	faPlus,
 	faRotateLeft,
 	faStop,
@@ -39,15 +43,19 @@ library.add(
 	faChevronDown,
 	faChevronRight,
 	faCog,
+	faFileLines,
 	faFloppyDisk,
 	faFolder,
 	faFolderOpen,
 	faLayerGroup,
 	faListCheck,
+	faMagnifyingGlass,
+	faMicrophone,
 	faPalette,
 	faPaperPlane,
 	faPen,
 	faPlay,
+	faPlug,
 	faPlus,
 	faRotateLeft,
 	faStop,
@@ -67,15 +75,19 @@ export type AppIconName =
 	| 'cog'
 	| 'edit'
 	| 'external-link'
+	| 'file'
 	| 'folder'
 	| 'folder-open'
 	| 'category'
 	| 'task'
+	| 'mic'
 	| 'palette'
 	| 'play'
+	| 'plug'
 	| 'plus'
 	| 'reset'
 	| 'save'
+	| 'search'
 	| 'send'
 	| 'stop'
 	| 'trash'
@@ -93,15 +105,19 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	cog: ['fas', 'cog'],
 	edit: ['fas', 'pen'],
 	'external-link': ['fas', 'arrow-up-right-from-square'],
+	file: ['fas', 'file-lines'],
 	folder: ['fas', 'folder'],
 	'folder-open': ['fas', 'folder-open'],
 	category: ['fas', 'layer-group'],
 	task: ['fas', 'list-check'],
+	mic: ['fas', 'microphone'],
 	palette: ['fas', 'palette'],
 	play: ['fas', 'play'],
+	plug: ['fas', 'plug'],
 	plus: ['fas', 'plus'],
 	reset: ['fas', 'rotate-left'],
 	save: ['fas', 'floppy-disk'],
+	search: ['fas', 'magnifying-glass'],
 	send: ['fas', 'paper-plane'],
 	stop: ['fas', 'stop'],
 	trash: ['fas', 'trash'],

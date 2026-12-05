@@ -1,19 +1,21 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, ref } from 'vue';
 import type { ThemeColorKey } from '@core/config/theme.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
-import WorkspaceList from '@/components/settings/WorkspaceList.vue';
-import AddWorkspaceForm from '@/components/settings/AddWorkspaceForm.vue';
-import IntegrationList from '@/components/settings/IntegrationList.vue';
-import IntegrationForm from '@/components/settings/IntegrationForm.vue';
-import AppSettingsSummary from '@/components/settings/AppSettingsSummary.vue';
-import ThemePresetPicker from '@/components/theme/ThemePresetPicker.vue';
-import ThemeColorEditor from '@/components/theme/ThemeColorEditor.vue';
-import ThemeStyleEditor from '@/components/theme/ThemeStyleEditor.vue';
-import LanTransferSettings from '@/components/lan-transfer/LanTransferSettings.vue';
-import AiQueueSettingsLink from '@/components/settings/AiQueueSettingsLink.vue';
-import SttSettings from '@/components/settings/SttSettings.vue';
+import UiButton from '@/components/ui/UiButton.vue';
+import UiCategorizedNav from '@/components/ui/UiCategorizedNav.vue';
+import UiHeading from '@/components/ui/UiHeading.vue';
+import {
+	APP_SETTINGS_CATEGORIES,
+	APP_SETTINGS_SEARCH_ITEMS,
+	type AppSettingsCategoryId,
+} from '@/components/settings/appSettingsRegistry.js';
+import WorkspacesSettingsSection from '@/components/settings/sections/WorkspacesSettingsSection.vue';
+import AiIntegrationsSettingsSection from '@/components/settings/sections/AiIntegrationsSettingsSection.vue';
+import SpeechSettingsSection from '@/components/settings/sections/SpeechSettingsSection.vue';
+import LanTransferSettingsSection from '@/components/settings/sections/LanTransferSettingsSection.vue';
+import ThemeSettingsSection from '@/components/settings/sections/ThemeSettingsSection.vue';
+import SettingsFileSection from '@/components/settings/sections/SettingsFileSection.vue';
 import {
 	useAppState,
 	type IntegrationPayload,
@@ -27,6 +29,8 @@ import { useThemeState } from '@/state/themeState.js';
 const emit = defineEmits<{
 	back: [];
 }>();
+
+const activeCategory = ref<AppSettingsCategoryId>('workspaces');
 
 const {
 	state,
@@ -77,6 +81,10 @@ onMounted(() => {
 	void load.then(() => refreshIntegrationSecrets());
 	void loadSttSettings();
 });
+
+function handleSelectCategory(categoryId: string): void {
+	activeCategory.value = categoryId as AppSettingsCategoryId;
+}
 
 async function handleAddWorkspace(payload: NewWorkspaceInput): Promise<void> {
 	await addWorkspace(payload);
@@ -134,134 +142,123 @@ function handleToggleSttRecord(): void {
 <template>
 	<main class="settings-view">
 		<header class="settings-header">
-			<div>
-				<h1>App Settings</h1>
-				<p class="subtitle">Manage workspaces, theme, and app configuration.</p>
-			</div>
+			<UiHeading
+				:level="1"
+				subtitle="Manage workspaces, AI integrations, speech, theme, and app configuration."
+			>
+				App Settings
+			</UiHeading>
 			<div class="header-actions">
-				<button type="button" class="btn-secondary" :disabled="state.loading" @click="loadAppSettings">
+				<UiButton
+					variant="secondary"
+					icon="reset"
+					:disabled="state.loading"
+					@click="loadAppSettings"
+				>
 					Reload
-				</button>
-				<button type="button" class="btn-primary" @click="emit('back')">
+				</UiButton>
+				<UiButton
+					variant="primary"
+					icon="arrow-left"
+					@click="emit('back')"
+				>
 					Back to Dashboard
-				</button>
+				</UiButton>
 			</div>
 		</header>
 
 		<ErrorBanner :message="state.error" />
 
-		<WorkspaceList
-			:workspaces="state.settings?.workspaces ?? {}"
-			:active-workspace-id="state.activeWorkspaceId"
-			:loading="state.loading"
-			@select="handleSelectWorkspace"
-			@configure="openWorkspaceSettings"
-			@remove="handleRemoveWorkspace"
-		/>
-
-		<AddWorkspaceForm :loading="state.loading" @submit="handleAddWorkspace" />
-
-		<IntegrationList
-			:integrations="state.integrations"
-			:selected-integration-id="state.selectedIntegrationId"
-			:configured-secrets="state.configuredSecrets"
-			:loading="state.loading"
-			@select="handleSelectIntegration"
-			@update="handleUpdateIntegration"
-			@remove="handleRemoveIntegration"
-		/>
-
-		<section class="add-integration-card" aria-labelledby="add-integration-heading">
-			<h2 id="add-integration-heading">Add AI Integration</h2>
-			<IntegrationForm
-				mode="add"
+		<UiCategorizedNav
+			:model-value="activeCategory"
+			:categories="APP_SETTINGS_CATEGORIES"
+			:search-items="APP_SETTINGS_SEARCH_ITEMS"
+			search-placeholder="Search settings..."
+			empty-search-text="No matching settings options found."
+			nav-label="App settings categories"
+			@update:model-value="handleSelectCategory"
+		>
+			<WorkspacesSettingsSection
+				v-if="activeCategory === 'workspaces'"
+				:workspaces="state.settings?.workspaces ?? {}"
+				:active-workspace-id="state.activeWorkspaceId"
 				:loading="state.loading"
-				@add="handleAddIntegration"
+				@select="handleSelectWorkspace"
+				@configure="openWorkspaceSettings"
+				@remove="handleRemoveWorkspace"
+				@add="handleAddWorkspace"
 			/>
-		</section>
 
-		<LanTransferSettings />
+			<AiIntegrationsSettingsSection
+				v-else-if="activeCategory === 'ai'"
+				:integrations="state.integrations"
+				:selected-integration-id="state.selectedIntegrationId"
+				:configured-secrets="state.configuredSecrets"
+				:loading="state.loading"
+				@select="handleSelectIntegration"
+				@update="handleUpdateIntegration"
+				@remove="handleRemoveIntegration"
+				@add="handleAddIntegration"
+				@open-queue="navigateTo('ai-queue')"
+			/>
 
-		<SttSettings
-			:speech-enabled="sttState.speechEnabled"
-			:selected-model="sttState.selectedModel"
-			:models="sttState.models"
-			:phase="sttState.phase"
-			:loading="sttState.loading"
-			:error="sttState.error"
-			:last-transcript="sttState.lastTranscript"
-			@toggle-speech="setSpeechEnabled"
-			@select-model="selectSttModel"
-			@reload="loadSttSettings"
-			@open-folder="openModelsFolder"
-			@toggle-test-record="handleToggleSttRecord"
-		/>
+			<SpeechSettingsSection
+				v-else-if="activeCategory === 'speech'"
+				:speech-enabled="sttState.speechEnabled"
+				:selected-model="sttState.selectedModel"
+				:models="sttState.models"
+				:phase="sttState.phase"
+				:loading="sttState.loading"
+				:error="sttState.error"
+				:last-transcript="sttState.lastTranscript"
+				@toggle-speech="setSpeechEnabled"
+				@select-model="selectSttModel"
+				@reload="loadSttSettings"
+				@open-folder="openModelsFolder"
+				@toggle-test-record="handleToggleSttRecord"
+			/>
 
-		<AiQueueSettingsLink @open="navigateTo('ai-queue')" />
+			<LanTransferSettingsSection v-else-if="activeCategory === 'lan-transfer'" />
 
-		<section class="flex flex-col gap-5 rounded-lg border border-border p-4 text-left" aria-labelledby="theme-section-heading">
-			<div class="flex flex-wrap items-center justify-between gap-3">
-				<div>
-					<h2 id="theme-section-heading" class="m-0 text-lg font-semibold text-heading">
-						Theme
-					</h2>
-					<p class="mt-0.5 text-sm text-text">
-						Choose a preset or customize individual colours. Changes save automatically.
-					</p>
-				</div>
-				<button
-					type="button"
-					:disabled="themeSaving"
-					class="inline-flex items-center gap-1.5 rounded-md border border-border bg-bg px-3 py-1.5 text-sm text-heading hover:border-accent-border cursor-pointer disabled:cursor-default disabled:opacity-55"
-					@click="handleResetTheme"
-				>
-					<AppIcon name="reset" />
-					<span>Reset to Default</span>
-				</button>
-			</div>
-
-			<ThemePresetPicker
+			<ThemeSettingsSection
+				v-else-if="activeCategory === 'theme'"
 				:presets="presets"
 				:active-preset-name="activePresetName"
-				:has-overrides="hasThemeOverrides"
-				:disabled="themeSaving"
-				@select="handleSelectPreset"
-			/>
-
-			<ThemeColorEditor
 				:colors="resolvedTheme.colors"
-				:overrides="colorOverrides"
-				:disabled="themeSaving"
-				@change="handleChangeColor"
-				@clear="handleClearColor"
-			/>
-
-			<ThemeStyleEditor
+				:color-overrides="colorOverrides"
+				:has-overrides="hasThemeOverrides"
 				:radius="resolvedTheme.radiusPreset"
 				:font-family="resolvedTheme.fontFamilyKey"
 				:font-size="resolvedTheme.fontSizeKey"
 				:padding="resolvedTheme.paddingKey"
 				:disabled="themeSaving"
+				@select-preset="handleSelectPreset"
+				@change-color="handleChangeColor"
+				@clear-color="handleClearColor"
 				@change-radius="(v) => void setRadius(v)"
 				@change-font-family="(v) => void setFontFamily(v)"
 				@change-font-size="(v) => void setFontSize(v)"
 				@change-padding="(v) => void setPadding(v)"
+				@reset="handleResetTheme"
 			/>
-		</section>
 
-		<AppSettingsSummary :settings="state.settings" />
+			<SettingsFileSection
+				v-else-if="activeCategory === 'config'"
+				:settings="state.settings"
+			/>
+		</UiCategorizedNav>
 	</main>
 </template>
 
 <style scoped>
 .settings-view {
-	max-width: 960px;
+	max-width: 1120px;
 	width: 100%;
 	margin: 0 auto;
-	padding: 1.5rem 1rem 3rem;
+	padding: var(--space-lg) var(--space-md) var(--space-xl);
 	display: flex;
 	flex-direction: column;
-	gap: 1.25rem;
+	gap: var(--space-lg);
 	box-sizing: border-box;
 }
 
@@ -269,65 +266,14 @@ function handleToggleSttRecord(): void {
 	display: flex;
 	justify-content: space-between;
 	align-items: flex-start;
-	gap: 1rem;
+	gap: var(--space-md);
 	flex-wrap: wrap;
 	text-align: left;
 }
 
-.settings-header h1 {
-	margin: 0;
-	font-size: 1.5rem;
-	letter-spacing: -0.02em;
-}
-
-.subtitle {
-	margin: 0.25rem 0 0;
-	font-size: 0.9rem;
-}
-
 .header-actions {
 	display: flex;
-	gap: 0.5rem;
-}
-
-button {
-	padding: 0.45rem 0.85rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.88rem;
-	cursor: pointer;
-}
-
-.btn-primary {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
-	font-weight: 500;
-}
-
-.add-integration-card {
-	display: flex;
-	flex-direction: column;
-	gap: 0.75rem;
-	padding: 1rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	text-align: left;
-}
-
-.add-integration-card h2 {
-	margin: 0;
-	font-size: 1.1rem;
-}
-
-button:hover:not(:disabled) {
-	border-color: var(--accent);
-}
-
-button:disabled {
-	opacity: 0.55;
-	cursor: default;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
 }
 </style>
