@@ -1,5 +1,7 @@
-import 'dotenv/config';
+import { existsSync } from 'node:fs';
+import { config as loadDotenv } from 'dotenv';
 import { createServer, type Server as HttpServer } from 'node:http';
+import { resolve } from 'node:path';
 import { createCloudApp } from './app.js';
 import { loadCloudServerConfig, type CloudServerConfig } from './config.js';
 import { CloudWorkspaceStore } from './workspace-store.js';
@@ -21,11 +23,15 @@ export async function createCloudServer(config: CloudServerConfig): Promise<Clou
 
 	let wsController: CloudWsController | null = null;
 
+	const verbose =
+		process.env.CLOUD_LOG_LEVEL === 'verbose' || process.env.CLOUD_LOG_LEVEL === 'debug';
+
 	const app = createCloudApp({
 		store,
 		serverKey: config.serverKey,
 		jwtSecret: config.jwtSecret,
 		jwtTtlSeconds: config.jwtTtlSeconds,
+		verbose,
 		onDalChanged: (workspace, key, method) => {
 			wsController?.broadcastChange(workspace, key, method);
 		},
@@ -61,10 +67,20 @@ const isEntrypoint =
 		process.argv[1].endsWith('cloud-server\\server.js'));
 
 if (isEntrypoint) {
+	// Load .env.local first (if present), then .env without overriding already-set vars
+	const envLocal = resolve(process.cwd(), '.env.local');
+	if (existsSync(envLocal)) {
+		loadDotenv({ path: envLocal });
+	}
+	loadDotenv();
+
 	const config = loadCloudServerConfig();
 	const server = await createCloudServer(config);
 	server.httpServer.listen(config.port, config.host, () => {
 		console.log(`agent-pipeline cloud server listening on http://${config.host}:${config.port}`);
 		console.log(`cloud workspace root: ${config.cloudRoot}`);
+		if (process.env.CLOUD_LOG_LEVEL === 'verbose' || process.env.CLOUD_LOG_LEVEL === 'debug') {
+			console.log('[cloud-server] verbose logging enabled');
+		}
 	});
 }

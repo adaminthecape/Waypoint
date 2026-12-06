@@ -10,6 +10,7 @@ export interface CloudAppOptions {
 	serverKey: string;
 	jwtSecret: string;
 	jwtTtlSeconds?: number;
+	verbose?: boolean;
 	onDalChanged?: (workspace: string, key: FileSystemPath, method: string) => void;
 }
 
@@ -97,8 +98,47 @@ function requireJwt(jwtSecret: string): RequestHandler {
  * Completely independent of `src/api/` so it can be extracted into its own app later.
  */
 export function createCloudApp(options: CloudAppOptions): Express {
-	const { store, serverKey, jwtSecret, jwtTtlSeconds = 60 * 60 * 24 * 7, onDalChanged } = options;
+	const {
+		store,
+		serverKey,
+		jwtSecret,
+		jwtTtlSeconds = 60 * 60 * 24 * 7,
+		verbose = false,
+		onDalChanged,
+	} = options;
 	const app = express();
+
+	// Allow cross-origin requests from Tauri WebView (localhost:3161 / tauri.localhost)
+	app.use((req, res, next) => {
+		const origin = req.get('origin');
+		if (origin) {
+			res.set('Access-Control-Allow-Origin', origin);
+			res.set('Vary', 'Origin');
+		} else {
+			res.set('Access-Control-Allow-Origin', '*');
+		}
+		res.set('Access-Control-Allow-Methods', 'GET, POST, OPTIONS');
+		res.set('Access-Control-Allow-Headers', 'Content-Type, Authorization');
+		if (req.method === 'OPTIONS') {
+			res.status(204).end();
+			return;
+		}
+		next();
+	});
+
+	if (verbose) {
+		app.use((req, res, next) => {
+			const start = Date.now();
+			res.on('finish', () => {
+				const origin = req.get('origin') ?? '-';
+				console.log(
+					`[cloud-server] ${req.method} ${req.originalUrl} -> ${res.statusCode} (${Date.now() - start}ms, origin=${origin})`,
+				);
+			});
+			next();
+		});
+	}
+
 	app.use(express.json({ limit: '10mb' }));
 
 	// Unauthenticated health check for quick reachability probes

@@ -39,6 +39,26 @@ export interface CloudConnectionManagerOptions {
 	reconnectDelayMs?: number;
 }
 
+function isVerboseLogging(): boolean {
+	try {
+		const storage = (globalThis as { localStorage?: { getItem?: (k: string) => string | null } })
+			.localStorage;
+		return storage?.getItem?.('cloud_debug') === '1';
+	} catch {
+		return false;
+	}
+}
+
+function logDebug(message: string, detail?: unknown): void {
+	if (isVerboseLogging()) {
+		if (detail !== undefined) {
+			console.debug(`[cloud-client] ${message}`, detail);
+		} else {
+			console.debug(`[cloud-client] ${message}`);
+		}
+	}
+}
+
 const WS_OPEN = 1;
 
 function normalizeBaseUrl(url: string): string {
@@ -127,11 +147,13 @@ export class CloudConnectionManager {
 	 */
 	async testConnection(cloudUrl: string, serverKey: string): Promise<void> {
 		const baseUrl = normalizeBaseUrl(cloudUrl);
+		logDebug(`testConnection GET ${baseUrl}/health`);
 		let healthRes: Response;
 		try {
 			healthRes = await this.fetchFn(`${baseUrl}/health`);
 		} catch (err) {
 			const detail = err instanceof Error ? err.message : String(err);
+			console.warn(`[cloud-client] testConnection failed for ${baseUrl}/health:`, err);
 			throw new PipelineError(`Could not reach cloud server at ${baseUrl}: ${detail}`, 'failed');
 		}
 		if (!healthRes.ok) {
@@ -164,6 +186,7 @@ export class CloudConnectionManager {
 		serverKey: string,
 	): Promise<string> {
 		const baseUrl = normalizeBaseUrl(cloudUrl);
+		logDebug(`loginAndProvision POST ${baseUrl}/auth/login`);
 		let loginRes: Response;
 		try {
 			loginRes = await this.fetchFn(`${baseUrl}/auth/login`, {
@@ -173,6 +196,7 @@ export class CloudConnectionManager {
 			});
 		} catch (err) {
 			const detail = err instanceof Error ? err.message : String(err);
+			console.warn(`[cloud-client] loginAndProvision failed for ${baseUrl}/auth/login:`, err);
 			throw new PipelineError(`Could not reach cloud server at ${baseUrl}: ${detail}`, 'failed');
 		}
 
