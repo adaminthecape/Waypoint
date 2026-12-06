@@ -90,9 +90,9 @@ onUnmounted(() => {
 				<p v-if="categories?.length" class="dialog-subtitle">
 					Creates a new task in the selected category using its template.
 				</p>
-				<p v-else class="dialog-subtitle">
+				<!-- <p v-else class="dialog-subtitle">
 					Creates a new task in <code>{{ initialStage }}</code> using the category template.
-				</p>
+				</p> -->
 
 				<ErrorBanner :message="error ?? null" />
 
@@ -108,17 +108,16 @@ onUnmounted(() => {
 					<VoiceTextInput
 						ref="contentInputRef"
 						v-model="content"
-						label="Content (optional)"
 						:rows="6"
 						placeholder="Markdown notes or initial task details (leave blank to use only the category template)"
 						:disabled="loading"
 						voice
 					/>
 
-					<label class="checkbox-field">
+					<!-- <label class="checkbox-field">
 						<input v-model="openAfterCreate" type="checkbox" :disabled="loading" />
 						<span>Open task after creating</span>
-					</label>
+					</label> -->
 
 					<div class="dialog-actions">
 						<button

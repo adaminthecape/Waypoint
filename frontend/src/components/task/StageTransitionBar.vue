@@ -80,28 +80,32 @@ function handleClick(stage: Stage): void {
 <style scoped>
 .stage-transition-bar {
 	display: flex;
-	flex-direction: column;
-	gap: 0.6rem;
+	align-items: center;
+	flex-wrap: wrap;
+	gap: var(--space-xs);
 }
 
 .stage-track {
 	display: flex;
 	flex-wrap: wrap;
-	gap: 0.5rem;
+	align-items: center;
+	gap: var(--space-xs);
 }
 
 .stage-btn {
 	display: inline-flex;
 	align-items: center;
-	gap: 0.35rem;
-	padding: 0.35rem 0.75rem;
+	gap: 0.3rem;
+	min-height: 1.75rem;
+	padding: 0.15rem var(--space-sm);
 	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
 	background: var(--bg);
 	color: var(--text);
 	font: inherit;
-	font-size: 0.85rem;
+	font-size: 0.82rem;
 	font-weight: 500;
+	line-height: 1.2;
 	transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 

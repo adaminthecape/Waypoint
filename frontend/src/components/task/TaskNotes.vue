@@ -1,7 +1,8 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NoteEntry } from '@core/pipeline/instances/document-helpers.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -23,9 +24,72 @@ const emit = defineEmits<{
 const newNoteText = ref('');
 const editingId = ref<number | null>(null);
 const editingText = ref('');
+const expandedIds = ref<Set<number>>(new Set());
+const truncatedIds = ref<Set<number>>(new Set());
+const listRef = ref<HTMLUListElement | null>(null);
+const textRefs = new Map<number, HTMLElement>();
+let resizeObserver: ResizeObserver | null = null;
+
+function setTextRef(id: number, el: unknown): void {
+	if (el instanceof HTMLElement) {
+		textRefs.set(id, el);
+	} else {
+		textRefs.delete(id);
+	}
+}
+
+function measureTruncation(): void {
+	const next = new Set<number>();
+	for (const [id, el] of textRefs.entries()) {
+		if (!expandedIds.value.has(id) && el.scrollWidth > el.clientWidth) {
+			next.add(id);
+		}
+	}
+	truncatedIds.value = next;
+}
+
+watch(
+	() => props.notes.length,
+	async () => {
+		expandedIds.value = new Set();
+		await nextTick();
+		measureTruncation();
+	},
+);
+
+onMounted(() => {
+	void nextTick(measureTruncation);
+	if (typeof ResizeObserver !== 'undefined' && listRef.value) {
+		resizeObserver = new ResizeObserver(measureTruncation);
+		resizeObserver.observe(listRef.value);
+	}
+});
+
+onBeforeUnmount(() => {
+	resizeObserver?.disconnect();
+});
 
 const canSubmitNew = computed(() => newNoteText.value.trim().length > 0 && !props.busy && !props.readonly);
 const canSaveEdit = computed(() => editingText.value.trim().length > 0 && !props.busy && !props.readonly);
+
+function isExpanded(id: number): boolean {
+	return expandedIds.value.has(id);
+}
+
+function isTruncated(id: number): boolean {
+	return truncatedIds.value.has(id);
+}
+
+function toggleExpand(id: number): void {
+	const next = new Set(expandedIds.value);
+	if (next.has(id)) {
+		next.delete(id);
+	} else {
+		next.add(id);
+	}
+	expandedIds.value = next;
+	void nextTick(measureTruncation);
+}
 
 function handleAdd(): void {
 	const trimmed = newNoteText.value.trim();
@@ -61,17 +125,29 @@ function handleSaveEdit(): void {
 
 <template>
 	<div class="task-notes">
+		<div class="notes-toolbar">
+			<h2 class="section-label">Notes</h2>
+			<span v-if="notes.length > 0" class="notes-count">
+				{{ notes.length }} {{ notes.length === 1 ? 'note' : 'notes' }}
+			</span>
+		</div>
+
 		<p v-if="notes.length === 0" class="empty-state">No notes yet.</p>
 
-		<ul v-else class="note-items">
-			<li v-for="note in notes" :key="note.id" class="note-row">
+		<ul v-else ref="listRef" class="note-items">
+			<li
+				v-for="note in notes"
+				:key="note.id"
+				class="note-row"
+				:class="{ expanded: editingId !== note.id && isExpanded(note.id) }"
+			>
 				<template v-if="editingId === note.id">
 					<form class="edit-note-form" @submit.prevent="handleSaveEdit">
 						<span class="note-id">[{{ note.id }}]</span>
 						<input
 							v-model="editingText"
 							type="text"
-							class="note-input"
+							class="note-input note-input-inline"
 							:disabled="busy"
 							@keydown.esc.prevent="cancelEdit"
 						/>
@@ -97,10 +173,21 @@ function handleSaveEdit(): void {
 					</form>
 				</template>
 				<template v-else>
-					<div class="note-content">
+					<div class="note-content" :class="{ expanded: isExpanded(note.id) }">
 						<span class="note-id">[{{ note.id }}]</span>
-						<span class="note-text">{{ note.text }}</span>
+						<span :ref="(el) => setTextRef(note.id, el)" class="note-text">{{ note.text }}</span>
 					</div>
+					<button
+						v-if="isExpanded(note.id) || isTruncated(note.id)"
+						type="button"
+						class="btn-icon"
+						:aria-expanded="isExpanded(note.id)"
+						:title="isExpanded(note.id) ? 'Collapse note' : 'Expand note'"
+						:aria-label="isExpanded(note.id) ? 'Collapse note' : 'Expand note'"
+						@click="toggleExpand(note.id)"
+					>
+						<AppIcon :name="isExpanded(note.id) ? 'chevron-down' : 'chevron-right'" />
+					</button>
 					<button
 						v-if="!readonly"
 						type="button"
@@ -124,10 +211,9 @@ function handleSaveEdit(): void {
 				placeholder="Add a note..."
 				:disabled="busy"
 			/>
-			<button type="submit" class="btn-add" :disabled="!canSubmitNew">
-				<AppIcon name="plus" />
-				<span>Add</span>
-			</button>
+			<UiButton type="submit" variant="secondary" size="sm" icon="plus" :disabled="!canSubmitNew">
+				Add
+			</UiButton>
 		</form>
 	</div>
 </template>
@@ -136,13 +222,36 @@ function handleSaveEdit(): void {
 .task-notes {
 	display: flex;
 	flex-direction: column;
-	gap: 0.75rem;
+	gap: var(--space-sm);
+}
+
+.notes-toolbar {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
+}
+
+.section-label {
+	margin: 0;
+	font-size: 0.75rem;
+	font-weight: 600;
+	text-transform: uppercase;
+	letter-spacing: 0.05em;
+	color: var(--text);
+	opacity: 0.78;
+}
+
+.notes-count {
+	font-size: 0.8rem;
+	color: var(--text);
+	opacity: 0.75;
 }
 
 .empty-state {
 	margin: 0;
-	font-size: 0.9rem;
-	opacity: 0.8;
+	font-size: 0.85rem;
+	opacity: 0.75;
 }
 
 .note-items {
@@ -151,63 +260,91 @@ function handleSaveEdit(): void {
 	padding: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 0.4rem;
 }
 
 .note-row {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.5rem;
-	padding: 0.35rem 0.5rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
+	gap: var(--space-sm);
+	min-height: 2.15rem;
+	padding: 0.25rem 0;
+	border-bottom: 1px solid var(--border);
+}
+
+.note-row:last-child {
+	border-bottom: none;
+}
+
+.note-row.expanded {
+	align-items: flex-start;
+	padding-top: 0.45rem;
+	padding-bottom: 0.45rem;
 }
 
 .note-content {
 	display: flex;
 	align-items: baseline;
-	gap: 0.5rem;
+	gap: var(--space-sm);
 	flex: 1;
 	min-width: 0;
 }
 
 .note-id {
 	font-family: var(--mono);
-	font-size: 0.82rem;
+	font-size: 0.8rem;
 	color: var(--accent);
 	flex-shrink: 0;
 }
 
 .note-text {
-	font-size: 0.92rem;
+	flex: 1;
+	min-width: 0;
+	font-size: 0.88rem;
+	line-height: 1.35;
 	color: var(--text-h);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
+}
+
+.note-content.expanded .note-text {
+	white-space: normal;
 	word-break: break-word;
 }
 
 .edit-note-form {
 	display: flex;
 	align-items: center;
-	gap: 0.4rem;
+	gap: 0.35rem;
 	flex: 1;
 	min-width: 0;
 }
 
 .add-note-form {
 	display: flex;
-	gap: 0.5rem;
+	align-items: center;
+	gap: var(--space-xs);
 }
 
 .note-input {
 	flex: 1;
 	min-width: 0;
-	padding: 0.45rem 0.65rem;
+	height: 2rem;
+	padding: 0 var(--space-sm);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
 	background: var(--bg);
 	color: var(--text-h);
 	font: inherit;
-	font-size: 0.9rem;
+	font-size: 0.85rem;
+	box-sizing: border-box;
+}
+
+.note-input-inline {
+	height: 1.65rem;
+	padding: 0 var(--space-xs);
+	border-radius: var(--radius-sm);
 }
 
 .note-input:focus {
@@ -219,13 +356,14 @@ function handleSaveEdit(): void {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	padding: 0.25rem 0.4rem;
+	padding: 0.2rem 0.35rem;
 	border: none;
 	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text);
 	cursor: pointer;
-	opacity: 0.65;
+	opacity: 0.6;
+	flex-shrink: 0;
 }
 
 .btn-icon:hover:not(:disabled) {
@@ -234,26 +372,6 @@ function handleSaveEdit(): void {
 	background: var(--accent-bg);
 }
 
-.btn-add {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.35rem;
-	padding: 0.45rem 0.8rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.88rem;
-	cursor: pointer;
-}
-
-.btn-add:hover:not(:disabled) {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
-}
-
-.btn-add:disabled,
 .btn-icon:disabled {
 	opacity: 0.45;
 	cursor: not-allowed;
