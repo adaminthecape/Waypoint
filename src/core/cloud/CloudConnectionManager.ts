@@ -122,6 +122,40 @@ export class CloudConnectionManager {
 	}
 
 	/**
+	 * Checks server reachability (`/health`) and verifies `serverKey` (`/auth/login`)
+	 * without provisioning a workspace or storing credentials.
+	 */
+	async testConnection(cloudUrl: string, serverKey: string): Promise<void> {
+		const baseUrl = normalizeBaseUrl(cloudUrl);
+		let healthRes: Response;
+		try {
+			healthRes = await this.fetchFn(`${baseUrl}/health`);
+		} catch (err) {
+			const detail = err instanceof Error ? err.message : String(err);
+			throw new PipelineError(`Could not reach cloud server at ${baseUrl}: ${detail}`, 'failed');
+		}
+		if (!healthRes.ok) {
+			throw new PipelineError(
+				`Cloud server health check failed (HTTP ${healthRes.status}).`,
+				'failed',
+			);
+		}
+
+		const loginRes = await this.fetchFn(`${baseUrl}/auth/login`, {
+			method: 'POST',
+			headers: { 'Content-Type': 'application/json' },
+			body: JSON.stringify({ apiKey: serverKey }),
+		});
+		if (!loginRes.ok) {
+			const body = (await loginRes.json().catch(() => ({}))) as { error?: string };
+			throw new PipelineError(
+				body.error || `Authentication failed (HTTP ${loginRes.status}).`,
+				loginRes.status === 401 ? 'invalid' : 'failed',
+			);
+		}
+	}
+
+	/**
 	 * Exchanges a shared server key for a JWT and auto-provisions the workspace on the server.
 	 */
 	async loginAndProvision(

@@ -1,18 +1,28 @@
 <script setup lang="ts">
-import { ref } from 'vue';
+import { ref, watch } from 'vue';
 import type { NewWorkspaceInput } from '@/state/workspaceState.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiHeading from '@/components/ui/UiHeading.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 
-defineProps<{
+export interface CloudTestStatus {
+	ok: boolean;
+	message: string;
+}
+
+const props = defineProps<{
 	loading: boolean;
+	testing?: boolean;
+	testResult?: CloudTestStatus | null;
+	resetCount?: number;
 }>();
 
 const emit = defineEmits<{
 	submit: [payload: NewWorkspaceInput];
+	test: [payload: { cloudUrl: string; serverKey: string }];
 }>();
 
 const mode = ref<'local' | 'cloud'>('local');
@@ -24,6 +34,26 @@ const remoteWorkspaceId = ref('');
 const serverKey = ref('');
 const description = ref('');
 const selectAfterAdd = ref(true);
+
+watch(
+	() => props.resetCount,
+	() => {
+		id.value = '';
+		name.value = '';
+		path.value = '';
+		cloudUrl.value = '';
+		remoteWorkspaceId.value = '';
+		serverKey.value = '';
+		description.value = '';
+	},
+);
+
+function handleTest(): void {
+	emit('test', {
+		cloudUrl: cloudUrl.value,
+		serverKey: serverKey.value,
+	});
+}
 
 function handleSubmit(): void {
 	const trimmedDescription = description.value.trim() || undefined;
@@ -38,7 +68,6 @@ function handleSubmit(): void {
 			description: trimmedDescription,
 			select: selectAfterAdd.value,
 		});
-		serverKey.value = '';
 	} else {
 		emit('submit', {
 			type: 'local',
@@ -49,12 +78,6 @@ function handleSubmit(): void {
 			select: selectAfterAdd.value,
 		});
 	}
-	id.value = '';
-	name.value = '';
-	path.value = '';
-	cloudUrl.value = '';
-	remoteWorkspaceId.value = '';
-	description.value = '';
 }
 </script>
 
@@ -154,8 +177,26 @@ function handleSubmit(): void {
 					<span>Select this workspace after adding</span>
 				</label>
 
+				<div v-if="mode === 'cloud' && testResult" class="full-width">
+					<UiBanner
+						:variant="testResult.ok ? 'success' : 'error'"
+						:message="testResult.message"
+					/>
+				</div>
+
 				<div class="actions full-width">
-					<UiButton type="submit" variant="primary" :loading="loading" :disabled="loading">
+					<UiButton
+						v-if="mode === 'cloud'"
+						type="button"
+						variant="secondary"
+						icon="plug"
+						:loading="testing"
+						:disabled="loading || testing || !cloudUrl.trim() || !serverKey"
+						@click="handleTest"
+					>
+						{{ testing ? 'Testing...' : 'Test Connection' }}
+					</UiButton>
+					<UiButton type="submit" variant="primary" :loading="loading" :disabled="loading || testing">
 						<AppIcon v-if="mode === 'cloud'" name="cloud" />
 						{{ mode === 'cloud' ? 'Connect & Add Cloud Workspace' : 'Add Workspace' }}
 					</UiButton>
@@ -207,6 +248,8 @@ function handleSubmit(): void {
 
 .actions {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: flex-end;
+	gap: var(--space-xs);
 }
 </style>

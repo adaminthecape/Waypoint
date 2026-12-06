@@ -1,3 +1,4 @@
+import { configDotenv } from 'dotenv';
 import { resolve } from 'node:path';
 
 export interface CloudServerConfig {
@@ -13,6 +14,8 @@ const DEFAULT_HOST = '0.0.0.0';
 const DEFAULT_PORT = 3200;
 const DEFAULT_JWT_TTL_SECONDS = 60 * 60 * 24 * 7; // 7 days
 const MIN_SECRET_LENGTH = 16;
+
+configDotenv({ path: ['.env.local', '.env'], quiet: true });
 
 /**
  * Loads cloud server configuration from environment variables.

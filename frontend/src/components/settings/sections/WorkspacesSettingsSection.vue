@@ -3,13 +3,16 @@ import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js
 import type { WorkspaceConfig } from '@core/config/app-config.js';
 import type { NewWorkspaceInput } from '@/state/workspaceState.js';
 import WorkspaceList from '@/components/settings/WorkspaceList.vue';
-import AddWorkspaceForm from '@/components/settings/AddWorkspaceForm.vue';
+import AddWorkspaceForm, { type CloudTestStatus } from '@/components/settings/AddWorkspaceForm.vue';
 
 defineProps<{
 	workspaces: Record<string, WorkspaceConfig>;
 	activeWorkspaceId: string | null;
 	cloudStates?: Record<string, CloudConnectionState>;
 	loading: boolean;
+	testingCloud?: boolean;
+	cloudTestResult?: CloudTestStatus | null;
+	addResetCount?: number;
 }>();
 
 const emit = defineEmits<{
@@ -18,6 +21,7 @@ const emit = defineEmits<{
 	remove: [id: string];
 	reconnect: [id: string];
 	add: [payload: NewWorkspaceInput];
+	testCloud: [payload: { cloudUrl: string; serverKey: string }];
 }>();
 </script>
 
@@ -34,7 +38,14 @@ const emit = defineEmits<{
 			@reconnect="emit('reconnect', $event)"
 		/>
 
-		<AddWorkspaceForm :loading="loading" @submit="emit('add', $event)" />
+		<AddWorkspaceForm
+			:loading="loading"
+			:testing="testingCloud"
+			:test-result="cloudTestResult"
+			:reset-count="addResetCount"
+			@submit="emit('add', $event)"
+			@test="emit('testCloud', $event)"
+		/>
 	</div>
 </template>
 

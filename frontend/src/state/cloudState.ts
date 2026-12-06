@@ -87,11 +87,31 @@ export function isWorkspaceUsable(wid: string, ws: WorkspaceConfig | null | unde
 	return cloudStates[wid]?.status === 'connected';
 }
 
+/**
+ * Tests connectivity and authentication against a cloud server without saving or provisioning.
+ */
+export async function testCloudConnection(
+	cloudUrl: string,
+	serverKey: string,
+): Promise<{ ok: true } | { ok: false; error: string }> {
+	try {
+		const { cloud } = await getTauriApp();
+		await cloud.testConnection(cloudUrl, serverKey);
+		return { ok: true };
+	} catch (err) {
+		return {
+			ok: false,
+			error: err instanceof Error ? err.message : 'Connection test failed.',
+		};
+	}
+}
+
 export function useCloudState() {
 	return {
 		cloudStates: readonly(cloudStates),
 		initCloudListeners,
 		reconnectCloudWorkspace,
+		testCloudConnection,
 		isWorkspaceUsable,
 	};
 }

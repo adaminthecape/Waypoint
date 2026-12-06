@@ -10,6 +10,7 @@ import {
 	APP_SETTINGS_SEARCH_ITEMS,
 	type AppSettingsCategoryId,
 } from '@/components/settings/appSettingsRegistry.js';
+import type { CloudTestStatus } from '@/components/settings/AddWorkspaceForm.vue';
 import WorkspacesSettingsSection from '@/components/settings/sections/WorkspacesSettingsSection.vue';
 import AiIntegrationsSettingsSection from '@/components/settings/sections/AiIntegrationsSettingsSection.vue';
 import SpeechSettingsSection from '@/components/settings/sections/SpeechSettingsSection.vue';
@@ -48,7 +49,10 @@ const {
 } = useAppState();
 
 const { openWorkspaceSettings, navigateTo } = useNavigationState();
-const { cloudStates, reconnectCloudWorkspace } = useCloudState();
+const { cloudStates, reconnectCloudWorkspace, testCloudConnection } = useCloudState();
+const testingCloud = ref(false);
+const cloudTestResult = ref<CloudTestStatus | null>(null);
+const addResetCount = ref(0);
 
 const {
 	state: sttState,
@@ -93,7 +97,24 @@ function handleSelectCategory(categoryId: string): void {
 }
 
 async function handleAddWorkspace(payload: NewWorkspaceInput): Promise<void> {
-	await addWorkspace(payload);
+	cloudTestResult.value = null;
+	const ok = await addWorkspace(payload);
+	if (ok) {
+		addResetCount.value += 1;
+	}
+}
+
+async function handleTestCloud(payload: { cloudUrl: string; serverKey: string }): Promise<void> {
+	testingCloud.value = true;
+	cloudTestResult.value = null;
+	try {
+		const res = await testCloudConnection(payload.cloudUrl, payload.serverKey);
+		cloudTestResult.value = res.ok
+			? { ok: true, message: 'Connected and authenticated with cloud server.' }
+			: { ok: false, message: res.error };
+	} finally {
+		testingCloud.value = false;
+	}
 }
 
 async function handleSelectWorkspace(id: string): Promise<void> {
@@ -194,10 +215,14 @@ function handleToggleSttRecord(): void {
 				:active-workspace-id="state.activeWorkspaceId"
 				:cloud-states="cloudStates"
 				:loading="state.loading"
+				:testing-cloud="testingCloud"
+				:cloud-test-result="cloudTestResult"
+				:add-reset-count="addResetCount"
 				@select="handleSelectWorkspace"
 				@configure="openWorkspaceSettings"
 				@remove="handleRemoveWorkspace"
 				@reconnect="handleReconnectWorkspace"
+				@test-cloud="handleTestCloud"
 				@add="handleAddWorkspace"
 			/>
 
