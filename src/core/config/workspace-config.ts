@@ -1,7 +1,13 @@
 import { PipelineError } from '../utils/errors.js';
 import type { DataAccessLayer } from '../../types.js';
 import { PathBuilder } from '../../paths.js';
-import { AppConfigStore, workspaceConfigSchema, type WorkspaceConfig } from './app-config.js';
+import {
+	AppConfigStore,
+	isCloudWorkspace,
+	workspaceConfigSchema,
+	type CloudWorkspaceConfig,
+	type WorkspaceConfig,
+} from './app-config.js';
 import { WorkspaceFileApi } from '../file-api/WorkspaceFileApi.js';
 
 /**
@@ -12,12 +18,13 @@ export class WorkspaceRegistry {
 	constructor(
 		private readonly config: AppConfigStore,
 		private readonly dal: DataAccessLayer,
+		private readonly onAddCloudWorkspace?: (workspace: CloudWorkspaceConfig) => Promise<void>,
 	) {}
 
 	/**
-	 * Registers a workspace without selecting it. The name must be new, and nothing may exist at
-	 * the path yet, so an existing folder and its files are never taken over. The folder will be
-	 * created inside its nearest existing ancestor, which must be a folder we can write to.
+	 * Registers a workspace without selecting it.
+	 * For local workspaces, the path must not exist yet and its nearest ancestor must be writable.
+	 * For cloud workspaces, local folder checks are skipped and `onAddCloudWorkspace` provisions/connects it.
 	 */
 	async add(workspace: WorkspaceConfig): Promise<void> {
 		const appConfig = await this.config.get();
@@ -25,6 +32,18 @@ export class WorkspaceRegistry {
 			throw new PipelineError(`Workspace already exists: ${workspace.name}`, 'conflict');
 		}
 		workspaceConfigSchema.parse(workspace);
+
+		if (isCloudWorkspace(workspace)) {
+			await this.update(workspace);
+			try {
+				await this.onAddCloudWorkspace?.(workspace);
+			} catch (err) {
+				await this.delete(workspace.name).catch(() => {});
+				throw err;
+			}
+			return;
+		}
+
 		const location = await this.dal.nearestExisting(workspace.path);
 		if (location.exists) {
 			throw new PipelineError(`Path already exists: ${workspace.path}`, 'conflict');

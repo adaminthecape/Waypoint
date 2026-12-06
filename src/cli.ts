@@ -1,4 +1,5 @@
 import { parseArgs } from 'node:util';
+import { isCloudWorkspace } from './core/config/app-config.js';
 import { PipelineError } from './core/utils/errors.js';
 import { COMMAND_TARGETS, type Command } from './core/pipeline/transitions.js';
 import type { PipelineService } from './core/service/pipeline-service.js';
@@ -197,8 +198,11 @@ async function run(argv: string[], loadService: () => PipelineService): Promise<
 		}
 		for (const workspace of workspaces) {
 			const marker = workspace.name === selected ? '*' : ' ';
+			const location = isCloudWorkspace(workspace)
+				? `${workspace.cloudUrl} (${workspace.remoteWorkspaceId})`
+				: workspace.path;
 			const description = workspace.description ? `  - ${workspace.description}` : '';
-			console.log(`${marker} ${workspace.name}  ${workspace.path}${description}`);
+			console.log(`${marker} ${workspace.name}  ${location}${description}`);
 		}
 		return 0;
 	}

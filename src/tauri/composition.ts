@@ -1,6 +1,8 @@
-import { AppConfigStore } from '../core/config/app-config.js';
+import { AppConfigStore, isCloudWorkspace } from '../core/config/app-config.js';
 import { WorkspaceRegistry } from '../core/config/workspace-config.js';
+import { CloudConnectionManager } from '../core/cloud/CloudConnectionManager.js';
 import { DataAccessApi } from '../core/files/DataAccessApi.js';
+import { RoutingDataAccessLayer } from '../core/files/RoutingDataAccessLayer.js';
 import { createDefaultPipelineService } from '../core/service/default.js';
 import type { PipelineService } from '../core/service/pipeline-service.js';
 import { EnvCredentialStore } from './env/env.js';
@@ -17,6 +19,7 @@ import { appDataDir } from '@tauri-apps/api/path';
 export interface TauriApp {
 	app: App;
 	service: PipelineService;
+	cloud: CloudConnectionManager;
 	speech: undefined;
 	// speech: SpeechEngine | undefined;
 }
@@ -26,13 +29,21 @@ export async function createTauriApp(): Promise<TauriApp> {
 	const credentials = new EnvCredentialStore();
 	const settings = new TauriSettingsStore(appRoot);
 	const config = new AppConfigStore(settings, credentials);
-	const dal = new DataAccessApi({
+	const localDal = new DataAccessApi({
 		appRoot,
 		fs: new TauriFileSystem(appRoot),
 		folderInspector: new TauriFolderInspector(appRoot),
-		getAppSettings: () => config.get()
+		getAppSettings: () => config.get(),
 	});
-	const workspaces = new WorkspaceRegistry(config, dal);
+	const cloud = new CloudConnectionManager({ credentials });
+	const dal = new RoutingDataAccessLayer({
+		localDal,
+		getAppSettings: () => config.get(),
+		getRemoteDal: (workspaceId, wsConfig) => cloud.getRemoteDal(workspaceId, wsConfig),
+	});
+	const workspaces = new WorkspaceRegistry(config, dal, (wsConfig) =>
+		cloud.provisionAndConnect(wsConfig.name, wsConfig),
+	);
 	// const speech = createSpeech(`${appRoot}/models`, () => config.getVoiceSettings());
 	const service = createDefaultPipelineService({
 		dal,
@@ -43,9 +54,19 @@ export async function createTauriApp(): Promise<TauriApp> {
 	});
 	const adm = new AppDataManager(dal);
 	const app = new App(adm);
+
+	// Connect any configured cloud workspaces in the background without blocking startup
+	const currentConfig = await config.get();
+	for (const [id, ws] of Object.entries(currentConfig.workspaces)) {
+		if (isCloudWorkspace(ws)) {
+			cloud.connect(id, ws).catch(() => {});
+		}
+	}
+
 	return {
 		app,
 		service,
+		cloud,
 		speech: undefined,
 	};
 }

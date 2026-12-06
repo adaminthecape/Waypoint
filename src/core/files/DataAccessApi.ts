@@ -2,7 +2,7 @@ import { errorCode, PipelineError } from '../utils/errors.js';
 import { parseJson } from '../utils/json.js';
 import type { DirEntry, FileSystemInterface, FolderInspector, FolderLocation } from '../ports.js';
 import { DataAccessLayer, FileSystemPath } from '../../types.js';
-import type { AppConfig, WorkspaceConfig } from '../config/app-config.js';
+import { isCloudWorkspace, type AppConfig, type WorkspaceConfig } from '../config/app-config.js';
 
 type DataAccessApiOpts = {
 	appRoot: string;
@@ -127,6 +127,12 @@ export class DataAccessApi implements DataAccessLayer {
 			}
 			// workspace might be in any folder on the disk, stored in app settings as 'path'
 			const ws = await this.getWorkspaceSettings(workspace);
+			if (isCloudWorkspace(ws)) {
+				throw new PipelineError(
+					`Local DataAccessApi cannot resolve cloud workspace: ${workspace}`,
+					'invalid',
+				);
+			}
 			if (!ws?.path) {
 				throw new PipelineError(`Workspace path not found in app settings: ${workspace}`, 'not_found');
 			}

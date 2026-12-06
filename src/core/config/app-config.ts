@@ -22,11 +22,26 @@ import type { CredentialStore, SettingsStore } from '../ports.js';
  * here: an integration names the credential it uses, and the CredentialStore resolves it.
  */
 
-export const workspaceConfigSchema = z.strictObject({
+export const localWorkspaceConfigSchema = z.strictObject({
+	type: z.literal('local').optional(),
 	name: z.string().min(1),
 	path: z.string().min(1),
 	description: z.string().min(1).optional(),
 });
+
+export const cloudWorkspaceConfigSchema = z.strictObject({
+	type: z.literal('cloud'),
+	name: z.string().min(1),
+	cloudUrl: z.string().min(1),
+	remoteWorkspaceId: z.string().min(1),
+	credential_ref: z.string().min(1),
+	description: z.string().min(1).optional(),
+});
+
+export const workspaceConfigSchema = z.union([
+	localWorkspaceConfigSchema,
+	cloudWorkspaceConfigSchema,
+]);
 
 const runnerSchema = z
 	.strictObject({
@@ -105,7 +120,13 @@ export interface VoiceSettings {
 	speaker: VoiceName;
 	speed: number;
 }
+export type LocalWorkspaceConfig = z.infer<typeof localWorkspaceConfigSchema>;
+export type CloudWorkspaceConfig = z.infer<typeof cloudWorkspaceConfigSchema>;
 export type WorkspaceConfig = z.infer<typeof workspaceConfigSchema>;
+
+export function isCloudWorkspace(ws: WorkspaceConfig): ws is CloudWorkspaceConfig {
+	return ws.type === 'cloud';
+}
 
 const DEFAULT_PROVIDER = 'ollama';
 const DEFAULT_MODEL = 'gemma4:e2b';
