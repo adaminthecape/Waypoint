@@ -22,7 +22,9 @@
 		"tauri:dev": "npm run tauri dev --workspace=frontend",
 		"vue-dev": "npm run build",
 		"gui:dev": "node scripts/tauri-cli.mjs dev",
-		"gui:build": "node scripts/tauri-cli.mjs build"
+		"gui:build": "node scripts/tauri-cli.mjs build",
+		"android:build:debug": "npm run tauri android build -- --debug --target aarch64",
+		"android:build:release": "npm run tauri android build -- --target aarch64"
 	},
 	"dependencies": {
 		"@tailwindcss/vite": "^4.3.5",
