@@ -22,6 +22,10 @@ withDefaults(
 	background: var(--bg);
 	color: var(--text);
 	text-align: left;
+	/* Add a glass effect */
+	backdrop-filter: blur(10px);
+	background: rgba(255, 255, 255, 0.05);
+	box-shadow: 0 4px 30px rgba(0, 0, 0, 0.1);
 }
 
 .pad-sm {

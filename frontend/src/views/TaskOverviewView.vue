@@ -140,10 +140,15 @@ async function handleConfirmClearChat(): Promise<void> {
 	confirmClearChatOpen.value = false;
 	await clearChatHistory();
 }
+
+function formatDate(dateString: string): string {
+	const date = new Date(dateString);
+	return date.toLocaleString();
+}
 </script>
 
 <template>
-	<main class="task-overview-page">
+	<main class="task-overview-page" :class="{ 'fill-viewport': activeTab === 'chat' && !loading && !!task }">
 		<header class="task-header">
 			<div class="heading-group">
 				<div class="title-row">
@@ -153,7 +158,7 @@ async function handleConfirmClearChat(): Promise<void> {
 				<div class="meta-row">
 					<code v-if="workspaceId && categoryId">{{ workspaceId }} / {{ categoryId }} / {{ taskId }}</code>
 					<span v-if="task?.metadata?.created_at" class="created-at">
-						Created {{ task.metadata.created_at }}
+						| Created {{ formatDate(task.metadata.created_at) }}
 					</span>
 				</div>
 			</div>
@@ -226,6 +231,7 @@ async function handleConfirmClearChat(): Promise<void> {
 							:stages="task.stages"
 							:current-stage="task.stage"
 							:allowed-targets="task.allowedTransitions"
+							:stage-colors="task.stageColors"
 							:busy="transitioning"
 							@transition="handleTransition"
 						/>
@@ -253,8 +259,8 @@ async function handleConfirmClearChat(): Promise<void> {
 				</UiCard>
 			</section>
 
-			<section v-else-if="activeTab === 'chat'" class="task-section-panel" aria-label="Task AI chat">
-				<UiCard padding="sm">
+			<section v-else-if="activeTab === 'chat'" class="task-section-panel chat-section-panel" aria-label="Task AI chat">
+				<UiCard padding="sm" class="chat-card">
 					<ChatPanel
 						:messages="chatMessages"
 						:loading="chatLoading"
@@ -262,6 +268,7 @@ async function handleConfirmClearChat(): Promise<void> {
 						:clearing="chatClearing"
 						:error="chatError"
 						voice
+						fill-height
 						title="Task Assistant"
 						placeholder="Message the task assistant..."
 						@send="handleSendChat"
@@ -295,6 +302,12 @@ async function handleConfirmClearChat(): Promise<void> {
 	gap: var(--space-md);
 	box-sizing: border-box;
 	text-align: left;
+}
+
+.task-overview-page.fill-viewport {
+	height: 100svh;
+	padding-bottom: var(--space-md);
+	overflow: hidden;
 }
 
 .task-header {
@@ -403,6 +416,14 @@ async function handleConfirmClearChat(): Promise<void> {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-md);
+}
+
+.chat-section-panel,
+.chat-card {
+	flex: 1;
+	min-height: 0;
+	display: flex;
+	flex-direction: column;
 }
 
 .stage-bar-row {

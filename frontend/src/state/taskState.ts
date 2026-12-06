@@ -12,6 +12,7 @@ export interface LoadedTask {
 	stage: Stage;
 	stages: readonly Stage[];
 	allowedTransitions: readonly Stage[];
+	stageColors: Readonly<Record<string, string>>;
 	title: string;
 	text: string;
 	checklist: ChecklistEntry[];
@@ -73,6 +74,7 @@ export async function loadTask(
 			stage: ref.stage,
 			stages,
 			allowedTransitions,
+			stageColors: { ...(categoryMeta?.stageColors ?? {}) },
 			title: doc.extractHeadingTitle(),
 			text: doc.getText(),
 			checklist: doc.getChecklistEntries(),

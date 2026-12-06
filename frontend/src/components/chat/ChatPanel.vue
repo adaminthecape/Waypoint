@@ -18,6 +18,7 @@ withDefaults(
 		placeholder?: string;
 		emptyText?: string;
 		voice?: boolean;
+		fillHeight?: boolean;
 	}>(),
 	{
 		loading: false,
@@ -29,6 +30,7 @@ withDefaults(
 		placeholder: undefined,
 		emptyText: undefined,
 		voice: false,
+		fillHeight: false,
 	},
 );
 
@@ -57,7 +59,7 @@ const emit = defineEmits<{
 
 		<ErrorBanner :message="error" />
 
-		<ChatMessageList :messages="messages" :loading="loading" :empty-text="emptyText" />
+		<ChatMessageList :messages="messages" :loading="loading" :empty-text="emptyText" :fill-height="fillHeight" />
 
 		<ChatComposer
 			:disabled="loading || clearing"
@@ -74,6 +76,8 @@ const emit = defineEmits<{
 	display: flex;
 	flex-direction: column;
 	gap: 0.65rem;
+	flex: 1;
+	min-height: 0;
 }
 
 .chat-panel-header {

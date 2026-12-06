@@ -1,16 +1,17 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Stage } from '@core/pipeline/utils.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 
 const props = withDefaults(
 	defineProps<{
 		stages: readonly Stage[];
 		currentStage: Stage;
 		allowedTargets: readonly Stage[];
+		stageColors?: Readonly<Record<string, string>>;
 		busy?: boolean;
 	}>(),
 	{
+		stageColors: () => ({}),
 		busy: false,
 	},
 );
@@ -27,6 +28,11 @@ function isCurrent(stage: Stage): boolean {
 
 function isAllowed(stage: Stage): boolean {
 	return allowedSet.value.has(stage);
+}
+
+function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
+	const color = props.stageColors?.[stage];
+	return color ? { backgroundColor: color } : undefined;
 }
 
 function getStageTitle(stage: Stage): string {
@@ -65,15 +71,12 @@ function handleClick(stage: Stage): void {
 				:title="getStageTitle(stage)"
 				@click="handleClick(stage)"
 			>
-				<AppIcon v-if="isCurrent(stage)" name="check" />
+				<span v-if="stageColors?.[stage]" class="stage-dot" :style="getStageDotStyle(stage)" />
 				<span>{{ stage }}</span>
 			</button>
 		</div>
 
 		<p v-if="busy" class="transition-note">Moving task...</p>
-		<!-- <p v-else-if="isTerminal" class="transition-note">
-			Terminal stage — no transitions available from <code>{{ currentStage }}</code>.
-		</p> -->
 	</div>
 </template>
 
@@ -89,40 +92,43 @@ function handleClick(stage: Stage): void {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
-	gap: var(--space-xs);
+	gap: 0.3rem;
 }
 
 .stage-btn {
 	display: inline-flex;
 	align-items: center;
 	gap: 0.3rem;
-	min-height: 1.75rem;
-	padding: 0.15rem var(--space-sm);
-	border-radius: var(--radius-pill);
+	padding: 0.25rem 0.55rem;
+	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	background: var(--bg);
-	color: var(--text);
+	color: var(--text-h);
 	font: inherit;
-	font-size: 0.82rem;
-	font-weight: 500;
-	line-height: 1.2;
+	font-size: 0.8rem;
+	line-height: 1.25;
 	transition: border-color 0.15s ease, background-color 0.15s ease;
 }
 
+.stage-dot {
+	width: 0.5rem;
+	height: 0.5rem;
+	border-radius: var(--radius-pill);
+	flex-shrink: 0;
+}
+
 .stage-btn.allowed {
-	color: var(--text-h);
 	cursor: pointer;
 }
 
 .stage-btn.allowed:hover:not(:disabled) {
 	border-color: var(--accent-border);
-	background: var(--accent-bg);
 }
 
 .stage-btn.current {
 	border-color: var(--accent);
 	background: var(--accent-bg);
-	color: var(--text-h);
+	font-weight: 500;
 	cursor: default;
 }
 
@@ -137,7 +143,7 @@ function handleClick(stage: Stage): void {
 
 .transition-note {
 	margin: 0;
-	font-size: 0.85rem;
+	font-size: 0.8rem;
 	opacity: 0.8;
 }
 </style>
