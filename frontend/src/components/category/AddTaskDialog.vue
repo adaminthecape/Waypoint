@@ -1,8 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
-import VoiceDictationBar from '@/components/speech/VoiceDictationBar.vue';
-import { useSttState } from '@/state/sttState.js';
+import VoiceTextInput from '@/components/speech/VoiceTextInput.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -30,60 +29,21 @@ const emit = defineEmits<{
 const selectedCategory = ref('');
 const content = ref('');
 const openAfterCreate = ref(false);
-const contentInputRef = ref<HTMLTextAreaElement | null>(null);
-const pendingTranscript = ref('');
-
-const {
-	state: sttState,
-	loadSttSettings,
-	startRecording,
-	stopAndTranscribe,
-	cancelRecording,
-} = useSttState();
+const contentInputRef = ref<InstanceType<typeof VoiceTextInput> | null>(null);
 
 watch(
 	() => props.open,
 	async (isOpen) => {
 		if (!isOpen) {
-			cancelRecording();
-			pendingTranscript.value = '';
 			return;
 		}
 		selectedCategory.value = props.categories?.[0]?.id ?? '';
 		content.value = props.starterContent ?? '';
 		openAfterCreate.value = false;
-		pendingTranscript.value = '';
-		void loadSttSettings();
 		await nextTick();
 		contentInputRef.value?.focus();
 	},
 );
-
-async function handleToggleRecord(): Promise<void> {
-	if (sttState.phase === 'recording') {
-		const text = await stopAndTranscribe();
-		if (text !== null) {
-			pendingTranscript.value = text;
-		}
-	} else if (sttState.phase === 'idle') {
-		pendingTranscript.value = '';
-		await startRecording();
-	}
-}
-
-function handleAcceptTranscript(text: string): void {
-	const trimmed = text.trim();
-	if (trimmed) {
-		content.value = content.value.trim() ? `${content.value.trimEnd()}\n${trimmed}` : trimmed;
-	}
-	pendingTranscript.value = '';
-	contentInputRef.value?.focus();
-}
-
-async function handleRedoTranscript(): Promise<void> {
-	pendingTranscript.value = '';
-	await startRecording();
-}
 
 function handleSubmit(): void {
 	if (props.loading) {
@@ -109,7 +69,6 @@ onMounted(() => {
 
 onUnmounted(() => {
 	window.removeEventListener('keydown', handleKeydown);
-	cancelRecording();
 });
 </script>
 
@@ -146,27 +105,15 @@ onUnmounted(() => {
 							</option>
 						</select>
 					</label>
-					<VoiceDictationBar
-						v-if="sttState.speechEnabled"
-						:phase="sttState.phase"
-						:transcript="pendingTranscript"
+					<VoiceTextInput
+						ref="contentInputRef"
+						v-model="content"
+						label="Content (optional)"
+						:rows="6"
+						placeholder="Markdown notes or initial task details (leave blank to use only the category template)"
 						:disabled="loading"
-						:error="sttState.error"
-						@toggle-record="handleToggleRecord"
-						@accept="handleAcceptTranscript"
-						@redo="handleRedoTranscript"
+						voice
 					/>
-
-					<label class="field">
-						<span>Content (optional)</span>
-						<textarea
-							ref="contentInputRef"
-							v-model="content"
-							rows="6"
-							placeholder="Markdown notes or initial task details (leave blank to use only the category template)"
-							:disabled="loading"
-						/>
-					</label>
 
 					<label class="checkbox-field">
 						<input v-model="openAfterCreate" type="checkbox" :disabled="loading" />

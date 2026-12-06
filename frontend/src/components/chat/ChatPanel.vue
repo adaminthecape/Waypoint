@@ -1,12 +1,10 @@
 <script setup lang="ts">
-import { ref, type DeepReadonly } from 'vue';
+import type { DeepReadonly } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import ChatComposer from '@/components/chat/ChatComposer.vue';
 import ChatMessageList from '@/components/chat/ChatMessageList.vue';
-import VoiceDictationBar from '@/components/speech/VoiceDictationBar.vue';
 import type { ChatMessageItem } from '@/state/chatState.js';
-import type { SttPhase } from '@/state/sttState.js';
 
 withDefaults(
 	defineProps<{
@@ -19,10 +17,7 @@ withDefaults(
 		showHeader?: boolean;
 		placeholder?: string;
 		emptyText?: string;
-		speechEnabled?: boolean;
-		sttPhase?: SttPhase;
-		sttTranscript?: string;
-		sttError?: string | null;
+		voice?: boolean;
 	}>(),
 	{
 		loading: false,
@@ -33,27 +28,14 @@ withDefaults(
 		showHeader: true,
 		placeholder: undefined,
 		emptyText: undefined,
-		speechEnabled: false,
-		sttPhase: 'idle',
-		sttTranscript: '',
-		sttError: null,
+		voice: false,
 	},
 );
 
 const emit = defineEmits<{
 	send: [message: string];
 	clear: [];
-	'toggle-record': [];
-	'accept-transcript': [];
-	'redo-transcript': [];
 }>();
-
-const composerRef = ref<InstanceType<typeof ChatComposer> | null>(null);
-
-function handleAcceptTranscript(text: string): void {
-	composerRef.value?.appendText(text);
-	emit('accept-transcript');
-}
 </script>
 
 <template>
@@ -77,19 +59,13 @@ function handleAcceptTranscript(text: string): void {
 
 		<ChatMessageList :messages="messages" :loading="loading" :empty-text="emptyText" />
 
-		<VoiceDictationBar
-			v-if="speechEnabled"
-			:phase="sttPhase"
-			:transcript="sttTranscript"
-			:disabled="loading || sending || clearing"
-			:error="sttError"
-			placeholder="Dictate a chat message"
-			@toggle-record="emit('toggle-record')"
-			@accept="handleAcceptTranscript"
-			@redo="emit('redo-transcript')"
+		<ChatComposer
+			:disabled="loading || clearing"
+			:sending="sending"
+			:placeholder="placeholder"
+			:voice="voice"
+			@send="emit('send', $event)"
 		/>
-
-		<ChatComposer ref="composerRef" :disabled="loading || clearing" :sending="sending" :placeholder="placeholder" @send="emit('send', $event)" />
 	</div>
 </template>
 

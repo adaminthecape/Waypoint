@@ -1,17 +1,20 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import VoiceTextInput from '@/components/speech/VoiceTextInput.vue';
 
 const props = withDefaults(
 	defineProps<{
 		disabled?: boolean;
 		sending?: boolean;
 		placeholder?: string;
+		voice?: boolean;
 	}>(),
 	{
 		disabled: false,
 		sending: false,
 		placeholder: 'Ask the assistant or request a change...',
+		voice: false,
 	},
 );
 
@@ -20,18 +23,7 @@ const emit = defineEmits<{
 }>();
 
 const draft = ref('');
-const inputRef = ref<HTMLTextAreaElement | null>(null);
 const canSend = computed(() => !props.disabled && !props.sending && draft.value.trim().length > 0);
-
-function appendText(text: string): void {
-	const trimmed = text.trim();
-	if (trimmed) {
-		draft.value = draft.value.trim() ? `${draft.value.trimEnd()}\n${trimmed}` : trimmed;
-	}
-	inputRef.value?.focus();
-}
-
-defineExpose({ appendText });
 
 function handleSubmit(): void {
 	if (!canSend.value) {
@@ -52,13 +44,13 @@ function handleKeydown(event: KeyboardEvent): void {
 
 <template>
 	<form class="chat-composer" @submit.prevent="handleSubmit">
-		<textarea
-			ref="inputRef"
+		<VoiceTextInput
 			v-model="draft"
-			class="composer-input"
-			rows="2"
+			class="composer-input-wrap"
+			:rows="2"
 			:placeholder="placeholder"
 			:disabled="disabled || sending"
+			:voice="voice"
 			aria-label="Chat message"
 			@keydown="handleKeydown"
 		/>
@@ -81,30 +73,14 @@ function handleKeydown(event: KeyboardEvent): void {
 	gap: 0.5rem;
 }
 
-.composer-input {
+.composer-input-wrap {
 	flex: 1;
+	min-width: 0;
+}
+
+.composer-input-wrap :deep(.voice-textarea) {
 	min-height: 2.6rem;
 	max-height: 140px;
-	resize: vertical;
-	padding: 0.5rem 0.7rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.9rem;
-	line-height: 1.4;
-	box-sizing: border-box;
-}
-
-.composer-input:focus {
-	outline: none;
-	border-color: var(--accent-border);
-}
-
-.composer-input:disabled {
-	opacity: 0.65;
-	cursor: not-allowed;
 }
 
 .composer-send {
