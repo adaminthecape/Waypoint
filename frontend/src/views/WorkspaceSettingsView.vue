@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
+import { isCloudWorkspace } from '@core/config/app-config.js';
 import type { WorkspaceConfig } from '@core/config/app-config.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import WorkspaceSettings from '@/components/settings/WorkspaceSettings.vue';
@@ -89,7 +90,7 @@ async function handleSelect(): Promise<void> {
 }
 
 async function handleOpenFolder(): Promise<void> {
-	if (!targetWorkspace.value) {
+	if (!targetWorkspace.value || isCloudWorkspace(targetWorkspace.value)) {
 		return;
 	}
 	folderError.value = null;

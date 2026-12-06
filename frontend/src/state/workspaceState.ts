@@ -1,6 +1,13 @@
 import { computed, ref, readonly } from 'vue';
-import type { AppConfig, WorkspaceConfig } from '@core/config/app-config.js';
-import { getCoreApp } from '@/services/tauriApp.js';
+import {
+	isCloudWorkspace,
+	type AppConfig,
+	type CloudWorkspaceConfig,
+	type LocalWorkspaceConfig,
+	type WorkspaceConfig,
+} from '@core/config/app-config.js';
+import { deleteSecret, setSecret } from '@tauri/env/env.js';
+import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
 	ensureSettingsLoaded,
@@ -9,10 +16,27 @@ import {
 } from '@/state/settingsState.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 
-export interface NewWorkspaceInput extends WorkspaceConfig {
+export interface NewLocalWorkspaceInput {
+	type?: 'local';
 	id: string;
+	name: string;
+	path: string;
+	description?: string;
 	select?: boolean;
 }
+
+export interface NewCloudWorkspaceInput {
+	type: 'cloud';
+	id: string;
+	name: string;
+	cloudUrl: string;
+	remoteWorkspaceId?: string;
+	serverKey: string;
+	description?: string;
+	select?: boolean;
+}
+
+export type NewWorkspaceInput = NewLocalWorkspaceInput | NewCloudWorkspaceInput;
 
 const activeWorkspaceId = ref<string | null>(null);
 const runner = createAsyncRunner();
@@ -58,17 +82,11 @@ export async function selectWorkspace(wid: string): Promise<boolean> {
 	return ok ?? false;
 }
 
-/** Adds a workspace to app settings and optionally selects it. */
+/** Adds a local or cloud workspace to app settings and optionally selects it. */
 export async function addWorkspace(input: NewWorkspaceInput): Promise<boolean> {
 	const id = input.id.trim();
 	const name = input.name.trim();
-	const path = input.path.trim();
 	const description = input.description?.trim();
-
-	if (!id || !name || !path) {
-		runner.setError('Workspace ID, name, and folder path are required.');
-		return false;
-	}
 
 	const { settings } = useSettingsState();
 	const current = settings.value ?? emptyAppConfig();
@@ -78,6 +96,63 @@ export async function addWorkspace(input: NewWorkspaceInput): Promise<boolean> {
 	}
 
 	const shouldSelect = input.select ?? !activeWorkspaceId.value;
+
+	if (input.type === 'cloud') {
+		const cloudUrl = input.cloudUrl.trim().replace(/\/+$/, '');
+		const remoteWorkspaceId = (input.remoteWorkspaceId ?? id).trim();
+		const serverKey = input.serverKey;
+		if (!id || !name || !cloudUrl || !remoteWorkspaceId || !serverKey) {
+			runner.setError('Workspace ID, name, server URL, remote ID, and server key are required.');
+			return false;
+		}
+		const credential_ref = `CLOUD_WS_${id.replace(/[^a-zA-Z0-9_]/g, '_').toUpperCase()}_TOKEN`;
+		const cloudConfig: CloudWorkspaceConfig = {
+			type: 'cloud',
+			name,
+			cloudUrl,
+			remoteWorkspaceId,
+			credential_ref,
+			...(description ? { description } : {}),
+		};
+		const updated: AppConfig = {
+			...current,
+			workspaces: {
+				...current.workspaces,
+				[id]: cloudConfig,
+			},
+			selected_workspace: shouldSelect ? id : current.selected_workspace,
+		};
+
+		const ok = await runner.run(async () => {
+			const { cloud } = await getTauriApp();
+			const token = await cloud.loginAndProvision(cloudUrl, remoteWorkspaceId, serverKey);
+			await setSecret(credential_ref, token);
+			try {
+				const saved = await saveAppSettings(updated);
+				if (!saved) {
+					await deleteSecret(credential_ref).catch(() => {});
+					return false;
+				}
+				await cloud.connect(id, cloudConfig);
+			} catch (err) {
+				await saveAppSettings(current).catch(() => {});
+				await deleteSecret(credential_ref).catch(() => {});
+				throw err;
+			}
+			if (shouldSelect) {
+				activeWorkspaceId.value = id;
+			}
+			return true;
+		});
+		return ok ?? false;
+	}
+
+	const path = input.path.trim();
+	if (!id || !name || !path) {
+		runner.setError('Workspace ID, name, and folder path are required.');
+		return false;
+	}
+
 	const updated: AppConfig = {
 		...current,
 		workspaces: {
@@ -125,20 +200,40 @@ export async function updateWorkspace(
 
 	const existing = current.workspaces[wid];
 	const name = (patch.name ?? existing.name).trim();
-	const path = (patch.path ?? existing.path).trim();
 	const rawDescription = patch.description !== undefined ? patch.description : existing.description;
 	const description = rawDescription?.trim();
 
-	if (!name || !path) {
-		runner.setError('Workspace name and folder path are required.');
-		return false;
+	let updatedWorkspace: WorkspaceConfig;
+	if (isCloudWorkspace(existing)) {
+		const cloudPatch = patch as Partial<CloudWorkspaceConfig>;
+		const cloudUrl = (cloudPatch.cloudUrl ?? existing.cloudUrl).trim().replace(/\/+$/, '');
+		const remoteWorkspaceId = (cloudPatch.remoteWorkspaceId ?? existing.remoteWorkspaceId).trim();
+		if (!name || !cloudUrl || !remoteWorkspaceId) {
+			runner.setError('Workspace name, server URL, and remote workspace ID are required.');
+			return false;
+		}
+		updatedWorkspace = {
+			type: 'cloud',
+			name,
+			cloudUrl,
+			remoteWorkspaceId,
+			credential_ref: existing.credential_ref,
+			...(description ? { description } : {}),
+		};
+	} else {
+		const localExisting = existing as LocalWorkspaceConfig;
+		const localPatch = patch as Partial<LocalWorkspaceConfig>;
+		const path = (localPatch.path ?? localExisting.path).trim();
+		if (!name || !path) {
+			runner.setError('Workspace name and folder path are required.');
+			return false;
+		}
+		updatedWorkspace = {
+			name,
+			path,
+			...(description ? { description } : {}),
+		};
 	}
-
-	const updatedWorkspace: WorkspaceConfig = {
-		name,
-		path,
-		...(description ? { description } : {}),
-	};
 
 	return saveAppSettings({
 		...current,
@@ -153,7 +248,8 @@ export async function updateWorkspace(
 export async function removeWorkspace(wid: string): Promise<boolean> {
 	const { settings } = useSettingsState();
 	const current = settings.value;
-	if (!current || !current.workspaces[wid]) {
+	const existing = current?.workspaces?.[wid];
+	if (!current || !existing) {
 		return false;
 	}
 
@@ -168,6 +264,15 @@ export async function removeWorkspace(wid: string): Promise<boolean> {
 	});
 	if (saved) {
 		activeWorkspaceId.value = nextActive;
+		if (isCloudWorkspace(existing)) {
+			try {
+				const { cloud } = await getTauriApp();
+				cloud.disconnect(wid);
+			} catch {
+				// Ignore if not initialized
+			}
+			await deleteSecret(existing.credential_ref).catch(() => {});
+		}
 	}
 	return saved;
 }

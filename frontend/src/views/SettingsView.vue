@@ -25,6 +25,7 @@ import {
 import { useNavigationState } from '@/state/navigationState.js';
 import { useSttState } from '@/state/sttState.js';
 import { useThemeState } from '@/state/themeState.js';
+import { useCloudState } from '@/state/cloudState.js';
 
 const emit = defineEmits<{
 	back: [];
@@ -47,6 +48,7 @@ const {
 } = useAppState();
 
 const { openWorkspaceSettings, navigateTo } = useNavigationState();
+const { cloudStates, reconnectCloudWorkspace } = useCloudState();
 
 const {
 	state: sttState,
@@ -100,6 +102,10 @@ async function handleSelectWorkspace(id: string): Promise<void> {
 
 async function handleRemoveWorkspace(id: string): Promise<void> {
 	await removeWorkspace(id);
+}
+
+async function handleReconnectWorkspace(id: string): Promise<void> {
+	await reconnectCloudWorkspace(id);
 }
 
 async function handleSelectIntegration(id: string): Promise<void> {
@@ -186,10 +192,12 @@ function handleToggleSttRecord(): void {
 				v-if="activeCategory === 'workspaces'"
 				:workspaces="state.settings?.workspaces ?? {}"
 				:active-workspace-id="state.activeWorkspaceId"
+				:cloud-states="cloudStates"
 				:loading="state.loading"
 				@select="handleSelectWorkspace"
 				@configure="openWorkspaceSettings"
 				@remove="handleRemoveWorkspace"
+				@reconnect="handleReconnectWorkspace"
 				@add="handleAddWorkspace"
 			/>
 

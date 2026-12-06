@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js';
 import type { WorkspaceConfig } from '@core/config/app-config.js';
-import type { NewWorkspaceInput } from '@/state/appState.js';
+import type { NewWorkspaceInput } from '@/state/workspaceState.js';
 import WorkspaceList from '@/components/settings/WorkspaceList.vue';
 import AddWorkspaceForm from '@/components/settings/AddWorkspaceForm.vue';
 
 defineProps<{
 	workspaces: Record<string, WorkspaceConfig>;
 	activeWorkspaceId: string | null;
+	cloudStates?: Record<string, CloudConnectionState>;
 	loading: boolean;
 }>();
 
@@ -14,6 +16,7 @@ const emit = defineEmits<{
 	select: [id: string];
 	configure: [id: string];
 	remove: [id: string];
+	reconnect: [id: string];
 	add: [payload: NewWorkspaceInput];
 }>();
 </script>
@@ -23,10 +26,12 @@ const emit = defineEmits<{
 		<WorkspaceList
 			:workspaces="workspaces"
 			:active-workspace-id="activeWorkspaceId"
+			:cloud-states="cloudStates"
 			:loading="loading"
 			@select="emit('select', $event)"
 			@configure="emit('configure', $event)"
 			@remove="emit('remove', $event)"
+			@reconnect="emit('reconnect', $event)"
 		/>
 
 		<AddWorkspaceForm :loading="loading" @submit="emit('add', $event)" />

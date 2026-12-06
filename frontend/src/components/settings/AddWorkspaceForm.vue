@@ -1,152 +1,195 @@
 <script setup lang="ts">
 import { ref } from 'vue';
+import type { NewWorkspaceInput } from '@/state/workspaceState.js';
+import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
+import UiCard from '@/components/ui/UiCard.vue';
+import UiHeading from '@/components/ui/UiHeading.vue';
+import UiInput from '@/components/ui/UiInput.vue';
 
 defineProps<{
 	loading: boolean;
 }>();
 
 const emit = defineEmits<{
-	submit: [
-		payload: {
-			id: string;
-			name: string;
-			path: string;
-			description?: string;
-			select: boolean;
-		},
-	];
+	submit: [payload: NewWorkspaceInput];
 }>();
 
+const mode = ref<'local' | 'cloud'>('local');
 const id = ref('');
 const name = ref('');
 const path = ref('');
+const cloudUrl = ref('');
+const remoteWorkspaceId = ref('');
+const serverKey = ref('');
 const description = ref('');
 const selectAfterAdd = ref(true);
 
 function handleSubmit(): void {
-	emit('submit', {
-		id: id.value,
-		name: name.value,
-		path: path.value,
-		description: description.value || undefined,
-		select: selectAfterAdd.value,
-	});
+	const trimmedDescription = description.value.trim() || undefined;
+	if (mode.value === 'cloud') {
+		emit('submit', {
+			type: 'cloud',
+			id: id.value,
+			name: name.value,
+			cloudUrl: cloudUrl.value,
+			remoteWorkspaceId: remoteWorkspaceId.value.trim() || id.value.trim(),
+			serverKey: serverKey.value,
+			description: trimmedDescription,
+			select: selectAfterAdd.value,
+		});
+		serverKey.value = '';
+	} else {
+		emit('submit', {
+			type: 'local',
+			id: id.value,
+			name: name.value,
+			path: path.value,
+			description: trimmedDescription,
+			select: selectAfterAdd.value,
+		});
+	}
 	id.value = '';
 	name.value = '';
 	path.value = '';
+	cloudUrl.value = '';
+	remoteWorkspaceId.value = '';
 	description.value = '';
 }
 </script>
 
 <template>
-	<section class="add-workspace" aria-labelledby="add-workspace-heading">
-		<h2 id="add-workspace-heading">Add Workspace</h2>
+	<UiCard padding="md">
+		<section class="add-workspace" aria-labelledby="add-workspace-heading">
+			<div class="header-row">
+				<UiHeading id="add-workspace-heading" :level="2">Add Workspace</UiHeading>
+				<div class="mode-toggle" role="group" aria-label="Workspace source">
+					<UiButton
+						size="sm"
+						:variant="mode === 'local' ? 'primary' : 'secondary'"
+						icon="folder"
+						:disabled="loading"
+						@click="mode = 'local'"
+					>
+						Local Folder
+					</UiButton>
+					<UiButton
+						size="sm"
+						:variant="mode === 'cloud' ? 'primary' : 'secondary'"
+						icon="cloud"
+						:disabled="loading"
+						@click="mode = 'cloud'"
+					>
+						Cloud Server
+					</UiButton>
+				</div>
+			</div>
 
-		<form class="form-grid" @submit.prevent="handleSubmit">
-			<label class="field">
-				<span>Workspace ID</span>
-				<input
+			<form class="form-grid" @submit.prevent="handleSubmit">
+				<UiInput
 					v-model="id"
-					type="text"
+					label="Workspace ID"
 					placeholder="e.g. personal"
 					required
 					:disabled="loading"
 				/>
-			</label>
 
-			<label class="field">
-				<span>Display Name</span>
-				<input
+				<UiInput
 					v-model="name"
-					type="text"
+					label="Display Name"
 					placeholder="e.g. Personal Notes"
 					required
 					:disabled="loading"
 				/>
-			</label>
 
-			<label class="field full-width">
-				<span>Folder Path</span>
-				<input
-					v-model="path"
-					type="text"
-					placeholder="e.g. D:\Notes\personal"
-					required
-					:disabled="loading"
-				/>
-			</label>
+				<template v-if="mode === 'local'">
+					<div class="full-width">
+						<UiInput
+							v-model="path"
+							label="Folder Path"
+							placeholder="e.g. D:\Notes\personal"
+							required
+							:disabled="loading"
+						/>
+					</div>
+				</template>
 
-			<label class="field full-width">
-				<span>Description (optional)</span>
-				<input
-					v-model="description"
-					type="text"
-					placeholder="Short description of this workspace"
-					:disabled="loading"
-				/>
-			</label>
+				<template v-else>
+					<UiInput
+						v-model="cloudUrl"
+						label="Server URL"
+						placeholder="e.g. http://192.168.1.50:3200"
+						required
+						:disabled="loading"
+					/>
+					<UiInput
+						v-model="remoteWorkspaceId"
+						label="Server Workspace ID (optional)"
+						placeholder="Defaults to Workspace ID"
+						:disabled="loading"
+					/>
+					<div class="full-width">
+						<UiInput
+							v-model="serverKey"
+							type="password"
+							label="Server Key"
+							placeholder="Shared LAN server key"
+							required
+							:disabled="loading"
+						/>
+					</div>
+				</template>
 
-			<label class="checkbox-field full-width">
-				<input v-model="selectAfterAdd" type="checkbox" :disabled="loading" />
-				<span>Select this workspace after adding</span>
-			</label>
+				<div class="full-width">
+					<UiInput
+						v-model="description"
+						label="Description (optional)"
+						placeholder="Short description of this workspace"
+						:disabled="loading"
+					/>
+				</div>
 
-			<div class="actions full-width">
-				<button type="submit" class="btn-primary" :disabled="loading">
-					{{ loading ? 'Saving...' : 'Add Workspace' }}
-				</button>
-			</div>
-		</form>
-	</section>
+				<label class="checkbox-field full-width">
+					<input v-model="selectAfterAdd" type="checkbox" :disabled="loading" />
+					<span>Select this workspace after adding</span>
+				</label>
+
+				<div class="actions full-width">
+					<UiButton type="submit" variant="primary" :loading="loading" :disabled="loading">
+						<AppIcon v-if="mode === 'cloud'" name="cloud" />
+						{{ mode === 'cloud' ? 'Connect & Add Cloud Workspace' : 'Add Workspace' }}
+					</UiButton>
+				</div>
+			</form>
+		</section>
+	</UiCard>
 </template>
 
 <style scoped>
 .add-workspace {
 	display: flex;
 	flex-direction: column;
-	gap: 0.75rem;
-	padding: 1rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
+	gap: var(--space-md);
 	text-align: left;
 }
 
-.add-workspace h2 {
-	margin: 0;
-	font-size: 1.1rem;
+.header-row {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
+}
+
+.mode-toggle {
+	display: flex;
+	gap: var(--space-xs);
 }
 
 .form-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-	gap: 0.85rem;
-}
-
-.field {
-	display: flex;
-	flex-direction: column;
-	gap: 0.3rem;
-	font-size: 0.85rem;
-}
-
-.field span {
-	color: var(--text-h);
-	font-weight: 500;
-}
-
-.field input {
-	padding: 0.45rem 0.65rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.9rem;
-}
-
-.field input:focus {
-	outline: 2px solid var(--accent);
-	outline-offset: 1px;
+	gap: var(--space-sm);
 }
 
 .full-width {
@@ -156,34 +199,14 @@ function handleSubmit(): void {
 .checkbox-field {
 	display: flex;
 	align-items: center;
-	gap: 0.5rem;
-	font-size: 0.85rem;
-	color: var(--text-h);
+	gap: var(--space-xs);
+	font-size: 0.9rem;
+	color: var(--text);
+	cursor: pointer;
 }
 
 .actions {
 	display: flex;
-	justify-content: flex-start;
-}
-
-.btn-primary {
-	padding: 0.5rem 1rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--accent-border);
-	background: var(--accent-bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.9rem;
-	font-weight: 500;
-	cursor: pointer;
-}
-
-.btn-primary:hover:not(:disabled) {
-	border-color: var(--accent);
-}
-
-.btn-primary:disabled {
-	opacity: 0.55;
-	cursor: default;
+	justify-content: flex-end;
 }
 </style>

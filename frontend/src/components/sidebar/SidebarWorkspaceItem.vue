@@ -1,14 +1,16 @@
 <script setup lang="ts">
-import type { WorkspaceConfig } from '@core/config/app-config.js';
+import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js';
+import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import SidebarCategoryItem from '@/components/sidebar/SidebarCategoryItem.vue';
 import { categoryKey } from '@/state/sidebarState.js';
 
-defineProps<{
+const props = defineProps<{
 	workspaceId: string;
 	workspace: WorkspaceConfig;
+	cloudState?: CloudConnectionState;
 	highlighted: boolean;
 	highlightedCategoryKey: string | null;
 	highlightedTaskKey: string | null;
@@ -23,10 +25,15 @@ defineProps<{
 const emit = defineEmits<{
 	toggle: [workspaceId: string];
 	selectWorkspace: [workspaceId: string];
+	reconnectWorkspace: [workspaceId: string];
 	toggleCategory: [workspaceId: string, categoryId: string];
 	selectCategory: [workspaceId: string, categoryId: string];
 	selectTask: [workspaceId: string, categoryId: string, taskId: string];
 }>();
+
+function isCloudOffline(): boolean {
+	return isCloudWorkspace(props.workspace) && props.cloudState?.status !== 'connected';
+}
 
 function catId(category: CategoryMetadata): string {
 	return category.name ?? category.title;
@@ -60,15 +67,38 @@ function highlightedTaskForCategory(
 			<button
 				type="button"
 				class="workspace-select"
+				:class="{ offline: isCloudOffline() }"
 				@click="emit('selectWorkspace', workspaceId)"
 			>
-				<AppIcon :name="expanded ? 'folder-open' : 'folder'" class="folder-icon" />
+				<AppIcon
+					:name="isCloudWorkspace(workspace) ? 'cloud' : expanded ? 'folder-open' : 'folder'"
+					class="folder-icon"
+				/>
 				<span class="workspace-name">{{ workspace.name }}</span>
+				<span
+					v-if="isCloudWorkspace(workspace)"
+					class="cloud-dot"
+					:class="cloudState?.status ?? 'disconnected'"
+					:title="`Cloud: ${cloudState?.status ?? 'disconnected'}`"
+				/>
 			</button>
 		</div>
 
 		<div v-if="expanded" class="workspace-children">
-			<p v-if="loading" class="sidebar-note">Loading categories...</p>
+			<div v-if="isCloudOffline()" class="sidebar-offline">
+				<span class="sidebar-note">
+					{{ cloudState?.status === 'connecting' ? 'Connecting...' : 'Cloud offline' }}
+				</span>
+				<button
+					v-if="cloudState?.status !== 'connecting'"
+					type="button"
+					class="reconnect-link"
+					@click="emit('reconnectWorkspace', workspaceId)"
+				>
+					Reconnect
+				</button>
+			</div>
+			<p v-else-if="loading" class="sidebar-note">Loading categories...</p>
 			<p v-else-if="categories.length === 0" class="sidebar-note">No categories</p>
 			<SidebarCategoryItem
 				v-for="cat in categories"
@@ -181,5 +211,46 @@ function highlightedTaskForCategory(
 	font-size: 0.8rem;
 	opacity: 0.75;
 	text-align: left;
+}
+
+.cloud-dot {
+	width: 0.45rem;
+	height: 0.45rem;
+	border-radius: 999px;
+	flex-shrink: 0;
+	margin-left: auto;
+	background: #9ca3af;
+}
+
+.cloud-dot.connected {
+	background: #22c55e;
+}
+
+.cloud-dot.connecting {
+	background: #f59e0b;
+}
+
+.cloud-dot.error {
+	background: #ef4444;
+}
+
+.workspace-select.offline {
+	opacity: 0.75;
+}
+
+.sidebar-offline {
+	display: flex;
+	align-items: center;
+	gap: 0.4rem;
+}
+
+.reconnect-link {
+	background: transparent;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	color: var(--accent);
+	font-size: 0.75rem;
+	padding: 0.1rem 0.4rem;
+	cursor: pointer;
 }
 </style>

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js';
 import type { Integration, WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
@@ -12,6 +13,7 @@ withDefaults(
 		open: boolean;
 		activeView: ActiveView;
 		workspaces: Record<string, WorkspaceConfig>;
+		cloudStates?: Record<string, CloudConnectionState>;
 		highlightedWorkspaceId: string | null;
 		highlightedCategoryKey: string | null;
 		highlightedTaskKey: string | null;
@@ -46,6 +48,7 @@ const emit = defineEmits<{
 	close: [];
 	toggleWorkspace: [workspaceId: string];
 	selectWorkspace: [workspaceId: string];
+	reconnectWorkspace: [workspaceId: string];
 	toggleCategory: [workspaceId: string, categoryId: string];
 	selectCategory: [workspaceId: string, categoryId: string];
 	selectTask: [workspaceId: string, categoryId: string, taskId: string];
@@ -89,6 +92,7 @@ const emit = defineEmits<{
 						:key="wid"
 						:workspace-id="String(wid)"
 						:workspace="ws"
+						:cloud-state="cloudStates?.[String(wid)]"
 						:highlighted="wid === highlightedWorkspaceId"
 						:highlighted-category-key="highlightedCategoryKey"
 						:highlighted-task-key="highlightedTaskKey"
@@ -100,6 +104,7 @@ const emit = defineEmits<{
 						:loading-categories="loadingCategories"
 						@toggle="(id) => emit('toggleWorkspace', id)"
 						@select-workspace="(id) => emit('selectWorkspace', id)"
+						@reconnect-workspace="(id) => emit('reconnectWorkspace', id)"
 						@toggle-category="(w, c) => emit('toggleCategory', w, c)"
 						@select-category="(w, c) => emit('selectCategory', w, c)"
 						@select-task="(w, c, t) => emit('selectTask', w, c, t)"

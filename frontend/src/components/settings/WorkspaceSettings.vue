@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { computed, ref, watch, type DeepReadonly } from 'vue';
-import type { WorkspaceConfig } from '@core/config/app-config.js';
+import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 
@@ -24,11 +24,23 @@ const emit = defineEmits<{
 
 const name = ref('');
 const path = ref('');
+const cloudUrl = ref('');
+const remoteWorkspaceId = ref('');
 const description = ref('');
+
+const isCloud = computed(() => Boolean(props.workspace && isCloudWorkspace(props.workspace)));
 
 function syncForm(ws: WorkspaceConfig | null): void {
 	name.value = ws?.name ?? '';
-	path.value = ws?.path ?? '';
+	if (ws && isCloudWorkspace(ws)) {
+		path.value = '';
+		cloudUrl.value = ws.cloudUrl;
+		remoteWorkspaceId.value = ws.remoteWorkspaceId;
+	} else {
+		path.value = ws?.path ?? '';
+		cloudUrl.value = '';
+		remoteWorkspaceId.value = '';
+	}
 	description.value = ws?.description ?? '';
 }
 
@@ -44,20 +56,45 @@ const isDirty = computed(() => {
 	if (!props.workspace) {
 		return false;
 	}
-	return (
+	const baseDirty =
 		name.value.trim() !== props.workspace.name ||
-		path.value.trim() !== props.workspace.path ||
-		description.value.trim() !== (props.workspace.description ?? '')
-	);
+		description.value.trim() !== (props.workspace.description ?? '');
+	if (isCloudWorkspace(props.workspace)) {
+		return (
+			baseDirty ||
+			cloudUrl.value.trim() !== props.workspace.cloudUrl ||
+			remoteWorkspaceId.value.trim() !== props.workspace.remoteWorkspaceId
+		);
+	}
+	return baseDirty || path.value.trim() !== props.workspace.path;
 });
 
-const isValid = computed(() => Boolean(name.value.trim() && path.value.trim()));
+const isValid = computed(() => {
+	if (!name.value.trim()) {
+		return false;
+	}
+	if (isCloud.value) {
+		return Boolean(cloudUrl.value.trim() && remoteWorkspaceId.value.trim());
+	}
+	return Boolean(path.value.trim());
+});
 
 function handleSubmit(): void {
-	if (!isValid.value) {
+	if (!isValid.value || !props.workspace) {
 		return;
 	}
 	const trimmedDescription = description.value.trim();
+	if (isCloudWorkspace(props.workspace)) {
+		emit('save', {
+			type: 'cloud',
+			name: name.value.trim(),
+			cloudUrl: cloudUrl.value.trim().replace(/\/+$/, ''),
+			remoteWorkspaceId: remoteWorkspaceId.value.trim(),
+			credential_ref: props.workspace.credential_ref,
+			...(trimmedDescription ? { description: trimmedDescription } : {}),
+		});
+		return;
+	}
 	emit('save', {
 		name: name.value.trim(),
 		path: path.value.trim(),
@@ -137,7 +174,29 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 						/>
 					</label>
 
-					<label class="field full-width">
+					<template v-if="isCloud">
+						<label class="field">
+							<span>Server URL</span>
+							<input
+								v-model="cloudUrl"
+								type="text"
+								placeholder="http://192.168.1.50:3200"
+								required
+								:disabled="loading || saving"
+							/>
+						</label>
+						<label class="field">
+							<span>Server Workspace ID</span>
+							<input
+								v-model="remoteWorkspaceId"
+								type="text"
+								placeholder="Remote workspace id"
+								required
+								:disabled="loading || saving"
+							/>
+						</label>
+					</template>
+					<label v-else class="field full-width">
 						<span>Folder Path</span>
 						<input
 							v-model="path"

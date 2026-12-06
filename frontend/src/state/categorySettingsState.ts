@@ -1,4 +1,5 @@
 import { computed, ref, readonly } from 'vue';
+import { isCloudWorkspace } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { StageAgent } from '@core/llm/types.js';
 import { getCoreApp } from '@/services/tauriApp.js';
@@ -276,8 +277,13 @@ export async function openCategoryFolder(wid: string, cid: string): Promise<bool
 		runner.setError(`Workspace "${wid}" not found.`);
 		return false;
 	}
+	if (ws.type === 'cloud') {
+		runner.setError('Cloud workspaces do not have a local folder.');
+		return false;
+	}
+	const wsPath = ws.path;
 	const ok = await runner.run(async () => {
-		await openFolderInPlatformExplorer(ws.path, cid);
+		await openFolderInPlatformExplorer(wsPath, cid);
 		return true;
 	});
 	return ok ?? false;

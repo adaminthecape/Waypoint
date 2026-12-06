@@ -1,9 +1,16 @@
 <script setup lang="ts">
-import type { WorkspaceConfig } from '@core/config/app-config.js';
+import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js';
+import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
+import AppIcon from '@/components/common/AppIcon.vue';
+import UiBadge from '@/components/ui/UiBadge.vue';
+import UiButton from '@/components/ui/UiButton.vue';
+import UiCard from '@/components/ui/UiCard.vue';
+import UiHeading from '@/components/ui/UiHeading.vue';
 
 defineProps<{
 	workspaces: Record<string, WorkspaceConfig>;
 	activeWorkspaceId: string | null;
+	cloudStates?: Record<string, CloudConnectionState>;
 	loading: boolean;
 }>();
 
@@ -11,80 +18,124 @@ const emit = defineEmits<{
 	select: [id: string];
 	configure: [id: string];
 	remove: [id: string];
+	reconnect: [id: string];
 }>();
+
+function statusLabel(state?: CloudConnectionState): string {
+	switch (state?.status) {
+		case 'connected':
+			return 'Connected';
+		case 'connecting':
+			return 'Connecting...';
+		case 'error':
+			return 'Error';
+		default:
+			return 'Disconnected';
+	}
+}
 </script>
 
 <template>
-	<section class="workspace-list" aria-labelledby="workspaces-heading">
-		<h2 id="workspaces-heading">Workspaces</h2>
+	<UiCard padding="md">
+		<section class="workspace-list" aria-labelledby="workspaces-heading">
+			<UiHeading id="workspaces-heading" :level="2">Workspaces</UiHeading>
 
-		<p v-if="Object.keys(workspaces).length === 0" class="empty-note">
-			No workspaces configured yet. Add one below to connect a folder.
-		</p>
+			<p v-if="Object.keys(workspaces).length === 0" class="empty-note">
+				No workspaces configured yet. Add one below to connect a folder or cloud server.
+			</p>
 
-		<ul v-else class="items">
-			<li
-				v-for="(ws, id) in workspaces"
-				:key="id"
-				class="workspace-item"
-				:class="{ active: id === activeWorkspaceId }"
-			>
-				<div class="workspace-info">
-					<div class="workspace-title">
-						<strong>{{ ws.name }}</strong>
-						<code>{{ id }}</code>
-						<span v-if="id === activeWorkspaceId" class="active-badge">Active</span>
+			<ul v-else class="items">
+				<li
+					v-for="(ws, id) in workspaces"
+					:key="id"
+					class="workspace-item"
+					:class="{ active: id === activeWorkspaceId }"
+				>
+					<div class="workspace-info">
+						<div class="workspace-title">
+							<AppIcon
+								:name="isCloudWorkspace(ws) ? 'cloud' : 'folder'"
+								class="source-icon"
+								:title="isCloudWorkspace(ws) ? 'Cloud workspace' : 'Local workspace'"
+							/>
+							<strong>{{ ws.name }}</strong>
+							<code>{{ id }}</code>
+							<UiBadge v-if="id === activeWorkspaceId" variant="accent">Active</UiBadge>
+							<UiBadge
+								v-if="isCloudWorkspace(ws)"
+								:variant="cloudStates?.[String(id)]?.status === 'connected' ? 'accent' : 'default'"
+							>
+								{{ statusLabel(cloudStates?.[String(id)]) }}
+							</UiBadge>
+						</div>
+
+						<p v-if="isCloudWorkspace(ws)" class="workspace-path">
+							{{ ws.cloudUrl }} ({{ ws.remoteWorkspaceId }})
+						</p>
+						<p v-else class="workspace-path">{{ ws.path }}</p>
+
+						<p
+							v-if="isCloudWorkspace(ws) && cloudStates?.[String(id)]?.errorMessage"
+							class="workspace-error"
+						>
+							{{ cloudStates[String(id)].errorMessage }}
+						</p>
+						<p v-if="ws.description" class="workspace-desc">{{ ws.description }}</p>
 					</div>
-					<p class="workspace-path">{{ ws.path }}</p>
-					<p v-if="ws.description" class="workspace-desc">{{ ws.description }}</p>
-				</div>
 
-				<div class="workspace-actions">
-					<button
-						type="button"
-						class="btn-select"
-						:disabled="loading || id === activeWorkspaceId"
-						@click="emit('select', id)"
-					>
-						{{ id === activeWorkspaceId ? 'Selected' : 'Select' }}
-					</button>
-					<button
-						type="button"
-						class="btn-configure"
-						:disabled="loading"
-						@click="emit('configure', id)"
-					>
-						Configure
-					</button>
-					<button
-						type="button"
-						class="btn-remove"
-						:disabled="loading"
-						@click="emit('remove', id)"
-					>
-						Remove
-					</button>
-				</div>
-			</li>
-		</ul>
-	</section>
+					<div class="workspace-actions">
+						<UiButton
+							v-if="isCloudWorkspace(ws) && cloudStates?.[String(id)]?.status !== 'connected'"
+							size="sm"
+							variant="secondary"
+							icon="reset"
+							:disabled="loading || cloudStates?.[String(id)]?.status === 'connecting'"
+							@click="emit('reconnect', String(id))"
+						>
+							Reconnect
+						</UiButton>
+						<UiButton
+							size="sm"
+							variant="secondary"
+							:disabled="loading || id === activeWorkspaceId"
+							@click="emit('select', String(id))"
+						>
+							{{ id === activeWorkspaceId ? 'Selected' : 'Select' }}
+						</UiButton>
+						<UiButton
+							size="sm"
+							variant="secondary"
+							:disabled="loading"
+							@click="emit('configure', String(id))"
+						>
+							Configure
+						</UiButton>
+						<UiButton
+							size="sm"
+							variant="danger"
+							:disabled="loading"
+							@click="emit('remove', String(id))"
+						>
+							Remove
+						</UiButton>
+					</div>
+				</li>
+			</ul>
+		</section>
+	</UiCard>
 </template>
 
 <style scoped>
 .workspace-list {
 	display: flex;
 	flex-direction: column;
-	gap: 0.75rem;
+	gap: var(--space-sm);
 	text-align: left;
-}
-
-.workspace-list h2 {
-	margin: 0;
-	font-size: 1.1rem;
 }
 
 .empty-note {
 	margin: 0;
+	color: var(--text);
 	font-size: 0.9rem;
 }
 
@@ -94,22 +145,23 @@ const emit = defineEmits<{
 	padding: 0;
 	display: flex;
 	flex-direction: column;
-	gap: 0.65rem;
+	gap: var(--space-sm);
 }
 
 .workspace-item {
 	display: flex;
-	justify-content: space-between;
+	flex-wrap: wrap;
 	align-items: center;
-	gap: 1rem;
-	padding: 0.85rem 1rem;
+	justify-content: space-between;
+	gap: var(--space-sm);
+	padding: var(--space-sm) var(--space-md);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
+	background: var(--bg);
 }
 
 .workspace-item.active {
 	border-color: var(--accent-border);
-	background: var(--accent-bg);
 }
 
 .workspace-info {
@@ -121,58 +173,41 @@ const emit = defineEmits<{
 
 .workspace-title {
 	display: flex;
-	align-items: center;
 	flex-wrap: wrap;
-	gap: 0.5rem;
+	align-items: center;
+	gap: 0.45rem;
 	color: var(--text-h);
 }
 
-.active-badge {
-	font-size: 0.75rem;
-	font-weight: 600;
-	padding: 0.1rem 0.45rem;
-	border-radius: var(--radius-pill);
-	background: var(--accent);
-	color: var(--bg);
+.source-icon {
+	color: var(--accent);
 }
 
-.workspace-path {
+.workspace-title code {
 	font-family: var(--mono);
+	font-size: 0.8rem;
+	color: var(--text);
+	background: var(--code-bg);
+	padding: 0.1rem 0.4rem;
+	border-radius: var(--radius-sm);
+}
+
+.workspace-path,
+.workspace-desc,
+.workspace-error {
+	margin: 0;
 	font-size: 0.85rem;
+	color: var(--text);
 	word-break: break-all;
 }
 
-.workspace-desc {
-	font-size: 0.85rem;
+.workspace-error {
+	color: #f87171;
 }
 
 .workspace-actions {
 	display: flex;
-	gap: 0.5rem;
-	flex-shrink: 0;
-}
-
-button {
-	padding: 0.4rem 0.75rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
-	cursor: pointer;
-	font: inherit;
-	font-size: 0.85rem;
-}
-
-button:hover:not(:disabled) {
-	border-color: var(--accent-border);
-}
-
-button:disabled {
-	opacity: 0.55;
-	cursor: default;
-}
-
-.btn-select {
-	border-color: var(--accent-border);
+	flex-wrap: wrap;
+	gap: var(--space-xs);
 }
 </style>

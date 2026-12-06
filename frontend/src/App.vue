@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted } from 'vue';
+import { isCloudWorkspace } from '@core/config/app-config.js';
 import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import SidebarTrigger from '@/components/sidebar/SidebarTrigger.vue';
+import UiBanner from '@/components/ui/UiBanner.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import DashboardView from '@/views/DashboardView.vue';
 import CategoryOverviewView from '@/views/CategoryOverviewView.vue';
 import TaskOverviewView from '@/views/TaskOverviewView.vue';
@@ -16,6 +19,7 @@ import { useNavigationState } from '@/state/navigationState.js';
 import { categoryKey, useSidebarState } from '@/state/sidebarState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useLanTransferState } from '@/state/lanTransferState.js';
+import { useCloudState } from '@/state/cloudState.js';
 
 const {
 	activeView,
@@ -39,6 +43,17 @@ const { loadDashboard } = useDashboardState();
 const sidebar = useSidebarState();
 useThemeState();
 const { enabled: lanTransferEnabled } = useLanTransferState();
+const { cloudStates, initCloudListeners, reconnectCloudWorkspace, isWorkspaceUsable } =
+	useCloudState();
+
+const activeWorkspaceDisconnected = computed(() => {
+	const wid = appState.activeWorkspaceId;
+	if (!wid || !appState.settings?.workspaces?.[wid]) {
+		return false;
+	}
+	const ws = appState.settings.workspaces[wid];
+	return isCloudWorkspace(ws) && !isWorkspaceUsable(wid, ws);
+});
 
 const highlightedWorkspaceId = computed<string | null>(() => {
 	if (activeView.value === 'dashboard') {
@@ -100,10 +115,18 @@ function handleOpenSettings(): void {
 	navigateTo('settings');
 }
 
-onMounted(() => {
+onMounted(async () => {
 	if (!appState.initialized) {
-		void initializeAppState();
+		await initializeAppState();
 	}
+	await initCloudListeners((event) => {
+		if (event.workspaceId === appState.activeWorkspaceId && activeView.value === 'dashboard') {
+			void loadDashboard();
+		}
+		if (sidebar.expandedWorkspaceIds.value.includes(event.workspaceId)) {
+			void sidebar.loadWorkspaceCategories(event.workspaceId);
+		}
+	});
 });
 </script>
 
@@ -113,6 +136,7 @@ onMounted(() => {
 			:open="sidebar.isOpen.value"
 			:active-view="activeView"
 			:workspaces="appState.settings?.workspaces ?? {}"
+			:cloud-states="cloudStates"
 			:highlighted-workspace-id="highlightedWorkspaceId"
 			:highlighted-category-key="highlightedCategoryKey"
 			:highlighted-task-key="highlightedTaskKey"
@@ -133,6 +157,7 @@ onMounted(() => {
 			@close="sidebar.closeSidebar"
 			@toggle-workspace="sidebar.toggleWorkspaceDropdown"
 			@select-workspace="handleSelectWorkspace"
+			@reconnect-workspace="reconnectCloudWorkspace"
 			@toggle-category="sidebar.toggleCategoryDropdown"
 			@select-category="handleSelectCategory"
 			@select-task="handleSelectTask"
@@ -144,6 +169,27 @@ onMounted(() => {
 		/>
 
 		<div class="app-main">
+			<UiBanner
+				v-if="
+					activeWorkspaceDisconnected &&
+					activeView !== 'settings' &&
+					activeView !== 'workspace-settings'
+				"
+				variant="warning"
+				:message="`Cloud workspace &quot;${appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
+			>
+				<div class="cloud-offline-banner">
+					<UiButton
+						size="sm"
+						variant="secondary"
+						icon="reset"
+						:disabled="cloudStates[appState.activeWorkspaceId ?? '']?.status === 'connecting'"
+						@click="appState.activeWorkspaceId && reconnectCloudWorkspace(appState.activeWorkspaceId)"
+					>
+						Reconnect
+					</UiButton>
+				</div>
+			</UiBanner>
 			<DashboardView
 				v-if="activeView === 'dashboard'"
 				@open-settings="navigateTo('settings')"
@@ -196,5 +242,13 @@ onMounted(() => {
 	min-width: 0;
 	display: flex;
 	flex-direction: column;
+}
+
+.cloud-offline-banner {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
 }
 </style>
