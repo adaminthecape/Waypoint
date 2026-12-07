@@ -16,9 +16,9 @@ async function handleToggle(event: Event): Promise<void> {
 		aria-labelledby="lan-transfer-settings-heading"
 	>
 		<div class="flex flex-wrap items-center justify-between gap-3">
-			<div class="flex items-start gap-2.5">
-				<AppIcon name="wifi" class="mt-1 text-heading" />
-				<div>
+			<div class="flex min-w-0 flex-1 items-start gap-2.5">
+				<AppIcon name="wifi" class="mt-1 shrink-0 text-heading" />
+				<div class="min-w-0">
 					<h2 id="lan-transfer-settings-heading" class="m-0 text-lg font-semibold text-heading">
 						LAN Workspace Transfer
 					</h2>

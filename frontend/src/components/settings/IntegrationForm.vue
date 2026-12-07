@@ -275,7 +275,7 @@ function handleSubmit(): void {
 <style scoped>
 .form-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(220px, 100%), 1fr));
 	gap: 0.85rem;
 }
 
@@ -284,6 +284,7 @@ function handleSubmit(): void {
 	flex-direction: column;
 	gap: 0.3rem;
 	font-size: 0.85rem;
+	min-width: 0;
 }
 
 .field span {
@@ -292,6 +293,9 @@ function handleSubmit(): void {
 }
 
 .field input {
+	width: 100%;
+	min-width: 0;
+	box-sizing: border-box;
 	padding: 0.45rem 0.65rem;
 	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
@@ -329,6 +333,7 @@ function handleSubmit(): void {
 
 .actions {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 0.5rem;
 	justify-content: flex-start;
 }

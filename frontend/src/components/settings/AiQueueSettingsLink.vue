@@ -8,7 +8,7 @@ const emit = defineEmits<{
 
 <template>
 	<section class="ai-queue-link" aria-labelledby="ai-queue-link-heading">
-		<div>
+		<div class="ai-queue-copy">
 			<h2 id="ai-queue-link-heading">AI Queue</h2>
 			<p>See the stage agent jobs queued or running across all categories, and any that failed.</p>
 		</div>
@@ -30,6 +30,11 @@ const emit = defineEmits<{
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
 	text-align: left;
+}
+
+.ai-queue-copy {
+	flex: 1 1 200px;
+	min-width: 0;
 }
 
 .ai-queue-link h2 {

@@ -55,6 +55,7 @@ defineProps<{
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
 	text-align: left;
+	min-width: 0;
 }
 
 .settings-summary h2 {
@@ -71,11 +72,12 @@ defineProps<{
 	display: flex;
 	flex-direction: column;
 	gap: 0.85rem;
+	min-width: 0;
 }
 
 .summary-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(180px, 1fr));
+	grid-template-columns: repeat(auto-fit, minmax(min(180px, 100%), 1fr));
 	gap: 0.75rem;
 	margin: 0;
 }
@@ -87,6 +89,7 @@ defineProps<{
 
 .summary-grid dd {
 	margin: 0;
+	overflow-wrap: anywhere;
 }
 
 .raw-json summary {

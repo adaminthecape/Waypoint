@@ -168,6 +168,7 @@ function statusLabel(state?: CloudConnectionState): string {
 	display: flex;
 	flex-direction: column;
 	gap: 0.25rem;
+	flex: 1 1 200px;
 	min-width: 0;
 }
 
@@ -190,6 +191,7 @@ function statusLabel(state?: CloudConnectionState): string {
 	background: var(--code-bg);
 	padding: 0.1rem 0.4rem;
 	border-radius: var(--radius-sm);
+	overflow-wrap: anywhere;
 }
 
 .workspace-path,

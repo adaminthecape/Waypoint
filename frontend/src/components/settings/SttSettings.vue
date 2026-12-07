@@ -144,6 +144,7 @@ function handleModelChange(event: Event): void {
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
 	text-align: left;
+	min-width: 0;
 }
 
 .stt-header {
@@ -190,7 +191,10 @@ function handleModelChange(event: Event): void {
 }
 
 .model-row select {
+	width: 100%;
 	max-width: 360px;
+	min-width: 0;
+	box-sizing: border-box;
 	padding: 0.45rem 0.6rem;
 	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
@@ -211,6 +215,8 @@ function handleModelChange(event: Event): void {
 	background: var(--code-bg);
 	padding: 0.35rem 0.6rem;
 	border-radius: var(--radius-md);
+	max-width: 100%;
+	overflow-wrap: anywhere;
 }
 
 .btn-primary,

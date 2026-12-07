@@ -194,6 +194,7 @@ function handleRemove(id: string): void {
 
 .integration-item {
 	display: flex;
+	flex-wrap: wrap;
 	justify-content: space-between;
 	align-items: flex-start;
 	gap: 1rem;
@@ -225,6 +226,7 @@ function handleRemove(id: string): void {
 	display: flex;
 	flex-direction: column;
 	gap: 0.35rem;
+	flex: 1 1 200px;
 	min-width: 0;
 }
 
@@ -287,6 +289,7 @@ function handleRemove(id: string): void {
 
 .integration-actions {
 	display: flex;
+	flex-wrap: wrap;
 	gap: 0.5rem;
 	flex-shrink: 0;
 }

@@ -187,7 +187,7 @@ function handleSave(): void {
 
 .presets-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(210px, 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
 	gap: var(--space-sm);
 }
 
@@ -280,7 +280,7 @@ function handleSave(): void {
 }
 
 .save-theme-input {
-	flex: 1;
-	min-width: 220px;
+	flex: 1 1 200px;
+	min-width: 0;
 }
 </style>
