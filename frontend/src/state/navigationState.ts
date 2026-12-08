@@ -7,7 +7,6 @@ export type ActiveView =
 	| 'settings'
 	| 'workspace-settings'
 	| 'category-settings'
-	| 'lan-transfer'
 	| 'ai-queue';
 
 export interface CategoryTarget {

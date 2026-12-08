@@ -90,8 +90,6 @@ function makeStubService(overrides: Partial<PipelineService> = {}): PipelineServ
 		hasSecret: vi.fn(async () => false),
 		setSecret: vi.fn(async () => {}),
 		deleteSecret: vi.fn(async () => {}),
-		exportWorkspaceBundle: vi.fn(async () => ({}) as never),
-		importWorkspaceBundle: vi.fn(async () => ({}) as never),
 		...overrides,
 	};
 	return stub as PipelineService;

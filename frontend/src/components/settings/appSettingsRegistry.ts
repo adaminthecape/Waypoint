@@ -7,7 +7,6 @@ export type AppSettingsCategoryId =
 	| 'workspaces'
 	| 'ai'
 	| 'speech'
-	| 'lan-transfer'
 	| 'theme'
 	| 'config';
 
@@ -33,13 +32,6 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 		description: 'Enable voice dictation, select Whisper STT models, and test microphone input.',
 		icon: 'mic',
 		keywords: ['speech', 'voice', 'stt', 'dictation', 'whisper', 'microphone', 'audio'],
-	},
-	{
-		id: 'lan-transfer',
-		label: 'LAN Transfer',
-		description: 'Configure local network peer discovery and transfer settings.',
-		icon: 'wifi',
-		keywords: ['lan', 'transfer', 'network', 'sync', 'peer', 'wifi', 'port'],
 	},
 	{
 		id: 'theme',
@@ -100,13 +92,6 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 		label: 'Voice Dictation (STT)',
 		description: 'Enable or disable speech-to-text dictation and manage Whisper models.',
 		keywords: ['speech', 'microphone', 'record', 'transcribe', 'model', 'folder'],
-	},
-	{
-		id: 'lan-transfer',
-		categoryId: 'lan-transfer',
-		label: 'LAN Transfer Settings',
-		description: 'Enable local network workspace transfer and device pairing.',
-		keywords: ['lan', 'sync', 'device', 'pair', 'server'],
 	},
 	{
 		id: 'theme-presets',

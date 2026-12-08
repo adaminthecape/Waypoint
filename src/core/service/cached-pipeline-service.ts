@@ -1,7 +1,6 @@
 import type { AppConfig } from '../config/app-config.js';
 import type { Reminder } from '../domain/ReminderService.js';
 import type { CategoryMetadata } from '../file-api/CategoryFileApi.js';
-import type { ConflictStrategy, ImportBundleResult, WorkspaceBundle } from '../lan-transfer/index.js';
 import type { StageAgent } from '../llm/agent-document.js';
 import type { AiQueueEntry, AiQueueJob } from '../llm/ai-queue-schema.js';
 import type { AiQueueFailure } from '../llm/ai-queue.js';
@@ -546,19 +545,5 @@ export class CachedPipelineService implements PipelineService {
 
 	async deleteSecret(name: string): Promise<void> {
 		await this.inner.deleteSecret(name);
-	}
-
-	async exportWorkspaceBundle(workspaceId: string): Promise<WorkspaceBundle> {
-		return this.inner.exportWorkspaceBundle(workspaceId);
-	}
-
-	async importWorkspaceBundle(
-		workspaceId: string,
-		bundle: WorkspaceBundle,
-		conflictStrategy: ConflictStrategy,
-	): Promise<ImportBundleResult> {
-		const result = await this.inner.importWorkspaceBundle(workspaceId, bundle, conflictStrategy);
-		this.invalidatePrefix(`ws:${workspaceId}:`);
-		return result;
 	}
 }

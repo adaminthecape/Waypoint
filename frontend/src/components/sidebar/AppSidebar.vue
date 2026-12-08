@@ -23,7 +23,6 @@ withDefaults(
 		loadingWorkspaces: Record<string, boolean>;
 		categoryInstances: Record<string, readonly InstanceSummary[]>;
 		loadingCategories: Record<string, boolean>;
-		lanTransferEnabled?: boolean;
 		integrations?: Record<string, Integration>;
 		selectedIntegrationId?: string | null;
 		selectedModel?: string;
@@ -33,7 +32,6 @@ withDefaults(
 		aiSelectionDisabled?: boolean;
 	}>(),
 	{
-		lanTransferEnabled: false,
 		integrations: () => ({}),
 		selectedIntegrationId: null,
 		selectedModel: '',
@@ -56,7 +54,6 @@ const emit = defineEmits<{
 	selectModel: [model: string];
 	refreshModels: [];
 	openSettings: [];
-	openLanTransfer: [];
 }>();
 </script>
 
@@ -125,16 +122,6 @@ const emit = defineEmits<{
 					@select-model="(model) => emit('selectModel', model)"
 					@refresh-models="emit('refreshModels')"
 				/>
-				<button
-					v-if="lanTransferEnabled"
-					type="button"
-					class="settings-link"
-					:class="{ active: activeView === 'lan-transfer' }"
-					@click="emit('openLanTransfer')"
-				>
-					<AppIcon name="wifi" class="settings-icon" />
-					<span>LAN Transfer</span>
-				</button>
 				<button
 					type="button"
 					class="settings-link"

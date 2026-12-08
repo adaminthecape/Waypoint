@@ -1,4 +1,3 @@
-mod lan_transfer;
 mod secrets;
 mod stt;
 
@@ -315,7 +314,6 @@ pub fn run() {
             )?;
             Ok(())
         })
-        .manage(lan_transfer::LanTransferState::new())
         .manage(stt::SttState::new())
         .plugin(tauri_plugin_fs::init());
 
@@ -331,12 +329,6 @@ pub fn run() {
             llm_chat,
             llm_list_models,
             open_in_file_explorer,
-            lan_transfer::lan_set_enabled,
-            lan_transfer::lan_start_waiting,
-            lan_transfer::lan_stop_waiting,
-            lan_transfer::lan_scan_devices,
-            lan_transfer::lan_send_bundle,
-            lan_transfer::lan_report_import_result,
             stt::stt_list_models,
             stt::stt_transcribe
         ])

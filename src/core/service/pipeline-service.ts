@@ -31,13 +31,6 @@ import type { InstanceDocument } from '../pipeline/instances/instance-document.j
 import { App } from '../domain/AppService.js';
 import type { Reminder } from '../domain/ReminderService.js';
 import { CategoryMetadata, categoryMetadataSchema } from '../file-api/CategoryFileApi.js';
-import {
-	exportWorkspaceBundle,
-	importWorkspaceBundle,
-	type ConflictStrategy,
-	type ImportBundleResult,
-	type WorkspaceBundle,
-} from '../lan-transfer/index.js';
 
 export interface PipelineServiceDeps {
 	config: AppConfigStore;
@@ -231,12 +224,6 @@ export interface PipelineService {
 		category: string;
 		id: string;
 	}): Promise<void>;
-	exportWorkspaceBundle(workspaceId: string): Promise<WorkspaceBundle>;
-	importWorkspaceBundle(
-		workspaceId: string,
-		bundle: WorkspaceBundle,
-		conflictStrategy: ConflictStrategy,
-	): Promise<ImportBundleResult>;
 	getSettings(): Promise<SettingsSummary>;
 	setProvider(name: string): Promise<void>;
 	setModel(model: string): Promise<void>;
@@ -657,14 +644,6 @@ export function createPipelineService({
 			assertCategoryName(input.category);
 			const wid = input.workspaceId ?? (await this.wid());
 			await new AgentOrchestrator(app, wid).clearChatHistory(input.category, input.id);
-		},
-
-		async exportWorkspaceBundle(workspaceId) {
-			return exportWorkspaceBundle(app.data(), workspaceId);
-		},
-
-		async importWorkspaceBundle(workspaceId, bundle, conflictStrategy) {
-			return importWorkspaceBundle(app.data(), workspaceId, bundle, conflictStrategy);
 		},
 
 		async getSettings() {

@@ -11,14 +11,12 @@ import TaskOverviewView from '@/views/TaskOverviewView.vue';
 import SettingsView from '@/views/SettingsView.vue';
 import WorkspaceSettingsView from '@/views/WorkspaceSettingsView.vue';
 import CategorySettingsView from '@/views/CategorySettingsView.vue';
-import LanTransferView from '@/views/LanTransferView.vue';
 import AiQueueView from '@/views/AiQueueView.vue';
 import { useAppState } from '@/state/appState.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { categoryKey, useSidebarState } from '@/state/sidebarState.js';
 import { useThemeState } from '@/state/themeState.js';
-import { useLanTransferState } from '@/state/lanTransferState.js';
 import { useCloudState } from '@/state/cloudState.js';
 
 const {
@@ -42,7 +40,6 @@ const {
 const { loadDashboard } = useDashboardState();
 const sidebar = useSidebarState();
 useThemeState();
-const { enabled: lanTransferEnabled } = useLanTransferState();
 const { cloudStates, initCloudListeners, reconnectCloudWorkspace, isWorkspaceUsable } =
 	useCloudState();
 
@@ -146,7 +143,6 @@ onMounted(async () => {
 			:loading-workspaces="sidebar.loadingWorkspaces"
 			:category-instances="sidebar.categoryInstances"
 			:loading-categories="sidebar.loadingCategories"
-			:lan-transfer-enabled="lanTransferEnabled"
 			:integrations="appState.integrations"
 			:selected-integration-id="appState.selectedIntegrationId"
 			:selected-model="appState.selectedModel"
@@ -165,7 +161,6 @@ onMounted(async () => {
 			@select-model="setIntegrationModel"
 			@refresh-models="refreshModels"
 			@open-settings="handleOpenSettings"
-			@open-lan-transfer="navigateTo('lan-transfer')"
 		/>
 
 		<div class="app-main">
@@ -209,10 +204,6 @@ onMounted(async () => {
 			/>
 			<CategorySettingsView
 				v-else-if="activeView === 'category-settings'"
-				@back="navigateTo('dashboard')"
-			/>
-			<LanTransferView
-				v-else-if="activeView === 'lan-transfer'"
 				@back="navigateTo('dashboard')"
 			/>
 			<AiQueueView
