@@ -7,19 +7,21 @@ import type { CategoryAgentEntry } from '@/state/categorySettingsState.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import UiButton from '@/components/ui/UiButton.vue';
-import UiCard from '@/components/ui/UiCard.vue';
-import UiInput from '@/components/ui/UiInput.vue';
+import UiCategorizedNav from '@/components/ui/UiCategorizedNav.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
-import UiTextarea from '@/components/ui/UiTextarea.vue';
 import { canOpenLocalFolder } from '@/services/platform.js';
-import StageListEditor from '@/components/settings/StageListEditor.vue';
-import StageTransitionsEditor from '@/components/settings/StageTransitionsEditor.vue';
-import SidebarStagesEditor from '@/components/settings/SidebarStagesEditor.vue';
-import CategoryTemplateEditor from '@/components/settings/CategoryTemplateEditor.vue';
-import CategoryAgentsEditor, {
-	type AvailableToolInfo,
-} from '@/components/settings/CategoryAgentsEditor.vue';
-import CategoryDataEditor from '@/components/settings/CategoryDataEditor.vue';
+import { type AvailableToolInfo } from '@/components/settings/CategoryAgentsEditor.vue';
+import {
+	CATEGORY_SETTINGS_CATEGORIES,
+	CATEGORY_SETTINGS_SEARCH_ITEMS,
+	type CategorySettingsCategoryId,
+} from '@/components/settings/categorySettingsRegistry.js';
+import CategoryMetadataSection from '@/components/settings/sections/CategoryMetadataSection.vue';
+import CategoryStagesSection from '@/components/settings/sections/CategoryStagesSection.vue';
+import CategoryTemplateSection from '@/components/settings/sections/CategoryTemplateSection.vue';
+import CategoryAgentsSection from '@/components/settings/sections/CategoryAgentsSection.vue';
+import CategoryDataSection from '@/components/settings/sections/CategoryDataSection.vue';
+import CategoryDangerSection from '@/components/settings/sections/CategoryDangerSection.vue';
 
 const props = defineProps<{
 	workspaceId: string;
@@ -56,6 +58,7 @@ const emit = defineEmits<{
 	back: [];
 }>();
 
+const activeCategory = ref<CategorySettingsCategoryId>('general');
 const title = ref('');
 const description = ref('');
 const frequency = ref('');
@@ -79,6 +82,13 @@ function syncFromMetadata(meta: DeepReadonly<CategoryMetadata> | null): void {
 		: undefined;
 	sidebarStages.value = meta?.sidebarStages ? [...meta.sidebarStages] : undefined;
 }
+
+watch(
+	() => [props.workspaceId, props.categoryId] as const,
+	() => {
+		activeCategory.value = 'general';
+	},
+);
 
 watch(
 	() => [props.workspaceId, props.categoryId, props.metadata] as const,
@@ -118,6 +128,10 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 		},
 	];
 });
+
+function handleSelectCategory(categoryId: string): void {
+	activeCategory.value = categoryId as CategorySettingsCategoryId;
+}
 
 function handleStagesUpdate(nextStages: string[]): void {
 	stages.value = nextStages;
@@ -199,82 +213,46 @@ function handleConfirmClearReminders(): void {
 			Category "{{ categoryId }}" could not be loaded.
 		</p>
 
-		<div v-else class="settings-sections">
-			<form class="metadata-form" @submit.prevent="handleSave">
-				<UiCard padding="md" accent-color="var(--accent)" class="settings-card" aria-labelledby="cat-meta-heading">
-					<h2 id="cat-meta-heading">Metadata</h2>
+		<UiCategorizedNav
+			v-else
+			:model-value="activeCategory"
+			:categories="CATEGORY_SETTINGS_CATEGORIES"
+			:search-items="CATEGORY_SETTINGS_SEARCH_ITEMS"
+			search-placeholder="Search category settings..."
+			empty-search-text="No matching category settings found."
+			nav-label="Category settings categories"
+			@update:model-value="handleSelectCategory"
+		>
+			<form
+				v-if="activeCategory === 'general' || activeCategory === 'stages'"
+				class="metadata-form"
+				@submit.prevent="handleSave"
+			>
+				<CategoryMetadataSection
+					v-if="activeCategory === 'general'"
+					:category-id="categoryId"
+					:title="title"
+					:frequency="frequency"
+					:description="description"
+					:starter-content="starterContent"
+					:title-error="titleError"
+					:disabled="isBusy"
+					@update:title="title = $event"
+					@update:frequency="frequency = $event"
+					@update:description="description = $event"
+					@update:starter-content="starterContent = $event"
+				/>
 
-					<div class="form-grid">
-						<UiInput :model-value="categoryId" label="Category ID" disabled />
-
-						<UiInput
-							v-model="title"
-							label="Title"
-							placeholder="Category title"
-							required
-							:disabled="isBusy"
-							:error="titleError"
-						/>
-
-						<UiInput
-							v-model="frequency"
-							label="Frequency (optional)"
-							placeholder="e.g. daily, weekly, on-demand"
-							:disabled="isBusy"
-						/>
-
-						<UiTextarea
-							v-model="description"
-							class="full-width"
-							label="Description (optional)"
-							:rows="2"
-							placeholder="Describe what tasks in this category represent"
-							:disabled="isBusy"
-						/>
-
-						<div class="field full-width">
-							<UiTextarea
-								v-model="starterContent"
-								label="Starter Content (optional)"
-								:rows="4"
-								:placeholder="'- **Summary:** \n- **Context:** \n- **Notes:** '"
-								:disabled="isBusy"
-							/>
-							<small class="field-hint">
-								Pre-fills the Content box when clicking Add Task in this category.
-							</small>
-						</div>
-					</div>
-				</UiCard>
-
-				<UiCard padding="md" class="settings-card" aria-labelledby="cat-stages-heading">
-					<h2 id="cat-stages-heading">Stages</h2>
-					<StageListEditor
-						:stages="stages"
-						:disabled="isBusy"
-						@update:stages="handleStagesUpdate"
-					/>
-				</UiCard>
-
-				<UiCard padding="md" class="settings-card" aria-labelledby="cat-transitions-heading">
-					<h2 id="cat-transitions-heading">Stage Transitions</h2>
-					<StageTransitionsEditor
-						:stages="stages"
-						:transitions="transitions"
-						:disabled="isBusy"
-						@update:transitions="handleTransitionsUpdate"
-					/>
-				</UiCard>
-
-				<UiCard padding="md" class="settings-card" aria-labelledby="cat-sidebar-stages-heading">
-					<h2 id="cat-sidebar-stages-heading">Sidebar Stages</h2>
-					<SidebarStagesEditor
-						:stages="stages"
-						:sidebar-stages="sidebarStages"
-						:disabled="isBusy"
-						@update:sidebar-stages="handleSidebarStagesUpdate"
-					/>
-				</UiCard>
+				<CategoryStagesSection
+					v-else
+					:stages="stages"
+					:transitions="transitions"
+					:sidebar-stages="sidebarStages"
+					:disabled="isBusy"
+					@update:stages="handleStagesUpdate"
+					@update:transitions="handleTransitionsUpdate"
+					@update:sidebar-stages="handleSidebarStagesUpdate"
+				/>
 
 				<div class="save-bar">
 					<div class="action-buttons">
@@ -303,86 +281,47 @@ function handleConfirmClearReminders(): void {
 				</div>
 			</form>
 
-			<UiCard padding="md" class="settings-card" aria-labelledby="cat-template-heading">
-				<h2 id="cat-template-heading">Template</h2>
-				<CategoryTemplateEditor
-					:template="template"
-					:disabled="isBusy"
-					:saving="savingTemplate"
-					:saved="savedTemplate"
-					@save="(next) => emit('saveTemplate', next)"
-					@clear="emit('clearTemplate')"
-				/>
-			</UiCard>
+			<CategoryTemplateSection
+				v-else-if="activeCategory === 'template'"
+				:template="template"
+				:disabled="isBusy"
+				:saving="savingTemplate"
+				:saved="savedTemplate"
+				@save="(next) => emit('saveTemplate', next)"
+				@clear="emit('clearTemplate')"
+			/>
 
-			<UiCard padding="md" class="settings-card" aria-labelledby="cat-agents-heading">
-				<h2 id="cat-agents-heading">Agents</h2>
-				<CategoryAgentsEditor
-					:stages="stages"
-					:agents="agents"
-					:available-tools="availableTools"
-					:disabled="isBusy"
-					:saving="savingAgent"
-					@save="(target, agent) => emit('saveAgent', target, agent)"
-					@remove="(target) => emit('removeAgent', target)"
-				/>
-			</UiCard>
+			<CategoryAgentsSection
+				v-else-if="activeCategory === 'agents'"
+				:stages="stages"
+				:agents="agents"
+				:available-tools="availableTools"
+				:disabled="isBusy"
+				:saving="savingAgent"
+				@save="(target, agent) => emit('saveAgent', target, agent)"
+				@remove="(target) => emit('removeAgent', target)"
+			/>
 
-			<UiCard padding="md" class="settings-card" aria-labelledby="cat-data-heading">
-				<h2 id="cat-data-heading">Category Data</h2>
-				<CategoryDataEditor
-					:data="data"
-					:disabled="isBusy"
-					:saving="savingData"
-					@set-entry="(k, v) => emit('setDataEntry', k, v)"
-					@remove-key="(k) => emit('removeDataKey', k)"
-					@clear="emit('clearData')"
-				/>
-			</UiCard>
+			<CategoryDataSection
+				v-else-if="activeCategory === 'data'"
+				:data="data"
+				:disabled="isBusy"
+				:saving="savingData"
+				@set-entry="(k, v) => emit('setDataEntry', k, v)"
+				@remove-key="(k) => emit('removeDataKey', k)"
+				@clear="emit('clearData')"
+			/>
 
-			<UiCard padding="md" accent-color="#ef4444" class="settings-card danger-zone" aria-labelledby="cat-danger-heading">
-				<h2 id="cat-danger-heading">Danger Zone</h2>
-
-				<div class="danger-row">
-					<div>
-						<h3 class="danger-subtitle">Clear All Reminders</h3>
-						<p class="danger-desc">
-							Remove all {{ reminderCount }}
-							{{ reminderCount === 1 ? 'reminder' : 'reminders' }} stored in
-							<code>reminders.json</code> for this category.
-						</p>
-					</div>
-					<UiButton
-						variant="danger"
-						size="sm"
-						icon="trash"
-						:label="clearingReminders ? 'Clearing...' : 'Clear All Reminders'"
-						:disabled="isBusy || clearingReminders || reminderCount === 0"
-						@click="confirmClearRemindersOpen = true"
-					/>
-				</div>
-
-				<div class="danger-divider" />
-
-				<div class="danger-row">
-					<div>
-						<h3 class="danger-subtitle">Remove Category</h3>
-						<p class="danger-desc">
-							Removing this category permanently deletes its metadata, tasks, agents, and chat
-							history from the workspace folder.
-						</p>
-					</div>
-					<UiButton
-						variant="danger"
-						size="sm"
-						icon="trash"
-						:label="removing ? 'Removing...' : 'Remove Category'"
-						:disabled="isBusy"
-						@click="confirmRemoveOpen = true"
-					/>
-				</div>
-			</UiCard>
-		</div>
+			<CategoryDangerSection
+				v-else-if="activeCategory === 'danger'"
+				:reminder-count="reminderCount"
+				:disabled="isBusy"
+				:clearing-reminders="clearingReminders"
+				:removing="removing"
+				@clear-reminders="confirmClearRemindersOpen = true"
+				@remove="confirmRemoveOpen = true"
+			/>
+		</UiCategorizedNav>
 
 		<ConfirmDialog
 			:open="confirmClearRemindersOpen"
@@ -414,100 +353,27 @@ function handleConfirmClearReminders(): void {
 .category-settings {
 	display: flex;
 	flex-direction: column;
-	gap: 1.25rem;
+	gap: var(--space-lg);
 	text-align: left;
 }
 
-.cat-header {
-	display: flex;
-	justify-content: space-between;
-	align-items: flex-start;
-	gap: 1rem;
-	flex-wrap: wrap;
-}
-
-.cat-heading {
-	display: flex;
-	flex-direction: column;
-	gap: 0.25rem;
-}
-
-.title-row {
-	display: flex;
-	align-items: center;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-}
-
-.cat-header h1 {
-	margin: 0;
-	font-size: 1.5rem;
-	letter-spacing: -0.02em;
-}
-
-.subtitle {
-	margin: 0;
-	font-size: 0.9rem;
-}
-
-.header-actions {
-	display: flex;
-	flex-wrap: wrap;
-	gap: 0.5rem;
-}
-
-.settings-sections,
 .metadata-form {
 	display: flex;
 	flex-direction: column;
-	gap: 1.15rem;
-}
-
-.settings-card {
-	display: flex;
-	flex-direction: column;
-	gap: 0.85rem;
-}
-
-.settings-card h2 {
-	margin: 0;
-	font-size: 1.1rem;
-	padding-bottom: 0.55rem;
-	border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
-}
-
-.form-grid {
-	display: grid;
-	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
-	gap: 0.85rem;
-}
-
-.field {
-	display: flex;
-	flex-direction: column;
-	gap: 0.3rem;
-}
-
-.field-hint {
-	font-size: 0.8rem;
-	opacity: 0.8;
-}
-
-.full-width {
-	grid-column: 1 / -1;
+	gap: var(--space-md);
 }
 
 .save-bar {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.75rem;
+	gap: var(--space-sm);
 	flex-wrap: wrap;
 }
 
 .action-buttons {
 	display: flex;
-	gap: 0.5rem;
+	gap: var(--space-xs);
 }
 
 .saved-indicator {
@@ -517,34 +383,6 @@ function handleConfirmClearReminders(): void {
 	font-size: 0.85rem;
 	color: var(--accent);
 	font-weight: 500;
-}
-
-.danger-zone {
-	border-color: rgba(239, 68, 68, 0.45);
-}
-
-.danger-row {
-	display: flex;
-	justify-content: space-between;
-	align-items: center;
-	gap: 1rem;
-	flex-wrap: wrap;
-}
-
-.danger-subtitle {
-	margin: 0;
-	font-size: 0.95rem;
-	color: var(--text-h);
-}
-
-.danger-desc {
-	margin: 0.25rem 0 0;
-	font-size: 0.86rem;
-}
-
-.danger-divider {
-	height: 1px;
-	background: var(--border);
 }
 
 .status-note {

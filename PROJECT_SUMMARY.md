@@ -29,7 +29,6 @@ D:\Code\agent-pipeline/
 │   │   ├── dashboardState.ts              # Dashboard data
 │   │   ├── navigationState.ts             # Navigation state
 │   │   ├── themeState.ts                  # Theme state
-│   │   ├── lanTransferState.ts            # LanTransfer feature state
 │   │   ├── categoryState.ts               # Category state (categories, agents)
 │   │   ├── taskState.ts                   # Task state (checklists, notes, status)
 │   │   ├── integrationState.ts            # Integration models
@@ -85,7 +84,6 @@ D:\Code\agent-pipeline/
 │       │   │   ├── SidebarStagesEditor.vue
 │       │   │   ├── SidebarCategoryItem.vue
 │       │   │   ├── StageListEditor.vue
-│       │   │   ├── LanTransferSettings.vue
 │       │   │   ├── AiQueueSettingsLink.vue
 │       │   │   ├── ThemeSettingsSection.vue
 │       │   │   └── WorkspacesSettingsSection.vue
@@ -102,8 +100,6 @@ D:\Code\agent-pipeline/
 │       │   │   ├── ThemeColorEditor.vue
 │       │   │   ├── ThemePresetPicker.vue
 │       │   │   └── ThemeStyleEditor.vue
-│       │   ├── task-transfer/
-│       │   │   └── LanTransferView.vue
 │       │   ├── dashboard/
 │       │   │   └── DashboardView.vue
 │       │   ├── category/
@@ -113,8 +109,6 @@ D:\Code\agent-pipeline/
 │       │   ├── ai-queue/
 │       │   │   ├── AiQueueTable.vue
 │       │   │   └── AiQueueView.vue
-│       │   └── lan-transfer/
-│       │       └── LanTransferView.vue
 │       ├── assets/
 │       │   ├── hero.png
 │       │   ├── vite.svg
@@ -125,7 +119,6 @@ D:\Code\agent-pipeline/
 │           ├── TaskOverviewView.vue
 │           ├── SettingsView.vue
 │           ├── WorkspaceSettingsView.vue
-│           ├── LanTransferView.vue
 │           ├── AiQueueView.vue
 │           └── ...
 │       └── types/
@@ -204,7 +197,6 @@ The app uses a four-part navigation pattern:
 | `dashboardState.ts` | Dashboard data |
 | `navigationState.ts` | Active view, navigation targets, sidebar state |
 | `themeState.ts` | Current theme |
-| `lanTransferState.ts` | LanTransfer feature |
 | `categoryState.ts` | Categories, agents, templates |
 | `taskState.ts` | Tasks, checklists, notes, status |
 | `integrationState.ts` | Integration models (OpenAI, etc.) |
@@ -220,7 +212,6 @@ The app uses a four-part navigation pattern:
 2. **Categories** — add/edit/delete categories; category templates; agents per category
 3. **Tasks** — task lists, checklists, notes, status tracking (active/completed/archived)
 4. **Chat** — AI agent chat with message history, composer, panel
-5. **LanTransfer** — Tauri-specific transfer feature
 6. **AiQueue** — queue for AI tasks
 7. **Settings** — theme selection (6 presets), workspace settings
 8. **Navigation** — sidebar with categories, search, stage transitions
