@@ -1,7 +1,7 @@
 import { computed, ref, readonly } from 'vue';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { CategoryDocuments } from '@core/pipeline/types.js';
-import { getCoreApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 import { useWorkspaceState } from '@/state/workspaceState.js';
 
@@ -23,8 +23,8 @@ export async function refreshCategories(): Promise<void> {
 		return;
 	}
 	await runner.run(async () => {
-		const app = await getCoreApp();
-		categories.value = await app.listCategories(wid);
+		const service = await getPipelineService();
+		categories.value = await service.listCategories(wid);
 	});
 }
 
@@ -40,9 +40,9 @@ export async function addCategory(
 		return false;
 	}
 	const ok = await runner.run(async () => {
-		const app = await getCoreApp();
-		await app.addCategory(wid, cid, documents);
-		categories.value = await app.listCategories(wid);
+		const service = await getPipelineService();
+		await service.addCategory(cid, documents, wid);
+		categories.value = await service.listCategories(wid);
 		return true;
 	});
 	return ok ?? false;
@@ -57,11 +57,11 @@ export async function createCategory(input: NewCategoryInput): Promise<boolean> 
 		return false;
 	}
 	const ok = await runner.run(async () => {
-		const app = await getCoreApp();
-		await app
-			.categories()
-			.createCategory(wid, input.name.trim(), input.title.trim(), input.template ?? '');
-		categories.value = await app.listCategories(wid);
+		const service = await getPipelineService();
+		await service.createCategory(input.name.trim(), input.title.trim(), input.template ?? '', {
+			workspaceId: wid,
+		});
+		categories.value = await service.listCategories(wid);
 		return true;
 	});
 	return ok ?? false;

@@ -1,5 +1,5 @@
 import { ref } from 'vue';
-import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { createChatController } from '@/state/chatState.js';
 import { loadTask } from '@/state/taskState.js';
 
@@ -11,16 +11,21 @@ const controller = createChatController({
 		if (!target) {
 			return [];
 		}
-		const app = await getCoreApp();
-		return app.instances().loadChatHistory(target.workspaceId, target.categoryId, target.taskId);
+		const service = await getPipelineService();
+		return service.getChatHistory({
+			workspaceId: target.workspaceId,
+			category: target.categoryId,
+			id: target.taskId,
+		});
 	},
 	async sendMessage(message) {
 		const target = activeTarget.value;
 		if (!target) {
 			throw new Error('No task selected for chat.');
 		}
-		const { service } = await getTauriApp();
+		const service = await getPipelineService();
 		const result = await service.chatWithInstance({
+			workspaceId: target.workspaceId,
 			category: target.categoryId,
 			id: target.taskId,
 			message,
@@ -38,8 +43,12 @@ const controller = createChatController({
 		if (!target) {
 			return;
 		}
-		const app = await getCoreApp();
-		await app.instances().clearChatHistory(target.workspaceId, target.categoryId, target.taskId);
+		const service = await getPipelineService();
+		await service.clearChatHistory({
+			workspaceId: target.workspaceId,
+			category: target.categoryId,
+			id: target.taskId,
+		});
 	},
 	async onTurnComplete(result) {
 		const target = activeTarget.value;

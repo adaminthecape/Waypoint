@@ -7,7 +7,7 @@ import {
 	type WorkspaceConfig,
 } from '@core/config/app-config.js';
 import { deleteSecret, setSecret } from '@tauri/env/env.js';
-import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
+import { getPipelineService, getTauriApp } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
 	ensureSettingsLoaded,
@@ -172,8 +172,8 @@ export async function addWorkspace(input: NewWorkspaceInput): Promise<boolean> {
 			return false;
 		}
 		try {
-			const app = await getCoreApp();
-			await app.provisionWorkspace(id);
+			const service = await getPipelineService();
+			await service.provisionWorkspace(id);
 		} catch (err) {
 			await saveAppSettings(current).catch(() => {});
 			throw err;

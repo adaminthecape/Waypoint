@@ -1,19 +1,16 @@
 import { computed, ref, readonly } from 'vue';
 import { isCloudWorkspace } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
-import type { StageAgent } from '@core/llm/types.js';
-import { getCoreApp } from '@/services/tauriApp.js';
+import type { StageAgent } from '@core/llm/agent-document.js';
+import type { CategoryAgentEntry } from '@core/service/pipeline-service.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { openCategoryFolder as openFolderInPlatformExplorer } from '@tauri/platform.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 import { refreshCategories } from '@/state/categoryState.js';
 import { loadWorkspaceCategories } from '@/state/sidebarState.js';
 import { useSettingsState } from '@/state/settingsState.js';
 
-export interface CategoryAgentEntry {
-	/** Stage name or 'chat' (matches the agent's filename without .md). */
-	target: string;
-	agent: StageAgent;
-}
+export type { CategoryAgentEntry };
 
 const metadata = ref<CategoryMetadata | null>(null);
 const template = ref('');
@@ -32,15 +29,8 @@ const saved = ref(false);
 const runner = createAsyncRunner();
 
 async function loadAgentsList(wid: string, cid: string): Promise<CategoryAgentEntry[]> {
-	const app = await getCoreApp();
-	const names = await app.agents().listAgents(wid, cid);
-	const loaded = await Promise.all(
-		names.map(async (target) => {
-			const agent = await app.agents().loadAgent(wid, cid, target);
-			return agent ? { target, agent } : null;
-		}),
-	);
-	return loaded.filter((entry): entry is CategoryAgentEntry => entry !== null);
+	const service = await getPipelineService();
+	return service.listCategoryAgents(cid, wid);
 }
 
 /** Loads metadata, template, agents, data, and reminder count for a category. */
@@ -48,14 +38,14 @@ export async function loadCategorySettings(wid: string, cid: string): Promise<Ca
 	saved.value = false;
 	savedTemplate.value = false;
 	const result = await runner.run(async () => {
-		const app = await getCoreApp();
+		const service = await getPipelineService();
 		const [loadedMeta, loadedTemplate, loadedAgents, loadedData, loadedReminders] =
 			await Promise.all([
-				app.categories().loadCategoryMetadata(wid, cid),
-				app.categories().loadCategoryTemplate(wid, cid),
+				service.getCategoryMetadata(cid, wid),
+				service.getCategoryTemplate(cid, wid),
 				loadAgentsList(wid, cid),
-				app.categories().loadCategoryData(wid, cid),
-				app.reminders().listCategoryReminders(wid, cid),
+				service.getCategoryData(cid, wid),
+				service.listCategoryReminders(cid, wid),
 			]);
 		metadata.value = loadedMeta;
 		template.value = loadedTemplate;
@@ -77,8 +67,8 @@ export async function saveCategorySettings(
 	saved.value = false;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			const updated = await app.categories().saveCategoryMetadata(wid, cid, next);
+			const service = await getPipelineService();
+			const updated = await service.updateCategoryMetadata(cid, next, wid);
 			metadata.value = updated;
 			return true;
 		});
@@ -102,8 +92,8 @@ export async function saveCategoryTemplate(
 	savedTemplate.value = false;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.categories().saveCategoryTemplate(wid, cid, nextTemplate);
+			const service = await getPipelineService();
+			await service.updateCategoryTemplate(cid, nextTemplate, wid);
 			template.value = nextTemplate;
 			return true;
 		});
@@ -122,8 +112,8 @@ export async function clearCategoryTemplate(wid: string, cid: string): Promise<b
 	savedTemplate.value = false;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.categories().removeCategoryTemplate(wid, cid);
+			const service = await getPipelineService();
+			await service.removeCategoryTemplate(cid, wid);
 			template.value = '';
 			return true;
 		});
@@ -146,8 +136,8 @@ export async function saveCategoryAgent(
 	savingAgent.value = true;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.agents().updateAgent(wid, cid, agent, target);
+			const service = await getPipelineService();
+			await service.saveCategoryAgent(cid, target, agent, wid);
 			agents.value = await loadAgentsList(wid, cid);
 			return true;
 		});
@@ -166,8 +156,8 @@ export async function removeCategoryAgent(
 	savingAgent.value = true;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.agents().removeAgent(wid, cid, agentName);
+			const service = await getPipelineService();
+			await service.removeCategoryAgent(cid, agentName, wid);
 			agents.value = await loadAgentsList(wid, cid);
 			return true;
 		});
@@ -187,9 +177,9 @@ export async function setCategoryDataEntry(
 	savingData.value = true;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.categories().saveCategoryData(wid, cid, key, value);
-			data.value = await app.categories().loadCategoryData(wid, cid);
+			const service = await getPipelineService();
+			await service.setCategoryDataEntry(cid, key, value, wid);
+			data.value = await service.getCategoryData(cid, wid);
 			return true;
 		});
 		return ok ?? false;
@@ -207,9 +197,9 @@ export async function removeCategoryDataKey(
 	savingData.value = true;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.categories().removeCategoryDataKey(wid, cid, key);
-			data.value = await app.categories().loadCategoryData(wid, cid);
+			const service = await getPipelineService();
+			await service.removeCategoryDataKey(cid, key, wid);
+			data.value = await service.getCategoryData(cid, wid);
 			return true;
 		});
 		return ok ?? false;
@@ -223,8 +213,8 @@ export async function clearCategoryData(wid: string, cid: string): Promise<boole
 	savingData.value = true;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.categories().removeCategoryData(wid, cid);
+			const service = await getPipelineService();
+			await service.clearCategoryData(cid, wid);
 			data.value = {};
 			return true;
 		});
@@ -239,8 +229,8 @@ export async function clearCategoryReminders(wid: string, cid: string): Promise<
 	clearingReminders.value = true;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.reminders().removeCategoryReminders(wid, cid);
+			const service = await getPipelineService();
+			await service.clearCategoryReminders(cid, wid);
 			reminderCount.value = 0;
 			return true;
 		});
@@ -255,8 +245,8 @@ export async function deleteCategory(wid: string, cid: string): Promise<boolean>
 	removing.value = true;
 	try {
 		const ok = await runner.run(async () => {
-			const app = await getCoreApp();
-			await app.categories().removeCategory(wid, cid);
+			const service = await getPipelineService();
+			await service.removeCategory(cid, wid);
 			metadata.value = null;
 			return true;
 		});

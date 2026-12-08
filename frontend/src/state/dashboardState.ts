@@ -1,7 +1,7 @@
 import { computed, reactive, readonly } from 'vue';
 import type { InstanceFile, InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { WorkspaceCategoryItem } from '@/types/dashboard.js';
-import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 import { initializeAppState, useAppState } from '@/state/appState.js';
 import { refreshCategories, type NewCategoryInput } from '@/state/categoryState.js';
@@ -79,8 +79,8 @@ export async function loadDashboard(): Promise<void> {
 			state.tasks = [];
 			state.loadedWorkspaceId = wid;
 		}
-		const app = await getCoreApp();
-		const instances = await app.instances().listInstances(wid);
+		const service = await getPipelineService();
+		const instances = await service.listInstances({ workspaceId: wid });
 		if (generation !== loadGeneration) {
 			return;
 		}
@@ -106,10 +106,10 @@ export async function createDashboardCategory(input: NewCategoryInput): Promise<
 		return false;
 	}
 	const ok = await createCategoryRunner.run(async () => {
-		const app = await getCoreApp();
-		await app
-			.categories()
-			.createCategory(wid, input.name.trim(), input.title.trim(), input.template ?? '');
+		const service = await getPipelineService();
+		await service.createCategory(input.name.trim(), input.title.trim(), input.template ?? '', {
+			workspaceId: wid,
+		});
 		await refreshCategories();
 		await loadWorkspaceCategories(wid);
 		return true;
@@ -131,12 +131,12 @@ export async function createDashboardTask(input: NewDashboardTaskInput): Promise
 		return null;
 	}
 	const created = await createTaskRunner.run(async () => {
-		const { app, service } = await getTauriApp();
+		const service = await getPipelineService();
 		const trimmed = input.content?.trim() ?? '';
 		const instance = trimmed
 			? await service.createNote({ category: cid, text: input.content! })
 			: await service.createInstance(cid);
-		state.tasks = await app.instances().listInstances(wid);
+		state.tasks = await service.listInstances({ workspaceId: wid });
 		state.loadedWorkspaceId = wid;
 		void loadCategoryInstances(wid, cid);
 		return instance;
@@ -162,14 +162,17 @@ export async function loadTaskDocument(task: InstanceSummary): Promise<void> {
 		return;
 	}
 	await taskDocumentRunner.run(async () => {
-		const app = await getCoreApp();
-		const doc = await app
-			.instances()
-			.getInstanceDocument(wid, task.category, task.stage, task.id);
+		const service = await getPipelineService();
+		const file = await service.getInstanceFile({
+			workspaceId: wid,
+			category: task.category,
+			stage: task.stage,
+			id: task.id,
+		});
 		if (generation !== taskDocumentGeneration) {
 			return;
 		}
-		state.selectedTaskDocumentText = doc.getText();
+		state.selectedTaskDocumentText = file.text;
 	});
 }
 

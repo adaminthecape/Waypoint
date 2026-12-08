@@ -1,9 +1,7 @@
 import { computed, readonly, ref, watch } from 'vue';
-import {
-	exportWorkspaceBundle,
-	importWorkspaceBundle,
-	type ConflictStrategy,
-	type ImportBundleResult,
+import type {
+	ConflictStrategy,
+	ImportBundleResult,
 } from '@core/lan-transfer/index.js';
 import {
 	onLanDeviceFound,
@@ -19,7 +17,7 @@ import {
 	type LanTransferStatusEvent,
 	type WaitingInfo,
 } from '@tauri/lan-transfer/client.js';
-import { getCoreApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { loadAppSettings, saveAppSettings, useSettingsState } from '@/state/settingsState.js';
 import { refreshCategories } from '@/state/categoryState.js';
 import { loadDashboard } from '@/state/dashboardState.js';
@@ -73,10 +71,9 @@ async function ensureListeners(): Promise<void> {
 
 	await onLanIncomingBundle(async (incoming) => {
 		try {
-			const app = await getCoreApp();
+			const service = await getPipelineService();
 			const parsed = JSON.parse(incoming.payloadJson);
-			const result = await importWorkspaceBundle(
-				app.data(),
+			const result = await service.importWorkspaceBundle(
 				incoming.targetWorkspaceId,
 				parsed,
 				conflictStrategy.value,
@@ -193,8 +190,8 @@ export function useLanTransferState() {
 		try {
 			await ensureListeners();
 			await setLanTransferEnabled(true);
-			const app = await getCoreApp();
-			const bundle = await exportWorkspaceBundle(app.data(), sourceWorkspaceId);
+			const service = await getPipelineService();
+			const bundle = await service.exportWorkspaceBundle(sourceWorkspaceId);
 			const payloadJson = JSON.stringify(bundle);
 			await sendLanBundle({
 				host: device.host,

@@ -6,7 +6,7 @@ import {
 	resolveCategoryStages,
 	type Stage,
 } from '@core/pipeline/utils.js';
-import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner, toErrorMessage } from '@/state/asyncState.js';
 import { loadCategoryInstances } from '@/state/sidebarState.js';
 
@@ -61,7 +61,7 @@ export function clearCategoryOverview(): void {
  * from the category's AI queue.
  */
 async function fetchBoardInstances(categoryId: string): Promise<InstanceListing[]> {
-	const { service } = await getTauriApp();
+	const service = await getPipelineService();
 	return service.listInstances({ category: categoryId });
 }
 
@@ -117,9 +117,9 @@ export async function loadCategoryOverview(workspaceId: string, categoryId: stri
 	actionError.value = null;
 
 	await runner.run(async () => {
-		const app = await getCoreApp();
+		const service = await getPipelineService();
 		const [meta, items] = await Promise.all([
-			app.categories().loadCategoryMetadata(workspaceId, categoryId),
+			service.getCategoryMetadata(categoryId, workspaceId),
 			fetchBoardInstances(categoryId),
 		]);
 		metadata.value = meta;
@@ -145,16 +145,18 @@ export async function updateStageColor(stage: Stage, color: string | null): Prom
 	actionBusy.value = true;
 	actionError.value = null;
 	try {
-		const app = await getCoreApp();
+		const service = await getPipelineService();
 		const nextColors: Record<string, string> = { ...(metadata.value.stageColors ?? {}) };
 		if (color) {
 			nextColors[stage] = color;
 		} else {
 			delete nextColors[stage];
 		}
-		const updated = await app.categories().saveCategoryMetadata(wid, cid, {
-			stageColors: Object.keys(nextColors).length > 0 ? nextColors : undefined,
-		});
+		const updated = await service.updateCategoryMetadata(
+			cid,
+			{ stageColors: Object.keys(nextColors).length > 0 ? nextColors : undefined },
+			wid,
+		);
 		metadata.value = updated;
 		return true;
 	} catch (err) {
@@ -176,7 +178,7 @@ export async function transitionFocusedTask(targetStage: Stage): Promise<boolean
 	actionBusy.value = true;
 	actionError.value = null;
 	try {
-		const { service } = await getTauriApp();
+		const service = await getPipelineService();
 		await service.transitionInstance(current.id, targetStage, { category: cid });
 		instances.value = await fetchBoardInstances(cid);
 		void loadCategoryInstances(wid, cid);
@@ -204,7 +206,7 @@ export async function createTask(content?: string): Promise<InstanceFile | null>
 		return null;
 	}
 	const created = await createTaskRunner.run(async () => {
-		const { service } = await getTauriApp();
+		const service = await getPipelineService();
 		const trimmed = content?.trim() ?? '';
 		const instance = trimmed
 			? await service.createNote({ category: cid, text: content! })
@@ -228,8 +230,13 @@ export async function deleteFocusedTask(): Promise<boolean> {
 	actionBusy.value = true;
 	actionError.value = null;
 	try {
-		const app = await getCoreApp();
-		await app.instances().removeInstance(wid, cid, current.stage, current.id);
+		const service = await getPipelineService();
+		await service.removeInstance({
+			workspaceId: wid,
+			category: cid,
+			stage: current.stage,
+			id: current.id,
+		});
 		focusedTaskId.value = null;
 		instances.value = await fetchBoardInstances(cid);
 		void loadCategoryInstances(wid, cid);

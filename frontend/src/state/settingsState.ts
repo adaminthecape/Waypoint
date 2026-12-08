@@ -1,6 +1,6 @@
 import { computed, ref, readonly } from 'vue';
 import type { AppConfig } from '@core/config/app-config.js';
-import { getCoreApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 
 const settings = ref<AppConfig | null>(null);
@@ -18,8 +18,8 @@ export function emptyAppConfig(): AppConfig {
 /** Loads app-level settings from storage. */
 export async function loadAppSettings(): Promise<AppConfig | null> {
 	const result = await runner.run(async () => {
-		const app = await getCoreApp();
-		const loaded = await app.getAppSettings();
+		const service = await getPipelineService();
+		const loaded = await service.getAppConfig();
 		settings.value = loaded;
 		initialized.value = true;
 		return loaded;
@@ -43,8 +43,8 @@ export async function ensureSettingsLoaded(): Promise<AppConfig | null> {
 /** Persists updated app-level settings and updates reactive state. */
 export async function saveAppSettings(next: AppConfig): Promise<boolean> {
 	const ok = await runner.run(async () => {
-		const app = await getCoreApp();
-		await app.saveAppSettings(next);
+		const service = await getPipelineService();
+		await service.saveAppConfig(next);
 		settings.value = next;
 		initialized.value = true;
 		return true;

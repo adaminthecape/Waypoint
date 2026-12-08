@@ -1,6 +1,6 @@
 import { inject, type App as VueApp, type InjectionKey } from 'vue';
 import { createTauriApp, type TauriApp } from '@tauri/composition.js';
-import type { App } from '@core/domain/AppService.js';
+import type { PipelineService } from '@core/service/pipeline-service.js';
 
 /** Injection key for the singleton TauriApp promise provided at app startup. */
 export const TAURI_APP_KEY: InjectionKey<Promise<TauriApp>> = Symbol('TauriApp');
@@ -21,10 +21,10 @@ export function getTauriApp(): Promise<TauriApp> {
 	return cachedInstancePromise;
 }
 
-/** Convenience accessor for the core `App` domain service. */
-export async function getCoreApp(): Promise<App> {
-	const { app } = await getTauriApp();
-	return app;
+/** Convenience accessor for the core `PipelineService`. */
+export async function getPipelineService(): Promise<PipelineService> {
+	const { service } = await getTauriApp();
+	return service;
 }
 
 /** Registers the TauriApp container on the Vue application instance. */

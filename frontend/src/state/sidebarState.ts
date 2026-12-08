@@ -1,7 +1,7 @@
 import { reactive, readonly, ref } from 'vue';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
-import { getCoreApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 
 const isOpen = ref(true);
 const expandedWorkspaceIds = ref<string[]>([]);
@@ -38,8 +38,8 @@ export async function loadWorkspaceCategories(workspaceId: string): Promise<void
 	}
 	loadingWorkspaces[workspaceId] = true;
 	try {
-		const app = await getCoreApp();
-		workspaceCategories[workspaceId] = await app.listCategories(workspaceId);
+		const service = await getPipelineService();
+		workspaceCategories[workspaceId] = await service.listCategories(workspaceId);
 	} catch {
 		workspaceCategories[workspaceId] = workspaceCategories[workspaceId] ?? [];
 	} finally {
@@ -58,8 +58,8 @@ export async function loadCategoryInstances(
 	}
 	loadingCategories[key] = true;
 	try {
-		const app = await getCoreApp();
-		categoryInstances[key] = await app.instances().listInstances(workspaceId, categoryId);
+		const service = await getPipelineService();
+		categoryInstances[key] = await service.listInstances({ workspaceId, category: categoryId });
 	} catch {
 		categoryInstances[key] = categoryInstances[key] ?? [];
 	} finally {

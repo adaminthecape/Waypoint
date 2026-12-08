@@ -1,8 +1,8 @@
 import { computed, ref, readonly } from 'vue';
 import type { ChecklistEntry, InstanceMeta, NoteEntry } from '@core/pipeline/instances/document-helpers.js';
-import type { InstanceDocument } from '@core/pipeline/instances/instance-document.js';
+import type { ChecklistAction, InstanceDetail, PipelineService } from '@core/service/pipeline-service.js';
 import { resolveAllowedTransitions, resolveCategoryStages, type Stage } from '@core/pipeline/utils.js';
-import { getCoreApp, getTauriApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner, toErrorMessage } from '@/state/asyncState.js';
 
 export interface LoadedTask {
@@ -27,12 +27,17 @@ const notesBusy = ref(false);
 const actionError = ref<string | null>(null);
 const runner = createAsyncRunner();
 
-function parseMetadataSafely(doc: InstanceDocument): InstanceMeta | null {
-	try {
-		return doc.parseMetadata();
-	} catch {
-		return null;
-	}
+function applyInstanceDetail(current: LoadedTask, detail: InstanceDetail): LoadedTask {
+	return {
+		...current,
+		id: detail.id,
+		stage: detail.stage,
+		title: detail.title,
+		text: detail.text,
+		checklist: detail.checklist,
+		notes: detail.notes,
+		metadata: detail.metadata,
+	};
 }
 
 /** Clears the currently loaded task state. */
@@ -54,32 +59,34 @@ export async function loadTask(
 	}
 	actionError.value = null;
 	const result = await runner.run(async () => {
-		const app = await getCoreApp();
-		const instances = app.instances();
-		const [ref, categoryMeta] = await Promise.all([
-			instances.findInstanceRef(workspaceId, categoryId, taskId),
-			app.categories().loadCategoryMetadata(workspaceId, categoryId),
+		const service = await getPipelineService();
+		const [detail, categoryMeta] = await Promise.all([
+			service.getInstanceDetail({
+				workspaceId,
+				category: categoryId,
+				id: taskId,
+			}),
+			service.getCategoryMetadata(categoryId, workspaceId),
 		]);
-		const { doc } = await instances.loadInstance(workspaceId, categoryId, ref.stage, ref.id);
 		const stages = resolveCategoryStages(categoryMeta);
 		const allowedTransitions = resolveAllowedTransitions(
 			stages,
-			ref.stage,
+			detail.stage,
 			categoryMeta?.transitions,
 		);
 		const loaded: LoadedTask = {
 			workspaceId,
 			categoryId,
-			id: ref.id,
-			stage: ref.stage,
+			id: detail.id,
+			stage: detail.stage,
 			stages,
 			allowedTransitions,
 			stageColors: { ...(categoryMeta?.stageColors ?? {}) },
-			title: doc.extractHeadingTitle(),
-			text: doc.getText(),
-			checklist: doc.getChecklistEntries(),
-			notes: doc.getNotes(),
-			metadata: parseMetadataSafely(doc),
+			title: detail.title,
+			text: detail.text,
+			checklist: detail.checklist,
+			notes: detail.notes,
+			metadata: detail.metadata,
 		};
 		task.value = loaded;
 		return loaded;
@@ -99,7 +106,7 @@ export async function transitionTask(targetStage: Stage): Promise<boolean> {
 	transitioning.value = true;
 	actionError.value = null;
 	try {
-		const { service } = await getTauriApp();
+		const service = await getPipelineService();
 		await service.transitionInstance(
 			current.id,
 			targetStage,
@@ -118,9 +125,7 @@ export async function transitionTask(targetStage: Stage): Promise<boolean> {
 	}
 }
 
-async function mutateChecklist(
-	mutate: (doc: InstanceDocument) => void,
-): Promise<boolean> {
+async function mutateChecklist(action: ChecklistAction): Promise<boolean> {
 	const current = task.value;
 	if (!current || checklistBusy.value) {
 		return false;
@@ -128,29 +133,15 @@ async function mutateChecklist(
 	checklistBusy.value = true;
 	actionError.value = null;
 	try {
-		const app = await getCoreApp();
-		const instances = app.instances();
-		const doc = await instances.getInstanceDocument(
-			current.workspaceId,
-			current.categoryId,
-			current.stage,
-			current.id,
-		);
-		mutate(doc);
-		await instances.updateInstance(
-			current.workspaceId,
-			current.categoryId,
-			current.stage,
-			current.id,
-			doc,
-		);
-		task.value = {
-			...current,
-			text: doc.getText(),
-			checklist: doc.getChecklistEntries(),
-			notes: doc.getNotes(),
-			metadata: parseMetadataSafely(doc),
-		};
+		const service = await getPipelineService();
+		const detail = await service.updateInstanceChecklist({
+			workspaceId: current.workspaceId,
+			category: current.categoryId,
+			stage: current.stage,
+			id: current.id,
+			action,
+		});
+		task.value = applyInstanceDetail(current, detail);
 		return true;
 	} catch (err) {
 		actionError.value = toErrorMessage(err);
@@ -162,9 +153,7 @@ async function mutateChecklist(
 
 /** Toggles one checklist item's done state on the active task. */
 export function toggleChecklistItem(itemText: string, done: boolean): Promise<boolean> {
-	return mutateChecklist((doc) => {
-		doc.setChecklistItemState(itemText, done);
-	});
+	return mutateChecklist({ type: 'set', itemText, done });
 }
 
 /** Appends a new unchecked item to the active task's Checklist section. */
@@ -174,27 +163,21 @@ export function addChecklistItem(itemText: string): Promise<boolean> {
 		actionError.value = 'Checklist item cannot be empty.';
 		return Promise.resolve(false);
 	}
-	return mutateChecklist((doc) => {
-		doc.appendLinesToSection('Checklist', [`- [ ] ${trimmed}`]);
-	});
+	return mutateChecklist({ type: 'add', itemText: trimmed });
 }
 
 /** Removes one item from the active task's Checklist section. */
 export function removeChecklistItem(itemText: string): Promise<boolean> {
-	return mutateChecklist((doc) => {
-		doc.removeChecklistItem(itemText);
-	});
+	return mutateChecklist({ type: 'remove', itemText });
 }
 
 /** Resets all checklist items on the active task to unchecked. */
 export function resetChecklist(): Promise<boolean> {
-	return mutateChecklist((doc) => {
-		doc.resetChecklist();
-	});
+	return mutateChecklist({ type: 'reset' });
 }
 
 async function mutateNotes(
-	action: (current: LoadedTask, instances: ReturnType<Awaited<ReturnType<typeof getCoreApp>>['instances']>) => Promise<void>,
+	action: (current: LoadedTask, service: PipelineService) => Promise<void>,
 ): Promise<boolean> {
 	const current = task.value;
 	if (!current || notesBusy.value) {
@@ -203,22 +186,15 @@ async function mutateNotes(
 	notesBusy.value = true;
 	actionError.value = null;
 	try {
-		const app = await getCoreApp();
-		const instances = app.instances();
-		await action(current, instances);
-		const doc = await instances.getInstanceDocument(
-			current.workspaceId,
-			current.categoryId,
-			current.stage,
-			current.id,
-		);
-		task.value = {
-			...current,
-			text: doc.getText(),
-			checklist: doc.getChecklistEntries(),
-			notes: doc.getNotes(),
-			metadata: parseMetadataSafely(doc),
-		};
+		const service = await getPipelineService();
+		await action(current, service);
+		const detail = await service.getInstanceDetail({
+			workspaceId: current.workspaceId,
+			category: current.categoryId,
+			stage: current.stage,
+			id: current.id,
+		});
+		task.value = applyInstanceDetail(current, detail);
 		return true;
 	} catch (err) {
 		actionError.value = toErrorMessage(err);
@@ -235,8 +211,14 @@ export function addNote(noteText: string): Promise<boolean> {
 		actionError.value = 'Note text cannot be empty.';
 		return Promise.resolve(false);
 	}
-	return mutateNotes(async (current, instances) => {
-		await instances.addNote(current.workspaceId, current.categoryId, current.stage, current.id, trimmed);
+	return mutateNotes(async (current, service) => {
+		await service.addInstanceNote({
+			workspaceId: current.workspaceId,
+			category: current.categoryId,
+			stage: current.stage,
+			id: current.id,
+			text: trimmed,
+		});
 	});
 }
 
@@ -247,8 +229,15 @@ export function updateNote(noteId: number, noteText: string): Promise<boolean> {
 		actionError.value = 'Note text cannot be empty.';
 		return Promise.resolve(false);
 	}
-	return mutateNotes(async (current, instances) => {
-		await instances.updateNote(current.workspaceId, current.categoryId, current.stage, current.id, noteId, trimmed);
+	return mutateNotes(async (current, service) => {
+		await service.updateInstanceNote({
+			workspaceId: current.workspaceId,
+			category: current.categoryId,
+			stage: current.stage,
+			id: current.id,
+			noteId,
+			text: trimmed,
+		});
 	});
 }
 

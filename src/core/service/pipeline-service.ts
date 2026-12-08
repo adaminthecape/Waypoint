@@ -2,6 +2,7 @@ import {
 	AppConfigStore,
 	AppSettings,
 	AppVoiceSettings,
+	type AppConfig,
 	type VoiceSettings,
 	type WorkspaceConfig,
 } from '../config/app-config.js';
@@ -10,6 +11,7 @@ import { transitionInstance, type TransitionResult } from '../pipeline/transitio
 import { AgentOrchestrator } from '../llm/orchestrator.js';
 import { AiQueue, type AiQueueFailure } from '../llm/ai-queue.js';
 import type { AiQueueEntry, AiQueueJob } from '../llm/ai-queue-schema.js';
+import type { StageAgent } from '../llm/agent-document.js';
 import {
 	type AgentRuntime,
 	type ReasoningSummary,
@@ -22,10 +24,20 @@ import type { SttClient, SttModelInfo, SttTranscribeOptions } from '../ports.js'
 import { choiceList, DEFAULT_PROVIDERS, FALLBACK_MODELS } from './catalog.js';
 import { PipelineError, formatZodIssues } from '../utils/errors.js';
 import { assertCategoryName, DEFAULT_STAGES, resolveCategoryStages, Stage } from '../pipeline/utils.js';
+import type { CategoryDocuments } from '../pipeline/types.js';
 import { InstanceFile, InstanceListing, InstanceSummary } from '../pipeline/instances/types.js';
-import type { NoteEntry } from '../pipeline/instances/document-helpers.js';
+import type { ChecklistEntry, InstanceMeta, NoteEntry } from '../pipeline/instances/document-helpers.js';
+import type { InstanceDocument } from '../pipeline/instances/instance-document.js';
 import { App } from '../domain/AppService.js';
+import type { Reminder } from '../domain/ReminderService.js';
 import { CategoryMetadata, categoryMetadataSchema } from '../file-api/CategoryFileApi.js';
+import {
+	exportWorkspaceBundle,
+	importWorkspaceBundle,
+	type ConflictStrategy,
+	type ImportBundleResult,
+	type WorkspaceBundle,
+} from '../lan-transfer/index.js';
 
 export interface PipelineServiceDeps {
 	config: AppConfigStore;
@@ -37,9 +49,32 @@ export interface PipelineServiceDeps {
 }
 
 export interface ListOptions {
+	workspaceId?: string;
 	category?: string;
 	stage?: string;
 }
+
+export interface CategoryAgentEntry {
+	/** Stage name or 'chat' (matches the agent's filename without .md). */
+	target: string;
+	agent: StageAgent;
+}
+
+export interface InstanceDetail {
+	id: string;
+	stage: Stage;
+	title: string;
+	text: string;
+	checklist: ChecklistEntry[];
+	notes: NoteEntry[];
+	metadata: InstanceMeta | null;
+}
+
+export type ChecklistAction =
+	| { type: 'set'; itemText: string; done: boolean }
+	| { type: 'add'; itemText: string }
+	| { type: 'remove'; itemText: string }
+	| { type: 'reset' };
 
 export interface WorkspaceList {
 	selected?: string;
@@ -82,21 +117,60 @@ export interface PipelineService {
 	wid: () => Promise<string>;
 	/** Throws if no workspace is selected or the selected one is missing from settings. */
 	ensureWorkspace(): Promise<void>;
-	listCategories(): Promise<CategoryMetadata[]>;
+	getAppConfig(): Promise<AppConfig | null>;
+	saveAppConfig(next: AppConfig): Promise<void>;
+	provisionWorkspace(workspaceId: string): Promise<void>;
+	listCategories(workspaceId?: string): Promise<CategoryMetadata[]>;
+	addCategory(cid: string, documents?: Partial<CategoryDocuments>, workspaceId?: string): Promise<void>;
 	createCategory(
 		name: string,
 		title: string,
 		template?: string,
-		options?: { stages?: Stage[]; transitions?: Record<string, Stage[]> },
+		options?: { stages?: Stage[]; transitions?: Record<string, Stage[]>; workspaceId?: string },
 	): Promise<CategoryMetadata>;
+	getCategoryMetadata(name: string, workspaceId?: string): Promise<CategoryMetadata | null>;
+	updateCategoryMetadata(
+		name: string,
+		patch: Partial<CategoryMetadata>,
+		workspaceId?: string,
+	): Promise<CategoryMetadata>;
+	removeCategory(name: string, workspaceId?: string): Promise<void>;
 	/** The Markdown copied into each new instance of the category. */
-	getCategoryTemplate(name: string): Promise<string>;
-	updateCategoryTemplate(name: string, template: string): Promise<void>;
+	getCategoryTemplate(name: string, workspaceId?: string): Promise<string>;
+	updateCategoryTemplate(name: string, template: string, workspaceId?: string): Promise<void>;
+	removeCategoryTemplate(name: string, workspaceId?: string): Promise<void>;
+	getCategoryData(name: string, workspaceId?: string): Promise<Record<string, unknown>>;
+	setCategoryDataEntry(name: string, key: string, value: string, workspaceId?: string): Promise<void>;
+	removeCategoryDataKey(name: string, key: string, workspaceId?: string): Promise<void>;
+	clearCategoryData(name: string, workspaceId?: string): Promise<void>;
+	listCategoryAgents(name: string, workspaceId?: string): Promise<CategoryAgentEntry[]>;
+	saveCategoryAgent(
+		name: string,
+		target: string,
+		agent: StageAgent,
+		workspaceId?: string,
+	): Promise<void>;
+	removeCategoryAgent(name: string, agentName: string, workspaceId?: string): Promise<void>;
+	listCategoryReminders(name: string, workspaceId?: string): Promise<Reminder[]>;
+	clearCategoryReminders(name: string, workspaceId?: string): Promise<void>;
 	createInstance(category: string): Promise<InstanceFile>;
 	createNote(input: { category: string; text: string }): Promise<InstanceFile>;
 	appendToInstance(input: { category: string; id: string; text: string }): Promise<void>;
-	addInstanceNote(input: { category?: string; id: string; text: string }): Promise<NoteEntry>;
-	updateInstanceNote(input: { category?: string; id: string; noteId: number; text: string }): Promise<NoteEntry>;
+	addInstanceNote(input: {
+		workspaceId?: string;
+		category?: string;
+		stage?: Stage;
+		id: string;
+		text: string;
+	}): Promise<NoteEntry>;
+	updateInstanceNote(input: {
+		workspaceId?: string;
+		category?: string;
+		stage?: Stage;
+		id: string;
+		noteId: number;
+		text: string;
+	}): Promise<NoteEntry>;
 	listInstances(options?: ListOptions): Promise<InstanceListing[]>;
 	/** The stage agent jobs queued or running for a category, in the order they were enqueued. */
 	listAiQueue(category: string): Promise<AiQueueJob[]>;
@@ -105,7 +179,31 @@ export interface PipelineService {
 	/** Resolves once every queued stage agent has run. Returns the jobs that failed, which stay in the queue. */
 	waitForAiQueue(): Promise<AiQueueFailure[]>;
 	/** The full Markdown of one instance file, with its current stage. */
-	getInstanceFile(input: { category: string; id: string }): Promise<{ stage: Stage; text: string }>;
+	getInstanceFile(input: {
+		workspaceId?: string;
+		category: string;
+		stage?: Stage;
+		id: string;
+	}): Promise<{ stage: Stage; text: string }>;
+	getInstanceDetail(input: {
+		workspaceId?: string;
+		category: string;
+		stage?: Stage;
+		id: string;
+	}): Promise<InstanceDetail>;
+	updateInstanceChecklist(input: {
+		workspaceId?: string;
+		category: string;
+		stage: Stage;
+		id: string;
+		action: ChecklistAction;
+	}): Promise<InstanceDetail>;
+	removeInstance(input: {
+		workspaceId?: string;
+		category: string;
+		stage: Stage;
+		id: string;
+	}): Promise<void>;
 	transitionInstance(
 		id: string,
 		target: Stage,
@@ -113,6 +211,7 @@ export interface PipelineService {
 	): Promise<TransitionResult>;
 	/** Sends one message in a chat about an instance. The saved history is the context and is updated on success. */
 	chatWithInstance(input: {
+		workspaceId?: string;
 		category: string;
 		id: string;
 		message: string;
@@ -120,9 +219,23 @@ export interface PipelineService {
 		thinking?: ThinkingLevel;
 	}): Promise<ChatReply>;
 	/** The saved chat history for an instance, oldest first. */
-	getChatHistory(input: { category: string; id: string }): Promise<ChatHistoryTurn[]>;
+	getChatHistory(input: {
+		workspaceId?: string;
+		category: string;
+		id: string;
+	}): Promise<ChatHistoryTurn[]>;
 	/** Deletes the saved chat history for an instance. */
-	clearChatHistory(input: { category: string; id: string }): Promise<void>;
+	clearChatHistory(input: {
+		workspaceId?: string;
+		category: string;
+		id: string;
+	}): Promise<void>;
+	exportWorkspaceBundle(workspaceId: string): Promise<WorkspaceBundle>;
+	importWorkspaceBundle(
+		workspaceId: string,
+		bundle: WorkspaceBundle,
+		conflictStrategy: ConflictStrategy,
+	): Promise<ImportBundleResult>;
 	getSettings(): Promise<SettingsSummary>;
 	setProvider(name: string): Promise<void>;
 	setModel(model: string): Promise<void>;
@@ -150,6 +263,26 @@ function requireText(value: string, label: string): string {
 		throw new PipelineError(`${label} cannot be empty.`, 'invalid');
 	}
 	return trimmed;
+}
+
+function parseMetadataSafely(doc: InstanceDocument): InstanceMeta | null {
+	try {
+		return doc.parseMetadata();
+	} catch {
+		return null;
+	}
+}
+
+function toInstanceDetail(id: string, stage: Stage, doc: InstanceDocument): InstanceDetail {
+	return {
+		id,
+		stage,
+		title: doc.extractHeadingTitle(),
+		text: doc.getText(),
+		checklist: doc.getChecklistEntries(),
+		notes: doc.getNotes(),
+		metadata: parseMetadataSafely(doc),
+	};
 }
 
 /** Operations on the workspace and app settings. Invalid input throws `PipelineError` with exit code 2. */
@@ -195,12 +328,30 @@ export function createPipelineService({
 			await workspace();
 		},
 
-		async listCategories() {
-			return app.listCategories(await this.wid());
+		async getAppConfig() {
+			return app.getAppSettings();
+		},
+
+		async saveAppConfig(next) {
+			await app.saveAppSettings(next);
+		},
+
+		async provisionWorkspace(workspaceId) {
+			await app.provisionWorkspace(workspaceId);
+		},
+
+		async listCategories(workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.listCategories(wid);
+		},
+
+		async addCategory(cid, documents, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.addCategory(wid, cid, documents);
 		},
 
 		async createCategory(name, title, template, options) {
-			const wid = await this.wid();
+			const wid = options?.workspaceId ?? (await this.wid());
 			const trimmedName = name.trim();
 			const metadataInput: CategoryMetadata = {
 				title: title.trim(),
@@ -226,14 +377,86 @@ export function createPipelineService({
 			return category;
 		},
 
-		async getCategoryTemplate(name) {
-			const wid = await this.wid();
+		async getCategoryMetadata(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.categories().loadCategoryMetadata(wid, name);
+		},
+
+		async updateCategoryMetadata(name, patch, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.categories().saveCategoryMetadata(wid, name, patch);
+		},
+
+		async removeCategory(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.categories().removeCategory(wid, name);
+		},
+
+		async getCategoryTemplate(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
 			return (await app.categories().loadCategoryTemplate(wid, name)) ?? '';
 		},
 
-		async updateCategoryTemplate(name, template) {
-			const wid = await this.wid();
+		async updateCategoryTemplate(name, template, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
 			await app.categories().saveCategoryTemplate(wid, name, template);
+		},
+
+		async removeCategoryTemplate(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.categories().removeCategoryTemplate(wid, name);
+		},
+
+		async getCategoryData(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.categories().loadCategoryData(wid, name);
+		},
+
+		async setCategoryDataEntry(name, key, value, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.categories().saveCategoryData(wid, name, key, value);
+		},
+
+		async removeCategoryDataKey(name, key, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.categories().removeCategoryDataKey(wid, name, key);
+		},
+
+		async clearCategoryData(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.categories().removeCategoryData(wid, name);
+		},
+
+		async listCategoryAgents(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			const names = await app.agents().listAgents(wid, name);
+			const loaded = await Promise.all(
+				names.map(async (target) => {
+					const agent = await app.agents().loadAgent(wid, name, target);
+					return agent ? { target, agent } : null;
+				}),
+			);
+			return loaded.filter((entry): entry is CategoryAgentEntry => entry !== null);
+		},
+
+		async saveCategoryAgent(name, target, agent, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.agents().updateAgent(wid, name, agent, target);
+		},
+
+		async removeCategoryAgent(name, agentName, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.agents().removeAgent(wid, name, agentName);
+		},
+
+		async listCategoryReminders(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.reminders().listCategoryReminders(wid, name);
+		},
+
+		async clearCategoryReminders(name, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.reminders().removeCategoryReminders(wid, name);
 		},
 
 		async createInstance(category) {
@@ -265,7 +488,10 @@ export function createPipelineService({
 			if (input.category !== undefined) {
 				assertCategoryName(input.category);
 			}
-			const wid = await this.wid();
+			const wid = input.workspaceId ?? (await this.wid());
+			if (input.category !== undefined && input.stage !== undefined) {
+				return app.instances().addNote(wid, input.category, input.stage, input.id, input.text);
+			}
 			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
 			return app.instances().addNote(wid, ref.category, ref.stage, ref.id, input.text);
 		},
@@ -274,7 +500,12 @@ export function createPipelineService({
 			if (input.category !== undefined) {
 				assertCategoryName(input.category);
 			}
-			const wid = await this.wid();
+			const wid = input.workspaceId ?? (await this.wid());
+			if (input.category !== undefined && input.stage !== undefined) {
+				return app
+					.instances()
+					.updateNote(wid, input.category, input.stage, input.id, input.noteId, input.text);
+			}
 			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
 			return app.instances().updateNote(wid, ref.category, ref.stage, ref.id, input.noteId, input.text);
 		},
@@ -283,7 +514,7 @@ export function createPipelineService({
 			if (options.category !== undefined) {
 				assertCategoryName(options.category);
 			}
-			const wid = await this.wid();
+			const wid = options.workspaceId ?? (await this.wid());
 			if (options.stage !== undefined) {
 				let validStages: readonly Stage[];
 				if (options.category !== undefined) {
@@ -342,17 +573,62 @@ export function createPipelineService({
 
 		async getInstanceFile(input) {
 			assertCategoryName(input.category);
-			const wid = await this.wid();
+			const wid = input.workspaceId ?? (await this.wid());
+			if (input.stage !== undefined) {
+				const doc = await app
+					.instances()
+					.getInstanceDocument(wid, input.category, input.stage, input.id);
+				return { stage: input.stage, text: doc.getText() };
+			}
 			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
 			const doc = await app.instances().getInstanceDocument(wid, input.category, ref.stage, ref.id);
 			return { stage: ref.stage, text: doc.getText() };
+		},
+
+		async getInstanceDetail(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			const stage =
+				input.stage ??
+				(await app.instances().findInstanceRef(wid, input.category, input.id)).stage;
+			const { doc } = await app.instances().loadInstance(wid, input.category, stage, input.id);
+			return toInstanceDetail(input.id, stage, doc);
+		},
+
+		async updateInstanceChecklist(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			const instances = app.instances();
+			const doc = await instances.getInstanceDocument(wid, input.category, input.stage, input.id);
+			switch (input.action.type) {
+				case 'set':
+					doc.setChecklistItemState(input.action.itemText, input.action.done);
+					break;
+				case 'add':
+					doc.appendLinesToSection('Checklist', [`- [ ] ${input.action.itemText}`]);
+					break;
+				case 'remove':
+					doc.removeChecklistItem(input.action.itemText);
+					break;
+				case 'reset':
+					doc.resetChecklist();
+					break;
+			}
+			await instances.updateInstance(wid, input.category, input.stage, input.id, doc);
+			return toInstanceDetail(input.id, input.stage, doc);
+		},
+
+		async removeInstance(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			await app.instances().removeInstance(wid, input.category, input.stage, input.id);
 		},
 
 		async chatWithInstance(input) {
 			assertCategoryName(input.category);
 			assertThinkingLevel(input.thinking);
 			const message = requireText(input.message, 'Message');
-			const wid = await this.wid();
+			const wid = input.workspaceId ?? (await this.wid());
 			const runtime = await loadAgents();
 			const orchestrator = new AgentOrchestrator(app, wid);
 			return orchestrator.chatWithInstance(
@@ -368,14 +644,22 @@ export function createPipelineService({
 
 		async getChatHistory(input) {
 			assertCategoryName(input.category);
-			const wid = await this.wid();
+			const wid = input.workspaceId ?? (await this.wid());
 			return new AgentOrchestrator(app, wid).loadChatHistory(input.category, input.id);
 		},
 
 		async clearChatHistory(input) {
 			assertCategoryName(input.category);
-			const wid = await this.wid();
+			const wid = input.workspaceId ?? (await this.wid());
 			await new AgentOrchestrator(app, wid).clearChatHistory(input.category, input.id);
+		},
+
+		async exportWorkspaceBundle(workspaceId) {
+			return exportWorkspaceBundle(app.data(), workspaceId);
+		},
+
+		async importWorkspaceBundle(workspaceId, bundle, conflictStrategy) {
+			return importWorkspaceBundle(app.data(), workspaceId, bundle, conflictStrategy);
 		},
 
 		async getSettings() {
