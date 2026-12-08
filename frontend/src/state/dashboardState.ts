@@ -86,7 +86,7 @@ export async function loadDashboard(): Promise<void> {
 		if (state.loadedWorkspaceId !== wid) {
 			state.categories = [];
 			state.tasks = [];
-			state.loadedWorkspaceId = wid;
+			state.loadedWorkspaceId = null;
 		}
 		const service = await getPipelineService();
 		const dashboard = await service.getWorkspaceDashboard(wid);

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted } from 'vue';
+import { computed, onMounted, watch } from 'vue';
 import { isCloudWorkspace } from '@core/config/app-config.js';
 import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import BottomNavBar from '@/components/sidebar/BottomNavBar.vue';
@@ -36,6 +36,7 @@ const {
 	state: appState,
 	initializeAppState,
 	selectWorkspace,
+	refreshCategories,
 	selectIntegration,
 	setIntegrationModel,
 	refreshModels,
@@ -178,6 +179,43 @@ onMounted(async () => {
 		}
 	});
 });
+
+watch(
+	() => {
+		const wid = appState.activeWorkspaceId;
+		return [wid, wid ? cloudStates[wid]?.status : undefined] as const;
+	},
+	([wid, status], [prevWid, prevStatus]) => {
+		if (!wid || status !== 'connected') {
+			return;
+		}
+		if (wid === prevWid && prevStatus === 'connected') {
+			return;
+		}
+		if (wid === prevWid || prevWid === null) {
+			void refreshCategories().then(() => {
+				if (activeView.value === 'dashboard') {
+					return loadDashboard();
+				}
+			});
+		}
+	},
+);
+
+watch(
+	() => sidebar.expandedWorkspaceIds.value.map((wid) => [wid, cloudStates[wid]?.status] as const),
+	(entries, prevEntries) => {
+		const prevMap = new Map(prevEntries ?? []);
+		for (const [wid, status] of entries) {
+			if (status === 'connected' && prevMap.get(wid) !== 'connected') {
+				const ws = appState.settings?.workspaces?.[wid];
+				if (ws && isCloudWorkspace(ws)) {
+					void sidebar.loadWorkspaceCategories(wid);
+				}
+			}
+		}
+	},
+);
 </script>
 
 <template>
