@@ -3,20 +3,31 @@ import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import AppIcon from '@/components/common/AppIcon.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import type { BreadcrumbItem } from '@/components/sidebar/breadcrumbs.js';
+import type { NavigationHistoryEntry } from '@/state/navigationHistory.js';
+
+const LONG_PRESS_MS = 450;
+const TOUCH_MOVE_THRESHOLD_PX = 10;
 
 const props = defineProps<{
 	showMenuButton: boolean;
 	breadcrumbs: readonly BreadcrumbItem[];
+	historyEntries: readonly NavigationHistoryEntry[];
 }>();
 
 const emit = defineEmits<{
 	openMenu: [];
 	selectCrumb: [id: string];
+	back: [];
+	selectHistory: [index: number];
 }>();
 
 const isKeyboardOpen = ref(false);
 const listRef = ref<HTMLOListElement | null>(null);
+const historyControlRef = ref<HTMLElement | null>(null);
 const collapsedCount = ref(0);
+const isHistoryOpen = ref(false);
+
+const hasHistory = computed(() => props.historyEntries.length > 0);
 
 const collapsibleIndices = computed(() => {
 	const indices: number[] = [];
@@ -72,6 +83,106 @@ function handleCrumbClick(crumb: BreadcrumbItem): void {
 	emit('selectCrumb', crumb.id);
 }
 
+let longPressTimer: ReturnType<typeof setTimeout> | null = null;
+let longPressTriggered = false;
+let touchStartX = 0;
+let touchStartY = 0;
+
+function clearLongPressTimer(): void {
+	if (longPressTimer !== null) {
+		clearTimeout(longPressTimer);
+		longPressTimer = null;
+	}
+}
+
+function closeHistoryMenu(): void {
+	isHistoryOpen.value = false;
+}
+
+function toggleHistoryMenu(): void {
+	if (!hasHistory.value) {
+		return;
+	}
+	isHistoryOpen.value = !isHistoryOpen.value;
+}
+
+function handleBackPointerDown(event: PointerEvent): void {
+	if (!hasHistory.value || event.pointerType !== 'touch') {
+		return;
+	}
+	clearLongPressTimer();
+	longPressTriggered = false;
+	touchStartX = event.clientX;
+	touchStartY = event.clientY;
+	longPressTimer = setTimeout(() => {
+		longPressTimer = null;
+		longPressTriggered = true;
+		isHistoryOpen.value = true;
+	}, LONG_PRESS_MS);
+}
+
+function handleBackPointerMove(event: PointerEvent): void {
+	if (longPressTimer === null) {
+		return;
+	}
+	const dx = event.clientX - touchStartX;
+	const dy = event.clientY - touchStartY;
+	if (Math.hypot(dx, dy) > TOUCH_MOVE_THRESHOLD_PX) {
+		clearLongPressTimer();
+	}
+}
+
+function handleBackPointerUp(): void {
+	clearLongPressTimer();
+}
+
+function handleBackClick(): void {
+	if (!hasHistory.value) {
+		return;
+	}
+	if (longPressTriggered) {
+		longPressTriggered = false;
+		return;
+	}
+	closeHistoryMenu();
+	emit('back');
+}
+
+function handleBackContextMenu(): void {
+	if (!hasHistory.value) {
+		return;
+	}
+	if (longPressTriggered) {
+		return;
+	}
+	isHistoryOpen.value = true;
+}
+
+function handleSelectHistoryItem(index: number): void {
+	closeHistoryMenu();
+	emit('selectHistory', index);
+}
+
+function handleDocumentPointerDown(event: PointerEvent): void {
+	if (!isHistoryOpen.value) {
+		return;
+	}
+	const target = event.target;
+	if (
+		target instanceof Node &&
+		historyControlRef.value &&
+		!historyControlRef.value.contains(target)
+	) {
+		closeHistoryMenu();
+	}
+}
+
+function handleWindowKeydown(event: KeyboardEvent): void {
+	if (isHistoryOpen.value && event.key === 'Escape') {
+		closeHistoryMenu();
+	}
+}
+
 function isEditableElement(el: Element | null): boolean {
 	if (!el || !(el instanceof HTMLElement)) {
 		return false;
@@ -123,11 +234,22 @@ watch(
 	{ deep: true },
 );
 
+watch(
+	() => props.historyEntries.length,
+	(len) => {
+		if (len === 0) {
+			closeHistoryMenu();
+		}
+	},
+);
+
 onMounted(() => {
 	if (typeof window !== 'undefined') {
 		window.visualViewport?.addEventListener('resize', updateKeyboardState);
+		window.addEventListener('keydown', handleWindowKeydown);
 		document.addEventListener('focusin', updateKeyboardState);
 		document.addEventListener('focusout', updateKeyboardState);
+		document.addEventListener('pointerdown', handleDocumentPointerDown);
 	}
 	if (typeof ResizeObserver !== 'undefined' && listRef.value) {
 		lastMeasuredWidth = listRef.value.clientWidth;
@@ -140,6 +262,7 @@ onMounted(() => {
 });
 
 onBeforeUnmount(() => {
+	clearLongPressTimer();
 	if (resizeRafId !== null) {
 		cancelAnimationFrame(resizeRafId);
 		resizeRafId = null;
@@ -147,8 +270,10 @@ onBeforeUnmount(() => {
 	resizeObserver?.disconnect();
 	if (typeof window !== 'undefined') {
 		window.visualViewport?.removeEventListener('resize', updateKeyboardState);
+		window.removeEventListener('keydown', handleWindowKeydown);
 		document.removeEventListener('focusin', updateKeyboardState);
 		document.removeEventListener('focusout', updateKeyboardState);
+		document.removeEventListener('pointerdown', handleDocumentPointerDown);
 	}
 });
 </script>
@@ -201,6 +326,63 @@ onBeforeUnmount(() => {
 				</UiButton>
 			</li>
 		</ol>
+
+		<div ref="historyControlRef" class="history-control">
+			<div
+				v-if="isHistoryOpen && hasHistory"
+				class="history-dropdown"
+				role="menu"
+				aria-label="Navigation history"
+			>
+				<div class="history-dropdown-header">Recent History</div>
+				<UiButton
+					v-for="(entry, index) in historyEntries"
+					:key="entry.id"
+					role="menuitem"
+					variant="ghost"
+					size="sm"
+					align="start"
+					block
+					:icon="entry.icon"
+					class="history-item-btn"
+					:title="entry.description"
+					@click="handleSelectHistoryItem(index)"
+				>
+					<span class="history-item-label">{{ entry.description }}</span>
+				</UiButton>
+			</div>
+
+			<div class="history-split-btn" role="group" aria-label="Back navigation">
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="arrow-left"
+					class="back-btn"
+					:disabled="!hasHistory"
+					aria-label="Go back"
+					:title="hasHistory ? 'Go back' : 'No history'"
+					@pointerdown="handleBackPointerDown"
+					@pointermove="handleBackPointerMove"
+					@pointerup="handleBackPointerUp"
+					@pointercancel="handleBackPointerUp"
+					@contextmenu.prevent="handleBackContextMenu"
+					@click="handleBackClick"
+				/>
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="chevron-up"
+					class="history-menu-btn"
+					:disabled="!hasHistory"
+					:active="isHistoryOpen"
+					aria-label="Navigation history"
+					aria-haspopup="menu"
+					:aria-expanded="isHistoryOpen"
+					:title="hasHistory ? 'Navigation history' : 'No history'"
+					@click="toggleHistoryMenu"
+				/>
+			</div>
+		</div>
 	</nav>
 </template>
 
@@ -283,6 +465,85 @@ onBeforeUnmount(() => {
 }
 
 .crumb-label {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
+.history-control {
+	position: relative;
+	display: inline-flex;
+	align-items: center;
+	flex-shrink: 0;
+}
+
+.history-split-btn {
+	display: inline-flex;
+	align-items: center;
+}
+
+.back-btn {
+	width: 30px;
+	height: 32px;
+	padding: 0;
+	background: var(--code-bg);
+	border-top-right-radius: 0;
+	border-bottom-right-radius: 0;
+	flex-shrink: 0;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: manipulation;
+}
+
+.history-menu-btn {
+	width: 22px;
+	height: 32px;
+	padding: 0;
+	margin-left: -1px;
+	background: var(--code-bg);
+	border-top-left-radius: 0;
+	border-bottom-left-radius: 0;
+	font-size: 0.7rem;
+	flex-shrink: 0;
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: manipulation;
+}
+
+.history-dropdown {
+	position: absolute;
+	bottom: calc(100% + var(--space-xs));
+	right: 0;
+	z-index: 50;
+	min-width: 14rem;
+	max-width: min(22rem, calc(100vw - 20px));
+	max-height: min(60vh, 320px);
+	overflow-y: auto;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-xs);
+	padding: var(--space-xs);
+	border-radius: var(--radius-md);
+	border: 1px solid var(--border);
+	background: var(--bg);
+	box-shadow: var(--shadow);
+}
+
+.history-dropdown-header {
+	padding: 2px var(--space-sm);
+	font-size: 0.72rem;
+	font-weight: 600;
+	color: var(--text);
+	opacity: 0.7;
+	text-transform: uppercase;
+	letter-spacing: 0.04em;
+}
+
+.history-item-btn {
+	min-width: 0;
+}
+
+.history-item-label {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;

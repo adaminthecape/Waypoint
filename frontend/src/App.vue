@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, onMounted, watch } from 'vue';
+import { computed, nextTick, onMounted, watch } from 'vue';
 import { isCloudWorkspace } from '@core/config/app-config.js';
 import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import BottomNavBar from '@/components/sidebar/BottomNavBar.vue';
@@ -17,6 +17,11 @@ import FocusModeView from '@/views/FocusModeView.vue';
 import { useAppState } from '@/state/appState.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useNavigationState } from '@/state/navigationState.js';
+import {
+	createNavigationKey,
+	useNavigationHistory,
+	type NavigationHistoryEntry,
+} from '@/state/navigationHistory.js';
 import { categoryKey, useSidebarState } from '@/state/sidebarState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
@@ -31,7 +36,14 @@ const {
 	navigateTo,
 	openCategoryOverview,
 	openTaskOverview,
+	restoreNavigationState,
 } = useNavigationState();
+const {
+	entries: historyEntries,
+	recordLocation,
+	popBack,
+	jumpToHistoryIndex,
+} = useNavigationHistory();
 const {
 	state: appState,
 	initializeAppState,
@@ -164,6 +176,85 @@ function handleOpenSettings(): void {
 	if (!sidebar.isPersistentMode.value) {
 		sidebar.closeSidebar();
 	}
+}
+
+let isRestoringHistory = false;
+
+watch(
+	() => ({
+		initialized: appState.initialized,
+		view: activeView.value,
+		workspaceId: appState.activeWorkspaceId,
+		categoryTarget: activeCategoryTarget.value,
+		taskTarget: activeTaskTarget.value,
+		settingsWorkspaceId: settingsWorkspaceId.value,
+		settingsCategoryTarget: settingsCategoryTarget.value,
+		crumbs: breadcrumbs.value,
+	}),
+	(state) => {
+		if (!state.initialized || isRestoringHistory) {
+			return;
+		}
+		const baseSnapshot = {
+			view: state.view,
+			workspaceId: state.workspaceId,
+			categoryTarget: state.categoryTarget,
+			taskTarget: state.taskTarget,
+			settingsWorkspaceId: state.settingsWorkspaceId,
+			settingsCategoryTarget: state.settingsCategoryTarget,
+		};
+		const key = createNavigationKey(baseSnapshot);
+		const description = state.crumbs.map((c) => c.label).join(' › ');
+		const icon = state.crumbs[state.crumbs.length - 1]?.icon ?? 'workspace';
+		recordLocation({
+			description,
+			icon,
+			snapshot: {
+				key,
+				...baseSnapshot,
+			},
+		});
+	},
+	{ deep: true, immediate: true },
+);
+
+async function applyHistoryEntry(entry: NavigationHistoryEntry | null): Promise<void> {
+	if (!entry) {
+		return;
+	}
+	isRestoringHistory = true;
+	try {
+		const { snapshot } = entry;
+		if (snapshot.workspaceId && appState.activeWorkspaceId !== snapshot.workspaceId) {
+			await selectWorkspace(snapshot.workspaceId);
+			if (snapshot.view === 'dashboard') {
+				await loadDashboard();
+			}
+		} else if (snapshot.view === 'dashboard') {
+			await loadDashboard();
+		}
+		restoreNavigationState({
+			view: snapshot.view,
+			categoryTarget: snapshot.categoryTarget,
+			taskTarget: snapshot.taskTarget,
+			settingsWorkspaceId: snapshot.settingsWorkspaceId,
+			settingsCategoryTarget: snapshot.settingsCategoryTarget,
+		});
+		if (!sidebar.isPersistentMode.value) {
+			sidebar.closeSidebar();
+		}
+		await nextTick();
+	} finally {
+		isRestoringHistory = false;
+	}
+}
+
+function handleNavigateBack(): void {
+	void applyHistoryEntry(popBack());
+}
+
+function handleSelectHistoryEntry(index: number): void {
+	void applyHistoryEntry(jumpToHistoryIndex(index));
 }
 
 onMounted(async () => {
@@ -316,8 +407,11 @@ watch(
 			<BottomNavBar
 				:show-menu-button="!sidebar.isOpen.value || !sidebar.isPersistentMode.value"
 				:breadcrumbs="breadcrumbs"
+				:history-entries="historyEntries"
 				@open-menu="sidebar.openSidebar"
 				@select-crumb="handleSelectBreadcrumb"
+				@back="handleNavigateBack"
+				@select-history="handleSelectHistoryEntry"
 			/>
 		</div>
 	</div>

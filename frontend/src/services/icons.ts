@@ -10,6 +10,7 @@ import {
 	faCheck,
 	faChevronDown,
 	faChevronRight,
+	faChevronUp,
 	faClock,
 	faCloud,
 	faCog,
@@ -50,6 +51,7 @@ library.add(
 	faCheck,
 	faChevronDown,
 	faChevronRight,
+	faChevronUp,
 	faClock,
 	faCloud,
 	faCog,
@@ -87,6 +89,7 @@ export type AppIconName =
 	| 'check'
 	| 'chevron-down'
 	| 'chevron-right'
+	| 'chevron-up'
 	| 'clock'
 	| 'cloud'
 	| 'cog'
@@ -125,6 +128,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	check: ['fas', 'check'],
 	'chevron-down': ['fas', 'chevron-down'],
 	'chevron-right': ['fas', 'chevron-right'],
+	'chevron-up': ['fas', 'chevron-up'],
 	clock: ['fas', 'clock'],
 	cloud: ['fas', 'cloud'],
 	cog: ['fas', 'cog'],

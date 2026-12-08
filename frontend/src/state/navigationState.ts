@@ -62,6 +62,24 @@ export function openFocusMode(): void {
 	activeView.value = 'focus';
 }
 
+export interface RestorableNavigationState {
+	view: ActiveView;
+	categoryTarget: CategoryTarget | null;
+	taskTarget: TaskTarget | null;
+	settingsWorkspaceId: string | null;
+	settingsCategoryTarget: CategoryTarget | null;
+}
+
+export function restoreNavigationState(target: RestorableNavigationState): void {
+	activeCategoryTarget.value = target.categoryTarget ? { ...target.categoryTarget } : null;
+	activeTaskTarget.value = target.taskTarget ? { ...target.taskTarget } : null;
+	settingsWorkspaceId.value = target.settingsWorkspaceId;
+	settingsCategoryTarget.value = target.settingsCategoryTarget
+		? { ...target.settingsCategoryTarget }
+		: null;
+	activeView.value = target.view;
+}
+
 export function useNavigationState() {
 	return {
 		activeView: readonly(activeView),
@@ -75,5 +93,6 @@ export function useNavigationState() {
 		openWorkspaceSettings,
 		openCategorySettings,
 		openFocusMode,
+		restoreNavigationState,
 	};
 }
