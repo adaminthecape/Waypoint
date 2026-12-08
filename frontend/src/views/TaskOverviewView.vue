@@ -8,9 +8,9 @@ import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
 import StageTransitionBar from '@/components/task/StageTransitionBar.vue';
 import TaskChecklist from '@/components/task/TaskChecklist.vue';
 import TaskNotes from '@/components/task/TaskNotes.vue';
-import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
+import UiPageHeader from '@/components/ui/UiPageHeader.vue';
 import UiTabs, { type UiTabItem } from '@/components/ui/UiTabs.vue';
 import { splitTaskDocument } from '@/utils/taskDocument.js';
 import { useNavigationState } from '@/state/navigationState.js';
@@ -155,20 +155,19 @@ function formatDate(dateString: string): string {
 
 <template>
 	<main class="task-overview-page" :class="{ 'fill-viewport': activeTab === 'chat' && !loading && !!task }">
-		<header class="task-header">
-			<div class="heading-group">
-				<div class="title-row">
-					<h1>{{ task?.title || taskId || 'Task' }}</h1>
-					<UiBadge v-if="task?.stage" variant="accent">{{ task.stage }}</UiBadge>
-				</div>
-				<div class="meta-row">
+		<UiPageHeader
+			:title="task?.title || taskId || 'Task'"
+			:badge="task?.stage"
+		>
+			<template v-if="(workspaceId && categoryId) || task?.metadata?.created_at" #caption>
+				<span class="meta-row">
 					<code v-if="workspaceId && categoryId">{{ workspaceId }} / {{ categoryId }} / {{ taskId }}</code>
 					<span v-if="task?.metadata?.created_at" class="created-at">
 						| Created {{ formatDate(task.metadata.created_at) }}
 					</span>
-				</div>
-			</div>
-		</header>
+				</span>
+			</template>
+		</UiPageHeader>
 
 		<ErrorBanner :message="displayError" />
 

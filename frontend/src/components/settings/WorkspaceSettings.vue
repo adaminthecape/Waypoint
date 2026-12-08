@@ -3,10 +3,10 @@ import { computed, ref, watch, type DeepReadonly } from 'vue';
 import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import AppIcon from '@/components/common/AppIcon.vue';
-import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiInput from '@/components/ui/UiInput.vue';
+import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
 import { canOpenLocalFolder } from '@/services/platform.js';
 
@@ -36,6 +36,30 @@ const description = ref('');
 
 const isCloud = computed(() => Boolean(props.workspace && isCloudWorkspace(props.workspace)));
 const showOpenFolder = computed(() => canOpenLocalFolder() && !isCloud.value);
+
+const headerActions = computed<PageHeaderAction[]>(() => {
+	const actions: PageHeaderAction[] = [];
+	if (showOpenFolder.value) {
+		actions.push({
+			id: 'open-folder',
+			label: 'Open Folder',
+			icon: 'external-link',
+			variant: 'secondary',
+			disabled: props.loading || !props.workspace,
+			onClick: () => emit('openFolder'),
+		});
+	}
+	if (!props.isActive && props.workspace) {
+		actions.push({
+			id: 'set-active',
+			label: 'Set Active',
+			variant: 'secondary',
+			disabled: props.loading,
+			onClick: () => emit('select'),
+		});
+	}
+	return actions;
+});
 
 function syncForm(ws: WorkspaceConfig | null): void {
 	name.value = ws?.name ?? '';
@@ -120,36 +144,13 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 
 <template>
 	<div class="workspace-settings">
-		<header class="ws-header">
-			<div class="ws-heading">
-				<div class="title-row">
-					<h1>{{ workspace?.name ?? workspaceId }}</h1>
-					<code>{{ workspaceId }}</code>
-					<UiBadge v-if="isActive" variant="accent">Active</UiBadge>
-				</div>
-				<p class="subtitle">Configure workspace-level settings and categories.</p>
-			</div>
-
-			<div class="header-actions">
-				<UiButton
-					v-if="showOpenFolder"
-					variant="secondary"
-					size="sm"
-					icon="external-link"
-					label="Open Folder"
-					:disabled="loading || !workspace"
-					@click="emit('openFolder')"
-				/>
-				<UiButton
-					v-if="!isActive && workspace"
-					variant="secondary"
-					size="sm"
-					label="Set Active"
-					:disabled="loading"
-					@click="emit('select')"
-				/>
-			</div>
-		</header>
+		<UiPageHeader
+			:title="workspace?.name ?? workspaceId"
+			:code-badge="workspaceId"
+			:badge="isActive ? 'Active' : undefined"
+			caption="Configure workspace-level settings and categories."
+			:actions="headerActions"
+		/>
 
 		<p v-if="!workspace" class="empty-note">
 			Workspace "{{ workspaceId }}" was not found in app settings.

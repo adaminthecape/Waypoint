@@ -1,8 +1,8 @@
 <script setup lang="ts">
-import { onMounted, onUnmounted } from 'vue';
+import { computed, onMounted, onUnmounted } from 'vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import AiQueueTable from '@/components/ai-queue/AiQueueTable.vue';
-import UiButton from '@/components/ui/UiButton.vue';
+import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import { useAiQueueState } from '@/state/aiQueueState.js';
 
 const emit = defineEmits<{
@@ -11,29 +11,28 @@ const emit = defineEmits<{
 
 const { entries, loaded, status, refresh, startPolling, stopPolling } = useAiQueueState();
 
+const headerActions = computed<PageHeaderAction[]>(() => [
+	{
+		id: 'refresh-queue',
+		label: 'Refresh',
+		icon: 'reset',
+		variant: 'secondary',
+		disabled: status.loading,
+		onClick: refresh,
+	},
+]);
+
 onMounted(startPolling);
 onUnmounted(stopPolling);
 </script>
 
 <template>
 	<main class="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6 text-left">
-		<header class="flex flex-wrap items-center justify-between gap-3">
-			<div>
-				<h1 class="m-0 text-2xl font-bold text-heading">AI Queue</h1>
-				<p class="mt-1 text-sm text-text">
-					Stage agent jobs queued or running across all categories, oldest first. Jobs run one at a time.
-				</p>
-			</div>
-			<div class="flex gap-2">
-				<UiButton
-					variant="secondary"
-					size="sm"
-					label="Refresh"
-					:disabled="status.loading"
-					@click="refresh"
-				/>
-			</div>
-		</header>
+		<UiPageHeader
+			title="AI Queue"
+			caption="Stage agent jobs queued or running across all categories, oldest first. Jobs run one at a time."
+			:actions="headerActions"
+		/>
 
 		<ErrorBanner :message="status.error" />
 

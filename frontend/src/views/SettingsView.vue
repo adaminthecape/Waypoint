@@ -2,9 +2,8 @@
 import { computed, onMounted, ref } from 'vue';
 import type { ThemeColorKey } from '@core/config/theme.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
-import UiButton from '@/components/ui/UiButton.vue';
 import UiCategorizedNav from '@/components/ui/UiCategorizedNav.vue';
-import UiHeading from '@/components/ui/UiHeading.vue';
+import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import {
 	APP_SETTINGS_CATEGORIES,
 	APP_SETTINGS_SEARCH_ITEMS,
@@ -169,28 +168,25 @@ function handleToggleSttRecord(): void {
 		void startRecording();
 	}
 }
+const headerActions = computed<PageHeaderAction[]>(() => [
+	{
+		id: 'reload-settings',
+		label: 'Reload',
+		icon: 'reset',
+		variant: 'secondary',
+		disabled: state.loading,
+		onClick: loadAppSettings,
+	},
+]);
 </script>
 
 <template>
 	<main class="settings-view">
-		<header class="settings-header">
-			<UiHeading
-				:level="1"
-				subtitle="Manage workspaces, AI integrations, speech, theme, and app configuration."
-			>
-				App Settings
-			</UiHeading>
-			<div class="header-actions">
-				<UiButton
-					variant="secondary"
-					icon="reset"
-					:disabled="state.loading"
-					@click="loadAppSettings"
-				>
-					Reload
-				</UiButton>
-			</div>
-		</header>
+		<UiPageHeader
+			title="App Settings"
+			caption="Manage workspaces, AI integrations, speech, theme, and app configuration."
+			:actions="headerActions"
+		/>
 
 		<ErrorBanner :message="state.error" />
 

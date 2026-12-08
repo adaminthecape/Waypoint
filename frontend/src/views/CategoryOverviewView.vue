@@ -4,6 +4,7 @@ import type { Stage } from '@core/pipeline/utils.js';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
 import KanbanBoard from '@/components/category/KanbanBoard.vue';
 import TaskActionBar from '@/components/category/TaskActionBar.vue';
@@ -89,6 +90,24 @@ function handleOpenSettings(): void {
 	openCategorySettings(workspaceId.value, categoryId.value);
 }
 
+const headerActions = computed<PageHeaderAction[]>(() => [
+	{
+		id: 'add-task',
+		label: 'Task',
+		icon: 'plus',
+		variant: 'primary',
+		disabled: loading.value || !workspaceId.value || !categoryId.value,
+		onClick: openAddTaskDialog,
+	},
+	{
+		id: 'category-settings',
+		label: 'Category Settings',
+		icon: 'cog',
+		variant: 'secondary',
+		onClick: handleOpenSettings,
+	},
+]);
+
 function handleOpenTask(taskId: string, stage?: Stage): void {
 	if (!workspaceId.value || !categoryId.value) {
 		return;
@@ -151,33 +170,12 @@ async function handleCreateTask(payload: {
 
 <template>
 	<main class="overview-page">
-		<header class="overview-header">
-			<div class="heading-group">
-				<div class="title-row">
-					<h1>{{ metadata?.title ?? categoryId }}</h1>
-					<code>{{ workspaceId }} / {{ categoryId }}</code>
-				</div>
-				<p v-if="metadata?.description" class="subtitle">{{ metadata.description }}</p>
-			</div>
-
-			<div class="header-actions">
-				<UiButton
-					variant="primary"
-					size="sm"
-					icon="plus"
-					label="Task"
-					:disabled="loading || !workspaceId || !categoryId"
-					@click="openAddTaskDialog"
-				/>
-				<UiButton
-					variant="secondary"
-					size="sm"
-					icon="cog"
-					label="Category Settings"
-					@click="handleOpenSettings"
-				/>
-			</div>
-		</header>
+		<UiPageHeader
+			:title="metadata?.title ?? categoryId"
+			:code-badge="`${workspaceId} / ${categoryId}`"
+			:caption="metadata?.description"
+			:actions="headerActions"
+		/>
 
 		<ErrorBanner :message="displayError" />
 

@@ -9,6 +9,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiInput from '@/components/ui/UiInput.vue';
+import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
 import { canOpenLocalFolder } from '@/services/platform.js';
 import StageListEditor from '@/components/settings/StageListEditor.vue';
@@ -102,6 +103,22 @@ const isValid = computed(() => !titleError.value && stages.value.length > 0);
 const isBusy = computed(() => props.saving || Boolean(props.removing));
 const showOpenFolder = computed(() => canOpenLocalFolder());
 
+const headerActions = computed<PageHeaderAction[]>(() => {
+	if (!showOpenFolder.value) {
+		return [];
+	}
+	return [
+		{
+			id: 'open-folder',
+			label: 'Open Folder',
+			icon: 'external-link',
+			variant: 'secondary',
+			disabled: props.loading || isBusy.value,
+			onClick: () => emit('openFolder'),
+		},
+	];
+});
+
 function handleStagesUpdate(nextStages: string[]): void {
 	stages.value = nextStages;
 	const validSet = new Set(nextStages);
@@ -170,28 +187,12 @@ function handleConfirmClearReminders(): void {
 
 <template>
 	<div class="category-settings">
-		<header class="cat-header">
-			<div class="cat-heading">
-				<div class="title-row">
-					<h1>{{ metadata?.title ?? categoryId }}</h1>
-					<code>{{ workspaceId }} / {{ categoryId }}</code>
-				</div>
-				<p class="subtitle">
-					Configure category metadata, stages, template, agents, and data.
-				</p>
-			</div>
-
-			<div v-if="showOpenFolder" class="header-actions">
-				<UiButton
-					variant="secondary"
-					size="sm"
-					icon="external-link"
-					label="Open Folder"
-					:disabled="loading || isBusy"
-					@click="emit('openFolder')"
-				/>
-			</div>
-		</header>
+		<UiPageHeader
+			:title="metadata?.title ?? categoryId"
+			:code-badge="`${workspaceId} / ${categoryId}`"
+			caption="Configure category metadata, stages, template, agents, and data."
+			:actions="headerActions"
+		/>
 
 		<p v-if="loading && !metadata" class="status-note">Loading category settings...</p>
 

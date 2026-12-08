@@ -4,6 +4,7 @@ import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
 import AddCategoryDialog from '@/components/dashboard/AddCategoryDialog.vue';
 import TaskDetailModal from '@/components/dashboard/TaskDetailModal.vue';
@@ -52,6 +53,37 @@ const categoryTitleMap = computed<Record<string, string>>(() => {
 		map[cat.id] = cat.title;
 	}
 	return map;
+});
+
+const headerActions = computed<PageHeaderAction[]>(() => {
+	const wid = appState.activeWorkspaceId;
+	if (!wid) {
+		return [];
+	}
+	return [
+		{
+			id: 'add-task',
+			label: 'Task',
+			icon: 'plus',
+			variant: 'primary',
+			disabled: categories.value.length === 0,
+			onClick: openAddTaskDialog,
+		},
+		{
+			id: 'add-category',
+			label: 'Category',
+			icon: 'plus',
+			variant: 'secondary',
+			onClick: openAddCategoryDialog,
+		},
+		{
+			id: 'workspace-settings',
+			label: 'Settings',
+			icon: 'cog',
+			variant: 'secondary',
+			onClick: () => openWorkspaceSettings(wid),
+		},
+	];
 });
 
 function openAddCategoryDialog(): void {
@@ -143,38 +175,12 @@ watch(
 
 <template>
 	<main class="dashboard">
-		<header v-if="appState.activeWorkspaceId" class="workspace-header">
-			<div class="workspace-heading">
-				<h1>{{ appState.activeWorkspace?.name ?? appState.activeWorkspaceId }}</h1>
-				<p v-if="appState.activeWorkspace?.description" class="workspace-desc">
-					{{ appState.activeWorkspace.description }}
-				</p>
-			</div>
-			<div class="workspace-actions">
-				<UiButton
-					variant="primary"
-					size="sm"
-					icon="plus"
-					label="Task"
-					:disabled="categories.length === 0"
-					@click="openAddTaskDialog"
-				/>
-				<UiButton
-					variant="secondary"
-					size="sm"
-					icon="plus"
-					label="Category"
-					@click="openAddCategoryDialog"
-				/>
-				<UiButton
-					variant="secondary"
-					size="sm"
-					icon="cog"
-					label="Settings"
-					@click="openWorkspaceSettings(appState.activeWorkspaceId)"
-				/>
-			</div>
-		</header>
+		<UiPageHeader
+			v-if="appState.activeWorkspaceId"
+			:title="appState.activeWorkspace?.name ?? appState.activeWorkspaceId"
+			:caption="appState.activeWorkspace?.description"
+			:actions="headerActions"
+		/>
 
 		<ErrorBanner :message="error" />
 
