@@ -27,9 +27,12 @@ It is important to note that the app-level settings are global and affect all wo
 
 Core logic (`src/core/`) must never touch the file system, paths, or platform APIs directly. Storage is reached only through a domain API that can be swapped for another backend later (for example SQLite on Android). The domain API for any given module should present a human-readable API, with a swappable data access layer, that presents the easiest possible interface for the core logic to interact with, and accepts/returns data in a structured, validated, and domain-specific format rather than raw file contents or paths.
 
-- `src/core/files/workspace.ts` follows a two-layer split:
-  - A private helper class (`WorkspaceFilesystemUtils`) owns file names, paths, JSON serialization, escape checks, and calls to the injected `FileSystem` port. Nothing outside this file calls the port.
-  - The public class (`WorkspaceUtils`) exposes domain verbs such as `readCategoryData`, `writeInstance`, `readChat`, `writeAgent`, and `appendAuditEntry`. It takes and returns domain values (parsed documents, ids, stages), never paths or file names.
+- Storage is reached through a layered domain and data-access architecture:
+  - `src/core/ports.ts` defines host-agnostic port interfaces (`FileSystemInterface`, `FolderInspector`, `SettingsStore`, `CredentialStore`, `LlmClient`, `SttClient`).
+  - `src/core/files/` provides `DataAccessApi` (local filesystem via `FileSystemInterface`), `RemoteDataAccessApi` (cloud workspace client), `RoutingDataAccessLayer` (routes `app-settings` and local vs. cloud workspaces), and `AppDataManager` (scoped factory returning `AppFileApi`, `WorkspaceFileApi`, `CategoryFileApi`, `InstanceFileApi`).
+  - `src/core/file-api/` (`AppFileApi`, `WorkspaceFileApi`, `CategoryFileApi`, `InstanceFileApi`, `FileTypeApis`) builds logical `FileSystemPath` keys via `src/paths.ts` (`PathBuilder`) and validates JSON/Markdown/agent documents with `zod`.
+  - `src/core/domain/` (`App` in `AppService.ts`, `CategoryService`, `InstanceService`, `ReminderService`, `AgentService`) exposes domain verbs such as `listCategories`, `addCategory`, `loadAuditLog`, and `appendToAuditLog`, taking and returning domain values rather than raw paths or file names.
+  - `src/core/service/` (`PipelineService`, `CachedPipelineService`) orchestrates domain services, transitions, and AI/LLM runners for entry points.
 - Callers ask what to do in a workspace, not how it is stored. A new storage method should be a new domain verb, not a path argument.
 - Core owns document shapes and validation (zod). The data layer stores and returns documents as given.
 - Platform-specific code lives in `src/node/` (Node adapters) and entry points. Core receives it through injected ports defined in `src/core/ports.ts`.
@@ -78,12 +81,15 @@ All frontend views and feature components must use the centralized theme tokens 
 - **Standardized UI Primitives (`frontend/src/components/ui/`)**:
   - `UiButton.vue`: Standard button (`variant`: `'primary' | 'secondary' | 'ghost' | 'danger'`, `size`: `'sm' | 'md'`, optional `icon` and `loading`).
   - `UiHeading.vue`: Section/page heading (`level`: `1 | 2 | 3 | 4`, optional `subtitle`).
+  - `UiPageHeader.vue`: Unified page header with title, subtitle, back navigation, and `PageHeaderAction[]` action buttons.
   - `UiInput.vue`, `UiSelect.vue`, `UiTextarea.vue`: Form controls with optional `label` and `error` display.
   - `UiModal.vue`: Accessible teleported dialog with backdrop, `Escape` handling, header close button, and `#footer` slot.
   - `UiTooltip.vue`: Hover/focus-visible tooltip (`text`, `position`: `'top' | 'bottom' | 'left' | 'right'`).
   - `UiBanner.vue`: Notification/alert banner (`variant`: `'info' | 'success' | 'warning' | 'error'`, optional `dismissible`).
   - `UiBadge.vue`: Pill badge (`variant`: `'default' | 'accent'`).
   - `UiCard.vue`: Themed container (`padding`: `'sm' | 'md' | 'lg'`).
+  - `UiTabs.vue`: Tabbed switcher component.
+  - `UiActionMenu.vue`: Overflow/contextual action menu.
   - `UiCategorizedNav.vue`: Responsive sidebar/tab navigation container with built-in search (`categorizedNav.ts` types and filtering helpers).
 - **Iconography**: Always render icons via `AppIcon.vue` (`frontend/src/components/common/AppIcon.vue`) with named keys from `frontend/src/services/icons.ts` rather than inline SVGs or raw FontAwesome imports.
 - **Rule for New UI**: Never introduce raw `<button>`, `<input>`, `<select>`, `<textarea>`, or custom modal overlays in feature views when a `Ui*` primitive fits, and never hardcode hex colours or pixel radii/spacing where a CSS custom property exists.
@@ -92,7 +98,7 @@ All frontend views and feature components must use the centralized theme tokens 
 
 When a view grows too large or mixes distinct configuration categories (as in `SettingsView.vue`), apply this four-part pattern:
 
-1. **Registry (`*Registry.ts`)**: Define `CategorizedNavItem[]` (top-level categories with `id`, `label`, `icon`, `description`, `keywords`) and `CategorizedSearchItem[]` (granular searchable options mapped via `categoryId`) in a dedicated TypeScript module (e.g., `frontend/src/components/settings/appSettingsRegistry.ts`).
+1. **Registry (`*Registry.ts`)**: Define `CategorizedNavItem[]` (top-level categories with `id`, `label`, `icon`, `description`, `keywords`) and `CategorizedSearchItem[]` (granular searchable options mapped via `categoryId`) in a dedicated TypeScript module (e.g., `frontend/src/components/settings/appSettingsRegistry.ts`, `frontend/src/components/settings/categorySettingsRegistry.ts`).
 2. **Presentational Section Components (`sections/*Section.vue`)**: Split each category's UI into a focused component that accepts domain props and emits events without owning global state.
 3. **Navigation & Search Container (`UiCategorizedNav.vue`)**: Wrap the sections in `UiCategorizedNav` bound to `activeCategory`, passing `:categories` and `:search-items`. It provides a sticky desktop sidebar, a horizontally scrollable mobile tab bar (`< 768px`), and instant multi-token search with per-category match counts and jump-to-category results.
 4. **Orchestrating View**: The parent view (`*View.vue`) owns state composable calls, holds `activeCategory`, and renders the matching section component inside `UiCategorizedNav`'s default slot.

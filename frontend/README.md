@@ -12,7 +12,7 @@ frontend/src/
 ├── main.ts                    # App entry point and Tauri service provider setup
 ├── style.css                  # Central CSS custom properties, Tailwind @theme inline mappings, and base styles
 ├── components/
-│   ├── ui/                    # Standardized UI primitives (UiButton, UiCard, UiPageHeader, UiTabs, UiCategorizedNav, UiModal, etc.)
+│   ├── ui/                    # Standardized UI primitives (UiButton, UiCard, UiPageHeader, UiTabs, UiActionMenu, UiCategorizedNav, UiModal, etc.)
 │   ├── common/                # Shared domain-agnostic components (AppIcon, ConfirmDialog, ErrorBanner, MarkdownViewer, SectionCard, etc.)
 │   ├── sidebar/               # Responsive sidebar, bottom nav bar, breadcrumbs, and AI picker
 │   ├── dashboard/             # Presentational components for the workspace dashboard
@@ -22,14 +22,17 @@ frontend/src/
 │   ├── ai-queue/              # AI job queue table
 │   ├── speech/                # Voice dictation input component
 │   ├── theme/                 # Theme preset picker, color editor, and style editor
-│   └── settings/              # App, workspace, and category settings UI, appSettingsRegistry.ts, and sections/
+│   └── settings/              # App, workspace, and category settings UI, *Registry.ts files, and sections/
 ├── services/
 │   ├── tauriApp.ts            # Singleton TauriApp wrapper (getTauriApp, getPipelineService, getCloudService, provideTauriApp, useTauriApp)
 │   ├── theme.ts               # Live application of ThemeConfig tokens to :root CSS custom properties
 │   ├── icons.ts               # Named icon registry consumed by AppIcon.vue
 │   ├── platform.ts            # Platform capability checks (e.g., local folder actions)
 │   ├── audioRecorder.ts       # Audio capture for voice dictation
-│   └── nativeStt.ts           # Native speech-to-text integration
+│   ├── focusAudio.ts          # Focus Mode audio cues and chimes
+│   ├── nativeStt.ts           # Native speech-to-text integration
+│   ├── tts.ts                 # Text-to-speech playback wrapper
+│   └── wakeLock.ts            # Screen Wake Lock helper for Focus Mode
 ├── state/                     # Modular state composables and facades
 ├── types/                     # UI-only view-model types (dashboard.ts)
 ├── utils/                     # Pure frontend utilities (taskDocument.ts)
@@ -41,7 +44,7 @@ frontend/src/
 ## 1. Component Rules
 
 ### Standardized UI Primitives (`src/components/ui/` & `AppIcon.vue`)
-- **Use `Ui*` primitives**: Use `UiButton`, `UiCard`, `UiPageHeader`, `UiTabs`, `UiCategorizedNav`, `UiModal`, `UiInput`, `UiSelect`, `UiTextarea`, `UiBadge`, `UiBanner`, `UiHeading`, and `UiTooltip` instead of raw `<button>`, `<input>`, `<select>`, `<textarea>`, or custom modal overlays in feature views.
+- **Use `Ui*` primitives**: Use `UiButton`, `UiCard`, `UiPageHeader`, `UiTabs`, `UiActionMenu`, `UiCategorizedNav`, `UiModal`, `UiInput`, `UiSelect`, `UiTextarea`, `UiBadge`, `UiBanner`, `UiHeading`, and `UiTooltip` instead of raw `<button>`, `<input>`, `<select>`, `<textarea>`, or custom modal overlays in feature views.
 - **Unified page headers**: Views and top-level settings pages use `UiPageHeader.vue`, declaring header buttons as `PageHeaderAction[]` data.
 - **Centralized icons**: Render all icons via `AppIcon.vue` using named keys from `src/services/icons.ts` rather than inline SVGs or raw FontAwesome imports.
 - **Categorized navigation & search**: Large multi-section views (such as `SettingsView.vue`) follow the four-part pattern: a `*Registry.ts` module defining `CategorizedNavItem[]` and `CategorizedSearchItem[]`, presentational `sections/*Section.vue` components, `UiCategorizedNav.vue`, and an orchestrating view.
@@ -54,7 +57,7 @@ frontend/src/
 - **Script setup & TypeScript**: Use `<script setup lang="ts">` with typed `defineProps<{ ... }>()` and `defineEmits<{ ... }>()`.
 
 ### Container Views (`src/views/**`) & `App.vue`
-- **Orchestration only**: Views (`DashboardView`, `CategoryOverviewView`, `TaskOverviewView`, `AiQueueView`, `SettingsView`, `WorkspaceSettingsView`, `CategorySettingsView`) connect composables from `src/state/` to dumb display components, passing props down and handling emitted events.
+- **Orchestration only**: Views (`DashboardView`, `CategoryOverviewView`, `TaskOverviewView`, `FocusModeView`, `AiQueueView`, `SettingsView`, `WorkspaceSettingsView`, `CategorySettingsView`) connect composables from `src/state/` to dumb display components, passing props down and handling emitted events.
 - **Minimal markup & styling**: Keep layout wrappers and view-level grids in views; delegate item rendering, forms, banners, and cards to dumb components.
 - **Explicit lifecycle loading**: Trigger initial data loads in `onMounted` (or target watchers) via composable actions (e.g., `loadDashboard()`, `loadAppSettings()`).
 
@@ -69,11 +72,13 @@ frontend/src/
   - `categoryState.ts`: Category listing and creation for the active workspace.
   - `integrationState.ts`: AI integration configuration, secrets, and model selection.
   - `appState.ts`: Thin facade composing `settingsState`, `workspaceState`, `categoryState`, and `integrationState` for views.
-  - `navigationState.ts`: View switching (`'dashboard' | 'category-overview' | 'task-overview' | 'settings' | 'workspace-settings' | 'category-settings' | 'ai-queue'`) and stage-aware navigation targets (`CategoryTarget`, `TaskTarget`).
+  - `navigationState.ts`: View switching (`'dashboard' | 'category-overview' | 'task-overview' | 'focus' | 'settings' | 'workspace-settings' | 'category-settings' | 'ai-queue'`) and stage-aware navigation targets (`CategoryTarget`, `TaskTarget`).
+  - `navigationHistory.ts`: In-app back/forward navigation history stack.
   - `sidebarState.ts`: Sidebar open/collapsed state and workspace/category tree state.
   - `dashboardState.ts`: Batched dashboard data loading, derived counts, and UI state.
   - `categoryOverviewState.ts`: Batched category overview/Kanban board loading and stage moves.
   - `categorySettingsState.ts`: Category data, template, and per-stage agent editing.
+  - `focusState.ts`: Focus Mode session lifecycle, deterministic timer, voice trigger classification, and summary persistence.
   - `taskState.ts`: Stage-aware task loading, document updates, stage transitions, and task deletion (`deleteTask`).
   - `taskChatState.ts` & `chatState.ts`: Per-task AI chat history, messaging, and streaming/submission state.
   - `aiQueueState.ts`: AI job queue inspection and status updates.

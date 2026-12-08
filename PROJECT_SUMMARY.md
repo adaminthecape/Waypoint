@@ -1,130 +1,61 @@
-# Project Summary — agent-pipeline
+# Project Summary — agent-pipeline (Waypoint)
 
-> **Purpose:** This document captures everything learned about the `agent-pipeline` project during our conversation on 2026-12-06. It is intended to be handed off to another agent in a future conversation.
+> **Purpose:** High-level architectural handoff summary of the `agent-pipeline` (`waypoint`) repository, aligned with the current source tree.
 
 ---
 
 ## 1. Project Identity
 
-**Name:** agent-pipeline
-**Description:** A Tauri-based desktop application that serves as a data manipulation layer and AI agent runner. It manages workspaces, categories, tasks, chat agents, and settings in a structured local file system.
-**Tech stack:** Vue 3 + Vite (frontend) + Tauri (backend) + Node.js (Node adapters)
+**Package Name:** `waypoint` (`agent-pipeline` repository)
+**Description:** A file-system-backed personal organizer, data manipulation layer, and AI agent runner. It manages workspaces (local or cloud-synced), categories, task instances, chat agents, focus sessions, and settings across Desktop/Android (Tauri + Vue 3), TUI (Ink + React), CLI, HTTP API, and a standalone Cloud Workspace Server.
+**Tech Stack:** Vue 3 + Vite + Tailwind CSS v4 (frontend) + Tauri v2 (desktop/Android host) + TypeScript / Node.js (core, CLI, TUI, API, cloud server)
 **Language:** TypeScript / JavaScript
 
 ---
 
 ## 2. Directory Structure
 
-```
+```text
 D:\Code\agent-pipeline/
-├── package.json                          # Frontend package config
-├── src/                                  # Core backend (Tauri app entry)
+├── package.json                          # Root workspaces & scripts (cli, tui, api, cloud-server, gui:dev/build, android:build:*)
+├── AGENTS.md                             # Primary agent guidelines, data access rules, UI & theme conventions
+├── README.md                             # User-facing product overview (Waypoint)
+├── src/
 │   ├── cli.ts                            # CLI entry point
-│   ├── services/
-│   │   ├── tauriApp.ts                   # Tauri app provider
-│   │   ├── theme.ts                      # Theme utilities (frontend)
-│   │   └── audioRecorder.ts               # Audio recording for voice input
-│   ├── state/
-│   │   ├── appState.ts                    # App-level state (workspaces, integrations, models)
-│   │   ├── dashboardState.ts              # Dashboard data
-│   │   ├── navigationState.ts             # Navigation state
-│   │   ├── themeState.ts                  # Theme state
-│   │   ├── categoryState.ts               # Category state (categories, agents)
-│   │   ├── taskState.ts                   # Task state (checklists, notes, status)
-│   │   ├── integrationState.ts            # Integration models
-│   │   ├── sidebarState.ts                # Sidebar state
-│   │   ├── sttState.ts                    # Speech-to-text state
-│   │   └── workspaceState.ts              # Workspace data
-│   ├── config/
-│   │   ├── theme.ts                       # Theme type definitions + presets
-│   │   └── app-config.ts                  # App-level configuration
-│   └── files/
-│       └── workspace.ts                   # Core file system API (WorkspaceFilesystemUtils + WorkspaceUtils)
-├── frontend/                             # Vue 3 frontend
-│   ├── package.json                       # Frontend dependencies
-│   ├── vite.config.ts                     # Vite config
-│   ├── index.html
-│   ├── style.css                          # Global styles + theme CSS custom properties
-│   ├── main.ts                            # App entry (createApp + mount)
-│   ├── App.vue                            # Root component
-│   ├── README.md
-│   ├── public/
-│   │   ├── favicon.svg
-│   │   └── icons.svg
+│   ├── paths.ts                          # PathBuilder & FileSystemPath logical keys
+│   ├── types.ts                          # Shared DataAccessLayer & path types
+│   ├── api/                              # Express HTTP API server (src/api/server.ts, app.ts)
+│   ├── cloud-server/                     # Standalone HTTP + WebSocket cloud workspace server
+│   ├── core/                             # Host-agnostic core logic (enforced by scripts/check-core-boundary.mjs)
+│   │   ├── ports.ts                      # Port interfaces (FileSystemInterface, SettingsStore, CredentialStore, LlmClient, SttClient, etc.)
+│   │   ├── cloud/                        # CloudConnectionManager
+│   │   ├── config/                       # app-config.ts, workspace-config.ts, theme.ts
+│   │   ├── domain/                       # AppService.ts (App), CategoryService, InstanceService, ReminderService, AgentService
+│   │   ├── file-api/                     # Scoped file APIs (AppFileApi, WorkspaceFileApi, CategoryFileApi, InstanceFileApi, FileTypeApis)
+│   │   ├── files/                        # AppDataManager, DataAccessApi, RemoteDataAccessApi, RoutingDataAccessLayer
+│   │   ├── llm/                          # Agent runner, orchestrator, chat, focus, ai-queue, thinking, tools/
+│   │   ├── pipeline/                     # Transitions, chat history, instance documents & templates
+│   │   ├── service/                      # PipelineService, CachedPipelineService, catalog, dashboard-queries, default.ts
+│   │   ├── speech/                       # Voice definitions (voices.ts)
+│   │   └── utils/                        # errors.ts, json.ts, time.ts
+│   ├── node/                             # Node.js host adapters (composition.ts, fs/, env/, speech/)
+│   ├── tauri/                            # Tauri host adapters (composition.ts, platform.ts, fs/, env/, llm/, speech/)
+│   └── tui/                              # Ink + React Terminal UI (App.tsx, components/, hooks/, screens/, README.md)
+├── frontend/                             # Vue 3 + Vite + Tailwind frontend (see frontend/README.md)
 │   └── src/
-│       ├── components/
-│       │   ├── ui/                        # Reusable UI primitives
-│       │   │   ├── UiButton.vue
-│       │   │   ├── UiHeading.vue
-│       │   │   ├── UiInput.vue
-│       │   │   ├── UiSelect.vue
-│       │   │   ├── UiTextarea.vue
-│       │   │   ├── UiModal.vue
-│       │   │   ├── UiTooltip.vue
-│       │   │   ├── UiBanner.vue
-│       │   │   ├── UiBadge.vue
-│       │   │   ├── UiCategorizedNav.vue
-│       │   │   └── ...
-│       │   ├── sidebar/
-│       │   │   ├── AppSidebar.vue
-│       │   │   ├── SidebarTrigger.vue
-│       │   │   ├── SidebarCategoryItem.vue
-│       │   │   ├── SidebarWorkspaceItem.vue
-│       │   │   └── ...
-│       │   ├── settings/
-│       │   │   ├── appSettingsRegistry.ts    # Registry of settings categories (CategorizedNav pattern)
-│       │   │   ├── AddWorkspaceForm.vue
-│       │   │   ├── AppSettingsSummary.vue
-│       │   │   ├── CategoryAgentsEditor.vue
-│       │   │   ├── CategoryDataEditor.vue
-│       │   │   ├── CategorySettings.vue
-│       │   │   ├── CategoryTemplateEditor.vue
-│       │   │   ├── IntegrationForm.vue
-│       │   │   ├── IntegrationList.vue
-│       │   │   ├── SidebarStagesEditor.vue
-│       │   │   ├── SidebarCategoryItem.vue
-│       │   │   ├── StageListEditor.vue
-│       │   │   ├── AiQueueSettingsLink.vue
-│       │   │   ├── ThemeSettingsSection.vue
-│       │   │   └── WorkspacesSettingsSection.vue
-│       │   ├── chat/
-│       │   │   ├── ChatComposer.vue
-│       │   │   ├── ChatMessage.vue
-│       │   │   ├── ChatMessageList.vue
-│       │   │   └── ChatPanel.vue
-│       │   ├── task/
-│       │   │   ├── StageTransitionBar.vue
-│       │   │   ├── TaskChecklist.vue
-│       │   │   └── TaskNotes.vue
-│       │   ├── theme/
-│       │   │   ├── ThemeColorEditor.vue
-│       │   │   ├── ThemePresetPicker.vue
-│       │   │   └── ThemeStyleEditor.vue
-│       │   ├── dashboard/
-│       │   │   └── DashboardView.vue
-│       │   ├── category/
-│       │   │   ├── CategoryOverviewView.vue
-│       │   │   ├── CategorySettingsView.vue
-│       │   │   └── ...
-│       │   ├── ai-queue/
-│       │   │   ├── AiQueueTable.vue
-│       │   │   └── AiQueueView.vue
-│       ├── assets/
-│       │   ├── hero.png
-│       │   ├── vite.svg
-│       │   └── vue.svg
-│       └── views/
-│           ├── DashboardView.vue
-│           ├── CategoryOverviewView.vue
-│           ├── TaskOverviewView.vue
-│           ├── SettingsView.vue
-│           ├── WorkspaceSettingsView.vue
-│           ├── AiQueueView.vue
-│           └── ...
-│       └── types/
-│           └── dashboard.ts
-└── memory/                                # Persistent user memory (aionrs)
-    └── MEMORY.md                          # Index of memories
+│       ├── App.vue                       # Root shell: initializes app/theme state, sidebar, breadcrumbs, and active view
+│       ├── main.ts                       # App entry (createApp + mount)
+│       ├── style.css                     # Central CSS custom properties & Tailwind @theme inline mappings
+│       ├── components/                   # ui/, common/, sidebar/, dashboard/, category/, task/, chat/, ai-queue/, speech/, theme/, settings/
+│       ├── services/                     # tauriApp.ts, theme.ts, icons.ts, platform.ts, audioRecorder.ts, focusAudio.ts, nativeStt.ts, tts.ts, wakeLock.ts
+│       ├── state/                        # Modular state composables (appState, dashboardState, navigationState, focusState, etc.)
+│       ├── types/                        # UI view-model types (dashboard.ts)
+│       ├── utils/                        # Pure frontend utilities (taskDocument.ts)
+│       └── views/                        # Container views (DashboardView, CategoryOverviewView, TaskOverviewView, FocusModeView, AiQueueView, SettingsView, WorkspaceSettingsView, CategorySettingsView)
+├── src-tauri/                            # Rust Tauri host & capabilities
+├── scripts/                              # bump-version.mjs, check-core-boundary.mjs, tauri-cli.mjs
+├── docs/                                 # Architecture, feature docs (focus-mode.md, chain-of-command.md), plans/, staging/, old-docs/
+└── test/                                 # Vitest test suite
 ```
 
 ---
@@ -135,28 +66,28 @@ D:\Code\agent-pipeline/
 
 The app is structured into distinct layers:
 
-- **App-level settings** — global config, not tied to workspaces
-- **Workspace-level config** — per-workspace settings (stored in `settings.json`)
-- **Category-level config** — category-specific settings and templates
-- **Task-instance level** — lifecycle states (pending, active, paused, completed, archived)
-- **AI agent definitions** — per-category agents with name, label, icon, description
+- **App-level settings** — global config (`AppConfig`), not tied to workspaces
+- **Workspace-level config** — local or cloud workspace definitions and audit logs
+- **Category-level config** — category metadata, reusable `data.json`, reminders, templates, custom stages, and per-stage agents
+- **Task-instance level** — lifecycle stages (default: `pending`, `active`, `paused`, `completed`, `archived`; customizable per category)
+- **AI agent definitions** — per-stage and chat Markdown agents with YAML frontmatter tool declarations
 
 ### 3.2 Core Logic Boundary
 
-Core logic (`src/core/`) must **never** touch the file system directly. Storage is reached only through a domain API that can be swapped for another backend later (e.g., SQLite on Android). The core receives data via injected ports defined in `src/core/ports.ts`.
+Core logic (`src/core/`) must **never** touch the file system, Node APIs, or platform APIs directly (`scripts/check-core-boundary.mjs` enforces this). Storage, settings, credentials, LLM calls, and STT are reached only through injected ports (`src/core/ports.ts`).
 
-### 3.3 File System API
+### 3.3 Data Access & Domain Layer
 
-- `src/core/files/workspace.ts` defines:
-  - `WorkspaceFilesystemUtils` — private helper class handling file names, paths, JSON serialization, escape checks, and calls to the injected `FileSystem` port
-  - `WorkspaceUtils` — public domain API exposing verbs like `readCategoryData`, `writeInstance`, `readChat`, `writeAgent`, `appendAuditEntry`
+- `AppDataManager` (`src/core/files/AppDataManager.ts`) routes to scoped File APIs (`AppFileApi`, `WorkspaceFileApi`, `CategoryFileApi`, `InstanceFileApi`) backed by `RoutingDataAccessLayer` (local `DataAccessApi` vs. cloud `RemoteDataAccessApi`).
+- `App` (`src/core/domain/AppService.ts`) and its sub-services (`CategoryService`, `InstanceService`, `ReminderService`, `AgentService`) expose domain operations.
+- `PipelineService` / `CachedPipelineService` (`src/core/service/`) orchestrate workflows, transitions, and LLM runners.
 
 ### 3.4 UI Pattern: Categorized Navigation + Search
 
-The app uses a four-part navigation pattern:
-1. **Registry** (`frontend/src/components/settings/appSettingsRegistry.ts`) — `CategorizedNavItem[]` and `CategorizedSearchItem[]`
-2. **Section components** — focused views per category (e.g., `CategoryOverviewView.vue`)
-3. **`UiCategorizedNav.vue`** — sticky sidebar with scrollable mobile tab bar, instant multi-token search with per-category match counts
+Multi-section views (`SettingsView.vue`, `CategorySettingsView.vue`) use a four-part pattern:
+1. **Registry** (`appSettingsRegistry.ts`, `categorySettingsRegistry.ts`) — `CategorizedNavItem[]` and `CategorizedSearchItem[]`
+2. **Section components** (`frontend/src/components/settings/sections/*Section.vue`) — focused presentational sections
+3. **`UiCategorizedNav.vue`** — sticky desktop sidebar, scrollable mobile tab bar, and instant multi-token search with per-category match counts
 4. **Parent view** — owns state and renders the matching section inside `UiCategorizedNav`'s default slot
 
 ---
@@ -173,104 +104,78 @@ The app uses a four-part navigation pattern:
 - `--accent-bg` — hover/active tint
 - `--accent-border` — border for accent elements
 
-### 4.2 Presets (6 total)
-| Preset | Name | Scheme |
-|---------|------|--------|
-| light | Default Light | light |
-| dark | Default Dark | dark |
-| midnight | Midnight Blue | dark |
-| forest | Forest | dark |
-| sand | Warm Sand | light |
+### 4.2 Presets (5 total in `src/core/config/theme.ts`)
+| Preset | Label | Scheme |
+|---|---|---|
+| `light` | Default Light | light |
+| `dark` | Default Dark | dark |
+| `cobalt` | Cobalt Ink | light |
+| `slate` | Slate & Ember | dark |
+| `sand` | Warm Sand | light |
 
 ### 4.3 Theme State
-- `ThemeConfig` — name, optional color overrides, radius, font family/size/density, padding
-- `ResolvedTheme` — fully resolved with accent border, radius scale, font stack, spacing scale
-- `DEFAULT_THEME_NAME = 'dark'`, `DEFAULT_RADIUS_PRESET = 'md'`, `DEFAULT_FONT_FAMILY = 'system'`, `DEFAULT_FONT_SIZE = 'md'`, `DEFAULT_DENSITY = 'comfortable'`, `DEFAULT_PADDING_SIZE = 'md'`
+- `ThemeConfig` — `name`, optional `colors` overrides, `radius`, `fontFamily`, `fontSize`, `density`, `padding`
+- `ResolvedTheme` — fully resolved with `accentBorder`, `radius` scale, `fontFamily` stack, `spacing` scale
+- Defaults: `DEFAULT_THEME_NAME = 'dark'`, `DEFAULT_RADIUS_PRESET = 'md'`, `DEFAULT_FONT_FAMILY = 'system'`, `DEFAULT_FONT_SIZE = 'md'`, `DEFAULT_DENSITY = 'comfortable'`, `DEFAULT_PADDING_SIZE = 'md'`
 
 ---
 
-## 5. State Stores (Frontend)
+## 5. State Stores (`frontend/src/state/`)
 
 | Store | Purpose |
-|-------|---------|
-| `appState.ts` | Workspaces, integrations, models, selected model |
-| `dashboardState.ts` | Dashboard data |
-| `navigationState.ts` | Active view, navigation targets, sidebar state |
-| `themeState.ts` | Current theme |
-| `categoryState.ts` | Categories, agents, templates |
-| `taskState.ts` | Tasks, checklists, notes, status |
-| `integrationState.ts` | Integration models (OpenAI, etc.) |
-| `sidebarState.ts` | Sidebar items, expanded states |
-| `sttState.ts` | Speech-to-text |
-| `workspaceState.ts` | Workspace data |
+|---|---|
+| `appState.ts` | Facade composing settings, workspace, category, and integration state |
+| `asyncState.ts` | Shared `createAsyncRunner()` and `toErrorMessage()` |
+| `settingsState.ts` | App-level `AppConfig` loading, initialization, and saving |
+| `workspaceState.ts` | Active workspace selection, addition, updating, and removal |
+| `categoryState.ts` | Category listing and creation for the active workspace |
+| `categoryOverviewState.ts` | Batched category overview / Kanban board loading and stage moves |
+| `categorySettingsState.ts` | Category data, template, stages, and per-stage agent editing |
+| `dashboardState.ts` | Batched dashboard data loading and derived counts |
+| `focusState.ts` | Focus Mode session timer, voice triggers, and summary persistence |
+| `integrationState.ts` | AI integrations, secrets, and model selection |
+| `navigationState.ts` | Active view (`dashboard`, `category-overview`, `task-overview`, `focus`, `settings`, `workspace-settings`, `category-settings`, `ai-queue`) and targets |
+| `navigationHistory.ts` | In-app back/forward navigation history |
+| `sidebarState.ts` | Sidebar open/collapsed state and workspace/category tree |
+| `taskState.ts` | Stage-aware task loading, document updates, stage transitions, and deletion |
+| `taskChatState.ts` & `chatState.ts` | Per-task AI chat history and messaging |
+| `aiQueueState.ts` | AI job queue inspection and status updates |
+| `cloudState.ts` | Cloud workspace connection testing and management |
+| `themeState.ts` | Theme customization and saved custom theme presets |
+| `sttState.ts` | Speech-to-text / voice dictation state |
 
 ---
 
 ## 6. Current Features
 
-1. **Workspaces** — create, edit, delete workspaces with settings
-2. **Categories** — add/edit/delete categories; category templates; agents per category
-3. **Tasks** — task lists, checklists, notes, status tracking (active/completed/archived)
-4. **Chat** — AI agent chat with message history, composer, panel
-6. **AiQueue** — queue for AI tasks
-7. **Settings** — theme selection (6 presets), workspace settings
-8. **Navigation** — sidebar with categories, search, stage transitions
+1. **Workspaces** — create, edit, delete local or cloud-synced workspaces
+2. **Categories** — add/edit/delete categories; templates; custom stages; per-stage AI agents
+3. **Tasks** — Kanban board, task lists, checklists, notes, timeline, reminders, stage transitions, deletion
+4. **Chat** — per-task AI agent chat with tool calling and saved history
+5. **Focus Mode** — hands-free, voice-first work sessions with deterministic timing and spoken/written summaries (see [docs/focus-mode.md](docs/focus-mode.md))
+6. **AI Queue** — inspect and manage queued AI jobs
+7. **Settings & Theme Editor** — 5 built-in presets, custom saved themes, typography/radius/padding controls, speech/STT settings, AI integrations
+8. **Multi-Surface Access** — Tauri GUI (desktop & Android), Ink TUI (`npm run tui`), CLI (`npm run cli`), HTTP API (`npm run api`), and Cloud Workspace Server (`npm run cloud-server`)
 
 ---
 
 ## 7. Key Files for Reference
 
 | File | Purpose |
-|------|---------|
-| `src/core/config/theme.ts` | Theme types, presets, resolution logic |
-| `src/core/config/app-config.ts` | App-level configuration |
-| `src/core/files/workspace.ts` | Workspace file system API |
-| `frontend/src/services/theme.ts` | Applies resolved theme to document as CSS custom properties |
-| `frontend/src/main.ts` | App entry point (Vue createApp + Tauri) |
+|---|---|
+| `src/core/config/theme.ts` | Theme types, 5 presets, resolution logic |
+| `src/core/config/app-config.ts` | App-level configuration & zod schemas |
+| `src/core/domain/AppService.ts` | Core `App` domain facade |
+| `src/core/files/AppDataManager.ts` | Scoped File API factory |
+| `src/core/service/pipeline-service.ts` | `PipelineService` orchestration |
+| `src/tauri/composition.ts` | Tauri composition root (`createTauriApp`) |
+| `src/node/composition.ts` | Node composition root (`createNodeApp`) |
+| `frontend/src/services/tauriApp.ts` | Frontend singleton wrapper (`getPipelineService`, `getCloudService`) |
+| `frontend/src/services/theme.ts` | Applies resolved theme to `:root` CSS custom properties |
+| `frontend/src/main.ts` | Frontend entry point |
 | `frontend/src/App.vue` | Root component wiring all views |
-| `frontend/src/state/appState.ts` | App state management |
-| `frontend/src/state/categoryState.ts` | Category state |
-| `frontend/src/state/taskState.ts` | Task state |
-| `frontend/src/components/settings/appSettingsRegistry.ts` | Settings registry for categorized nav |
-| `frontend/src/components/ui/UiCategorizedNav.vue` | Sidebar navigation component |
-| `frontend/src/components/sidebar/AppSidebar.vue` | Main sidebar UI |
-| `frontend/src/components/chat/ChatPanel.vue` | Chat panel |
-| `frontend/src/views/DashboardView.vue` | Dashboard view |
-| `memory/` | Persistent user memory (MEMORY.md index) |
-
----
-
-## 8. Memory System
-
-The project has a persistent file-based memory system at:
-`C:\Users\Adam\AppData\Roaming\aionrs\projects\D--Code-agent-pipeline\memory`
-
-- Contains YAML frontmatter memories: user, feedback, project, reference
-- `MEMORY.md` is the index (one line per entry)
-- New memories should be saved here with YAML frontmatter
-- Before saving, existing entries should be checked for duplicates
-
----
-
-## 9. How New Features Should Be Implemented
-
-### Recommended approach
-1. **New Vue components** in `frontend/src/components/` — each view is self-contained and reads from state stores
-2. **New state fields** in the relevant store (`appState.ts`, `categoryState.ts`, `taskState.ts`, etc.)
-3. **New event handlers** or view logic
-4. **Minor updates to `App.vue`** to wire up new views
-5. **Theme/style changes** go in `frontend/src/services/theme.ts`
-
-### Architectural constraints
-- Core domain logic must not touch the filesystem directly — use the existing domain API / injected ports
-- New features should use the existing state stores rather than creating parallel data
-- The categorized navigation pattern (`UiCategorizedNav`) is the standard for adding new sections
-
-### What's easy vs. hard
-- **High feasibility:** New views (timeline, reporting), task enhancements (subtasks, priorities, due dates), chat search/filtering, theme extensions, settings UI additions
-- **Medium feasibility:** Collaboration/sharing features, desktop notifications, keyboard shortcuts
-- **Lower feasibility:** Major backend changes, cross-workspace sync
-
----
-
-*This document was compiled on 2026-12-06 from a review of the project's source code. It is intended as a handoff reference for future conversations about this project.*
+| `frontend/src/components/settings/appSettingsRegistry.ts` | App settings registry for categorized nav |
+| `frontend/src/components/settings/categorySettingsRegistry.ts` | Category settings registry for categorized nav |
+| `frontend/src/components/ui/UiCategorizedNav.vue` | Categorized navigation & search component |
+| `frontend/src/views/DashboardView.vue` | Workspace dashboard view |
+| `frontend/src/views/FocusModeView.vue` | Focus Mode view |

@@ -28,6 +28,7 @@ src/tui/
 │   ├── useForm.ts           # Field values and focus for a form, submitted on Enter
 │   ├── useListSelection.ts  # Up/down/Enter handling for a list
 │   ├── useNavigation.ts     # Stack-based route history
+│   ├── useSpeech.ts         # Voice dictation & read-aloud
 │   └── useTerminalSize.ts   # Terminal columns/rows, updated on resize
 ├── screens/             # One component per route
 │   ├── HomeScreen.tsx        # Menu: Categories, Settings, Quit
@@ -125,7 +126,7 @@ Presentational input line. The chat screen owns the draft text and handles the k
 
 ## Navigation
 
-`App` keeps a stack of routes in `useNavigation`. A route is a discriminated union on `name` (see `types.ts`): `home`, `categories`, `new-category`, `category`, `new-instance`, `instance`, `transition`, `chat`, `settings`, `new-workspace`, `provider`, and `model`. Screens get the navigation functions from `useAppContext()`:
+`App` keeps a stack of routes in `useNavigation`. A route is a discriminated union on `name` (see `types.ts`): `home`, `categories`, `new-category`, `category`, `category-template`, `new-instance`, `new-note`, `instance`, `add-content`, `transition`, `chat`, `settings`, `new-workspace`, `provider`, and `model`. Screens get the navigation functions from `useAppContext()`:
 
 - `navigate(route)` pushes a screen. `back()` pops one. `replace(route)` swaps the current screen, so Esc does not return to a finished action.
 - Esc goes back one screen (`App`). On the home screen it quits.
