@@ -188,12 +188,12 @@ onBeforeUnmount(() => {
 				/>
 				<UiButton
 					variant="ghost"
-					size="xs"
+					size="sm"
 					:active="crumb.active"
 					class="breadcrumb-btn"
 					:aria-current="crumb.active ? 'page' : undefined"
 					:aria-label="crumb.label"
-					:tooltip="crumb.label"
+					:title="isCrumbCollapsed(index) ? crumb.label : undefined"
 					@click="handleCrumbClick(crumb)"
 				>
 					<AppIcon :name="crumb.icon" class="crumb-icon" />
@@ -238,7 +238,7 @@ onBeforeUnmount(() => {
 	align-items: center;
 	gap: 4px;
 	margin: 0;
-	padding: 3px;
+	padding: 4px;
 	list-style: none;
 	min-width: 0;
 	flex: 1;
@@ -266,20 +266,10 @@ onBeforeUnmount(() => {
 }
 
 .breadcrumb-btn {
-	height: 30px;
-	padding: 0 8px;
-	border-radius: var(--radius-sm);
-	font-size: 13px;
-	line-height: 1;
 	min-width: 0;
 	max-width: 100%;
-	box-sizing: border-box;
 	user-select: none;
 	-webkit-user-select: none;
-}
-
-.breadcrumb-item.is-collapsed .breadcrumb-btn {
-	padding: 0 6px;
 }
 
 .breadcrumb-btn.is-active {

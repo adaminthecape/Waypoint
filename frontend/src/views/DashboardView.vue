@@ -157,7 +157,6 @@ watch(
 					icon="plus"
 					label="Task"
 					:disabled="categories.length === 0"
-					tooltip="Add task"
 					@click="openAddTaskDialog"
 				/>
 				<UiButton
@@ -165,7 +164,6 @@ watch(
 					size="sm"
 					icon="plus"
 					label="Category"
-					tooltip="Add category"
 					@click="openAddCategoryDialog"
 				/>
 				<UiButton
@@ -173,7 +171,6 @@ watch(
 					size="sm"
 					icon="cog"
 					label="Settings"
-					tooltip="Workspace settings"
 					@click="openWorkspaceSettings(appState.activeWorkspaceId)"
 				/>
 			</div>

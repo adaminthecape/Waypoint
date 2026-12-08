@@ -165,7 +165,6 @@ async function handleCreateTask(payload: {
 					size="sm"
 					icon="plus"
 					label="Task"
-					tooltip="Add task"
 					:disabled="loading || !workspaceId || !categoryId"
 					@click="openAddTaskDialog"
 				/>

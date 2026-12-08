@@ -172,9 +172,9 @@ function formatDate(dateString: string): string {
 			<UiTabs
 				:model-value="activeTab"
 				:items="[
-					{ id: 'document', label: 'Document' },
-					{ id: 'manage', label: 'Manage', badge: checklistBadge || undefined },
-					{ id: 'chat', label: 'AI Chat', badge: chatBadge || undefined },
+					{ id: 'document', icon: 'file', label: 'Document' },
+					{ id: 'manage', icon: 'cog', label: 'Manage', badge: checklistBadge || undefined },
+					{ id: 'chat', icon: 'assistant', label: 'Assistant', badge: chatBadge || undefined },
 				] satisfies UiTabItem[]"
 				aria-label="Task sections"
 				@update:model-value="(id) => (activeTab = id as TaskSectionTab)"

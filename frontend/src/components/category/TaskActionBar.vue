@@ -66,7 +66,6 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 					icon="external-link"
 					label="Open"
 					:disabled="busy"
-					tooltip="Open task"
 					@click="emit('open', task.id)"
 				/>
 
@@ -98,7 +97,6 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 					icon="trash"
 					label="Delete"
 					:disabled="busy"
-					tooltip="Delete task"
 					@click="emit('delete', task.id)"
 				/>
 

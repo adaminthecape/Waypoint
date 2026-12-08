@@ -97,7 +97,6 @@ onUnmounted(() => {
 					icon="palette"
 					class="color-trigger"
 					:disabled="busy"
-					:tooltip="`Customize ${stage} column color`"
 					:aria-label="`Customize ${stage} column color`"
 					:aria-expanded="pickerOpen"
 					@click.stop="togglePicker"

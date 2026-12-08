@@ -5,6 +5,7 @@ import {
 	faArrowUp,
 	faArrowUpRightFromSquare,
 	faBars,
+	faBoltLightning,
 	faCheck,
 	faChevronDown,
 	faChevronRight,
@@ -63,6 +64,7 @@ library.add(
 	faStop,
 	faTrash,
 	faWifi,
+	faBoltLightning,
 	faXmark,
 );
 
@@ -95,6 +97,7 @@ export type AppIconName =
 	| 'stop'
 	| 'trash'
 	| 'wifi'
+	| 'assistant'
 	| 'close';
 
 const ICON_MAP: Record<AppIconName, [string, string]> = {
@@ -126,6 +129,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	stop: ['fas', 'stop'],
 	trash: ['fas', 'trash'],
 	wifi: ['fas', 'wifi'],
+	assistant: ['fas', 'bolt-lightning'],
 	close: ['fas', 'xmark'],
 };
 

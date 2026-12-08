@@ -29,6 +29,7 @@ withDefaults(
 .ui-tooltip {
 	position: absolute;
 	z-index: 60;
+	display: none;
 	padding: var(--space-xs) var(--space-sm);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-sm);
@@ -40,13 +41,11 @@ withDefaults(
 	white-space: nowrap;
 	box-shadow: var(--shadow);
 	pointer-events: none;
-	opacity: 0;
-	transition: opacity 0.12s ease;
 }
 
 .ui-tooltip-wrap:hover .ui-tooltip,
 .ui-tooltip-wrap:focus-within .ui-tooltip {
-	opacity: 1;
+	display: block;
 }
 
 .pos-top {
