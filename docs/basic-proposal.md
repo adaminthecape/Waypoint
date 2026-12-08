@@ -1,79 +1,100 @@
-## Agent Pipeline Protocol – Basic Proposal
+# Agent Pipeline Protocol – Basic Proposal (Waypoint)
 
-### 1. Purpose
-Create a lightweight personal assistant that lets the user run any recurring work (morning routine, exercise, grocery run, job application, etc.).  
-- Each concrete execution becomes an independent **task instance**.  
-- An AI agent defined in Markdown drives the steps and calls simple tools; the user starts/pauses/completes via file‑system moves.  
+## 1. Purpose
 
-In short:
-- this is a **standalone engine**, that:
-- given a target **workspace**, organised by **categories**;
-- it **spawns files** within designated folders in the workspace;
-- it **moves files** within designated folders in the workspace;
-- it **appends metadata** to files within the workspace;
-- it **stores agents** as markdown files within the workspace;
-- it **runs agents** using context built from the workspace.
+Create a lightweight, file-backed personal organizer and AI agent runner (**Waypoint**) for recurring and structured work (morning routines, recipes, projects, job applications, etc.).
 
-### 2. Directory Structure
-```
+- Each concrete execution becomes an independent **task instance** stored as a Markdown document.
+- AI agents defined in Markdown (per stage and per-category chat) drive suggestions, checklists, notes, timelines, and reminders using bounded tools.
+- Users and interfaces move instances across lifecycle stages; storage is abstracted behind a host-agnostic domain and data-access layer so workspaces can live locally on disk or on a self-hosted cloud workspace server.
+
+In short, the core engine:
+- manages **app-level settings** separately from **workspaces**;
+- organizes each workspace into **categories** with reusable metadata, persistent data, templates, and custom stages;
+- stores **task instances** as plain Markdown files inside stage folders (`inbox/<stage>/`);
+- queues and runs **stage agents** and **chat agents** with workspace and category context;
+- records **audit logs** and **AI job queues** without requiring a relational database.
+
+---
+
+## 2. Storage & Directory Structure
+
+### App-Level Settings
+Stored outside any workspace via `SettingsStore` (e.g., `data/settings.json` under the Node app root or `appDataDir()` in Tauri):
+- Registered local and cloud workspaces (`workspaces`, `selected_workspace`)
+- Named AI integrations (`ai_integrations`, `selected_integration`) referencing credentials in `CredentialStore` / `.env`
+- Speech/STT, thinking level, sidebar, and theme preferences (`theme`, `saved_themes`)
+
+### Workspace Layout
+```text
 <workspace>/
-├── audit.log                  # system log file
-├── config.json                # app/user config
-└── categories/[name]/         # one folder per category (recurring work type)
-    ├── metadata.json          # title, description, frequency
-    ├── data.json              # reusable checklist / persistent data
-    ├── reminders.json         # any reminders for the category
-    │   
+├── audit.log                         # append-only JSON-lines audit log
+└── categories/<name>/                # one folder per category
+    ├── metadata.json                 # title, description, frequency, custom stages & transitions
+    ├── data.json                     # reusable persistent key/value context for agents
+    ├── reminders.json                # category and instance reminders
+    ├── template.md                   # optional starter Markdown copied into new instances
+    ├── ai-queue.json                 # pending and failed stage-agent jobs
+    ├── ai-queue-history.json         # completed stage-agent jobs
+    ├── chats/
+    │   └── <instance-id>.json        # saved per-instance chat history & tool calls
     ├── inbox/
-    │   ├── pending/           # task‑instance files created here
-    │   ├── active/
-    │   ├── paused/
-    │   ├── archived/
-    │   └── completed/
-    │
+    │   └── <stage>/                  # one folder per stage (default: pending, active, paused, completed, archived)
+    │       └── <id>.md               # task-instance Markdown file (YYYY-MM-DD_HHmmss.md)
     └── agents/
-        ├── pending.md
-        ├── active.md
-        ├── paused.md
-        ├── archived.md
-        └── completed.md
+        ├── <stage>.md                # optional stage-entry agent (e.g., pending.md, active.md, completed.md)
+        └── chat.md                   # optional custom chat agent prompt
 ```
-All files are plain Markdown or JSON; the only external “system” files are optional `config.json` and a plain‑text `audit.log`.
 
-### 3. Basic File Operations
-1. **Create / add instance** – CLI writes `<date>-<time>.md` into `categories/<cat>/inbox/pending/`.  
-   - Header JSON contains `{ "category": "...", "status": "pending" }`.  
-2. **Move between folders** – atomic rename: pending → active, pending → paused, active ↔ paused, active → completed (or archived).  
-3. **Agent check at each transition** – before moving a file to the next stage, verify that `categories/<cat>/agents/<stage>.md` exists and load it for execution of the corresponding agent instructions.
+All workspace data is plain Markdown or JSON. Category names starting with `_` (such as `_example`) are reserved as non-operational placeholders and ignored by normal category listings.
 
-### 4. AI Agent Runner
-- Parse Markdown agents; extract declared tools (e.g., `set_reminder`, `snooze_reminder`, `add_to_checklist`).  
-- Execute tools via thin Node wrappers that read/write the task’s Markdown file or call OS utilities.  
-- The runner is invoked when a file enters its target stage (`active` for start, `paused`/`archived` for pause/resume, `completed` for finish).
+---
 
-### 5. Definition & Purpose of **Category**
-- A **category** = the type of work you repeat (e.g., *morning_routine*, *exercise_routine*).  
-- It groups reusable metadata, persistent data (`data.json`), and a set of stage‑specific agents.  
-- Categories are the only unit that defines which agents apply; task instances belong to a category’s folder.
+## 3. Core Concepts
 
-### 6. Definition & Purpose of **Task Instance**
-- A **task instance** = one concrete execution of a category (the file in `inbox/*`).  
-- Contains: intent, checklist items, notes on what was achieved, problems encountered, remarks, and timestamps.  
-- Serves as the complete historical record; it is never altered except by moving to another folder or updating its status.
+### Category
+A **category** represents a recurring type of work or area of life (e.g., `morning_routine`, `recipes`, `work_projects`). It owns:
+- `metadata.json`: display title, description, frequency, and optional custom stage definitions and allowed transitions.
+- `data.json`: shared context injected into every stage run and chat turn for that category.
+- `template.md`: starter body for newly created task instances.
+- `agents/`: optional Markdown agent instructions with YAML frontmatter declaring allowed tools.
 
-### 7. CLI Interface
-- **create** `<category>` – create pending instance file.  
-- **list** – show pending instances with brief notes.  
-- **start <id>**, **pause <id>**, **complete <id>**, **archive <id>** – move files and trigger the appropriate agent.  
-- **config set** (optional) – modify user settings in `config.json`.  
-All commands are thin wrappers over the File‑System Manager.
+### Task Instance
+A **task instance** is one concrete execution of a category, stored at `categories/<cat>/inbox/<stage>/<id>.md`.
+- Contains a JSON metadata header block (`id`, `category`, `status`, `created_at`, etc.) followed by Markdown sections (notes, checklist items, timeline events, tags).
+- Serves as the durable historical record of the task.
 
-### 8. Logging & System‑Only Concerns
-- **`audit.log`** – plain‑text, one JSON line per state transition: `{ "ts": "...", "file_path": "...", "stage": "...", "notes": "..." }`.  
-- **`config.json`** – user preferences (default times, sounds).  
-- No relational database; all data lives in the filesystem.  
+### Lifecycle Stages & Transitions
+By default, instances move through five stages: `pending`, `active`, `paused`, `completed`, and `archived` (customizable per category).
+1. **Create** — writes `<id>.md` into `inbox/<initial-stage>/` (default `pending`), initialized from `template.md` if present.
+2. **Move / Transition** — moves the instance file into the target stage folder (`inbox/<target-stage>/`), updates its status, and records the transition.
+3. **Stage Agent Queue** — when an instance enters a stage that has `agents/<stage>.md`, a job is enqueued in `ai-queue.json` and executed asynchronously by the runner (or skipped if no agent exists for that stage).
 
-### 9. Notes
+---
 
-- There does not *have* to be an agent for each stage. A missing agent means there is no AI action to run for that stage, and the file is simply moved.
-- If there is an agent for the given stage, it should run when the file *enters* the stage; e.g. the `pending.md` agent runs when a file is moved into `inbox/pending/`.
+## 4. AI Agent Runner, Chat & Focus Mode
+
+- **Stage Agents (`agents/<stage>.md`)**: Parsed with YAML frontmatter to declare permitted tools and instructions. Executed with the instance document, category `data.json`, and workspace context via any configured OpenAI-compatible provider (local or cloud, BYOK).
+- **Instance Chat (`chats/<id>.json`)**: Interactive conversation scoped to a single task instance, using `agents/chat.md` if present or a built-in assistant prompt. Tool calls and replies are persisted per instance.
+- **Focus Mode**: A hands-free, voice-first work session mode with deterministic time tracking, optional task attachment, bounded workspace tools, and spoken/written session summaries.
+
+---
+
+## 5. Architecture & Interfaces
+
+Core logic (`src/core/`) never accesses the host filesystem, environment variables, or OS APIs directly. All I/O goes through port interfaces (`src/core/ports.ts`) and a layered data-access stack (`App` → `AppDataManager` → Scoped File APIs → `RoutingDataAccessLayer` → local `DataAccessApi` or cloud `RemoteDataAccessApi`).
+
+This shared core powers multiple interfaces:
+- **Desktop & Android App** (`frontend/` + `src-tauri/`): Vue 3 + Tauri v2 graphical workspace, Kanban board, task editor, chat, Focus Mode, and theme editor.
+- **Terminal UI** (`npm run tui`, `src/tui/`): Interactive Ink/React terminal screens with voice dictation and read-aloud support.
+- **CLI** (`npm run cli`, `src/cli.ts`): Scriptable commands (`create-category`, `create`, `list`, `move`, `start`, `pause`, `complete`, `archive`, workspace/provider management).
+- **HTTP API** (`npm run api`, `src/api/`): Authenticated Express API over `PipelineService`.
+- **Cloud Workspace Server** (`npm run cloud-server`, `src/cloud-server/`): Standalone HTTP + WebSocket server for hosting and syncing remote workspaces.
+
+---
+
+## 6. Notes
+
+- Stage agents are optional: a missing `agents/<stage>.md` simply means no AI job is queued for that transition.
+- Reminders are stored in `categories/<cat>/reminders.json` and surfaced in the app and by agents; there are no OS push notifications.
+- All data remains human-readable plain text so users retain full ownership with zero lock-in.

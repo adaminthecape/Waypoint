@@ -138,7 +138,7 @@ Everything is saved as **plain text files** in a folder you choose. That means:
 - 🗑️ **Delete with confirmation** — items can be removed from their task overview page when you no longer need them
 - 🔑 **You control your data** — all your work stays in your chosen folder, and you decide which AI models can access it and when, giving you full ownership and privacy over your information. This app does **NOT** log or transmit your data externally, for any reason, except for when you explicitly configure it to do so with a chosen AI model or service.
 
-Take note that while the app is powerful, it is still early-stage and evolving. Always back up your data and double-check critical actions. This is more of a sandbox for experimenting with AI-assisted organization rather than a fully polished production tool.
+Always back up your data to prevent accidental loss. The app is intended to allow you to manage your files as you see fit, giving you full control over your workspace and its contents.
 
 ---
 
