@@ -15,6 +15,7 @@ import {
 } from '../llm/thinking.js';
 import { PipelineError } from '../utils/errors.js';
 import type { CredentialStore, SettingsStore } from '../ports.js';
+import { THEME_FONT_FAMILIES } from './theme.js';
 
 /**
  * App config is saved through a SettingsStore. It holds named AI
@@ -71,7 +72,7 @@ const themeConfigSchema = z.strictObject({
 		})
 		.optional(),
 	radius: z.enum(['none', 'sm', 'md', 'lg', 'xl']).optional(),
-	fontFamily: z.enum(['system', 'inter', 'serif', 'mono']).optional(),
+	fontFamily: z.enum(THEME_FONT_FAMILIES).optional(),
 	fontSize: z.enum(['sm', 'md', 'lg']).optional(),
 	density: z.enum(['compact', 'comfortable', 'spacious']).optional(),
 	padding: z.enum(['xs', 'sm', 'md', 'lg', 'xl']).optional(),

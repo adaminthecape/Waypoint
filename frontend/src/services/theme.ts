@@ -24,6 +24,8 @@ export function applyThemeToDocument(theme: ResolvedTheme): void {
 	root.style.setProperty('--radius-pill', theme.radius.pill);
 	root.style.setProperty('--sans', theme.fontFamily);
 	root.style.setProperty('--heading', theme.fontFamily);
+	root.style.setProperty('--letter-spacing', theme.letterSpacing);
+	root.style.setProperty('--heading-letter-spacing', theme.headingLetterSpacing);
 	root.style.setProperty('--font-size-base', theme.fontSize);
 	root.style.setProperty('font-size', theme.fontSize);
 	root.style.setProperty('--pad', theme.paddingBase);

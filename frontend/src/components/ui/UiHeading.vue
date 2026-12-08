@@ -40,12 +40,12 @@ withDefaults(
 
 .level-1 {
 	font-size: 1.65rem;
-	letter-spacing: -0.02em;
+	letter-spacing: var(--heading-letter-spacing, -0.02em);
 }
 
 .level-2 {
 	font-size: 1.2rem;
-	letter-spacing: -0.01em;
+	letter-spacing: var(--heading-letter-spacing, -0.01em);
 }
 
 .level-3 {

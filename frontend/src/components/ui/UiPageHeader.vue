@@ -105,7 +105,7 @@ withDefaults(
 	font-size: 1.4rem;
 	font-weight: 600;
 	line-height: 1.25;
-	letter-spacing: -0.02em;
+	letter-spacing: var(--heading-letter-spacing, -0.02em);
 	color: var(--text-h);
 }
 

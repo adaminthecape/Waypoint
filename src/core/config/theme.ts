@@ -11,7 +11,22 @@ export interface ThemeColors {
 export type ThemeColorKey = keyof ThemeColors;
 
 export type ThemeRadiusPreset = 'none' | 'sm' | 'md' | 'lg' | 'xl';
-export type ThemeFontFamily = 'system' | 'inter' | 'serif' | 'mono';
+export const THEME_FONT_FAMILIES = [
+	'system',
+	'inter',
+	'grotesk',
+	'humanist',
+	'wide',
+	'compact',
+	'serif',
+	'book',
+	'classic',
+	'mono',
+	'typewriter',
+	'console',
+] as const;
+
+export type ThemeFontFamily = (typeof THEME_FONT_FAMILIES)[number];
 export type ThemeFontSize = 'sm' | 'md' | 'lg';
 export type ThemeDensity = 'compact' | 'comfortable' | 'spacious';
 export type ThemePaddingSize = 'xs' | 'sm' | 'md' | 'lg' | 'xl';
@@ -62,6 +77,8 @@ export interface ResolvedTheme {
 	radius: ThemeRadiusScale;
 	fontFamilyKey: ThemeFontFamily;
 	fontFamily: string;
+	letterSpacing: string;
+	headingLetterSpacing: string;
 	fontSizeKey: ThemeFontSize;
 	fontSize: string;
 	densityKey: ThemeDensity;
@@ -90,12 +107,80 @@ export const THEME_RADIUS_OPTIONS: Record<
 
 export const THEME_FONT_OPTIONS: Record<
 	ThemeFontFamily,
-	{ label: string; stack: string }
+	{ label: string; stack: string; letterSpacing: string; headingLetterSpacing: string }
 > = {
-	system: { label: 'System Sans', stack: "system-ui, 'Segoe UI', Roboto, sans-serif" },
-	inter: { label: 'Modern Sans', stack: "'Inter', 'Segoe UI', system-ui, sans-serif" },
-	serif: { label: 'Editorial Serif', stack: "Georgia, 'Times New Roman', serif" },
-	mono: { label: 'Monospace', stack: "ui-monospace, 'Cascadia Code', Consolas, monospace" },
+	system: {
+		label: 'System Sans',
+		stack: "system-ui, -apple-system, 'Segoe UI', Roboto, sans-serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.02em',
+	},
+	inter: {
+		label: 'Modern Sans',
+		stack: "'Inter', 'Segoe UI', system-ui, sans-serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.02em',
+	},
+	grotesk: {
+		label: 'Swiss Grotesk',
+		stack: "'Helvetica Neue', Arial, 'Liberation Sans', sans-serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.02em',
+	},
+	humanist: {
+		label: 'Humanist',
+		stack: "'Trebuchet MS', 'Lucida Grande', 'DejaVu Sans', sans-serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.015em',
+	},
+	wide: {
+		label: 'Wide Sans',
+		stack: "Verdana, Geneva, 'DejaVu Sans', sans-serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.015em',
+	},
+	compact: {
+		label: 'Compact Sans',
+		stack: "Tahoma, Geneva, 'DejaVu Sans', sans-serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.015em',
+	},
+	serif: {
+		label: 'Editorial Serif',
+		stack: "Georgia, 'Times New Roman', serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '0em',
+	},
+	book: {
+		label: 'Book Serif',
+		stack: "'Palatino Linotype', 'Book Antiqua', Palatino, serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '0em',
+	},
+	classic: {
+		label: 'Classic Serif',
+		stack: "'Times New Roman', Times, 'Liberation Serif', serif",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '0em',
+	},
+	mono: {
+		label: 'Modern Mono',
+		stack: "ui-monospace, 'Cascadia Code', 'SF Mono', Consolas, 'Liberation Mono', monospace",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.01em',
+	},
+	typewriter: {
+		label: 'Typewriter',
+		stack: "'Courier New', Courier, 'Liberation Mono', monospace",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.01em',
+	},
+	console: {
+		label: 'Console Mono',
+		stack: "'Lucida Console', Monaco, 'DejaVu Sans Mono', monospace",
+		letterSpacing: 'normal',
+		headingLetterSpacing: '-0.01em',
+	},
 };
 
 export const THEME_FONT_SIZE_OPTIONS: Record<
@@ -173,12 +258,12 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
 		scheme: 'light',
 		colors: {
 			background: '#ffffff',
-			surface: '#f4f3ec',
-			text: '#6b6375',
-			heading: '#08060d',
-			border: '#e5e4e7',
-			accent: '#aa3bff',
-			hover: '#f4e8ff',
+			surface: '#f4f4f5',
+			text: '#3f3f46',
+			heading: '#09090b',
+			border: '#d4d4d8',
+			accent: '#0f766e',
+			hover: '#dff5f2',
 		},
 	},
 	dark: {
@@ -186,13 +271,13 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
 		label: 'Default Dark',
 		scheme: 'dark',
 		colors: {
-			background: '#16171d',
-			surface: '#1f2028',
-			text: '#9ca3af',
-			heading: '#f3f4f6',
-			border: '#2e303a',
-			accent: '#c084fc',
-			hover: '#2d223b',
+			background: '#18181b',
+			surface: '#232329',
+			text: '#c4c4cc',
+			heading: '#fafafa',
+			border: '#383842',
+			accent: '#2dd4bf',
+			hover: '#173836',
 		},
 	},
 	cobalt: {
@@ -300,6 +385,8 @@ export function resolveTheme(config?: ThemeConfig): ResolvedTheme {
 		radius: THEME_RADIUS_OPTIONS[radiusPreset].scale,
 		fontFamilyKey,
 		fontFamily: THEME_FONT_OPTIONS[fontFamilyKey].stack,
+		letterSpacing: THEME_FONT_OPTIONS[fontFamilyKey].letterSpacing,
+		headingLetterSpacing: THEME_FONT_OPTIONS[fontFamilyKey].headingLetterSpacing,
 		fontSizeKey,
 		fontSize: THEME_FONT_SIZE_OPTIONS[fontSizeKey].size,
 		densityKey,
