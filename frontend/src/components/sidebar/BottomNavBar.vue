@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
 		<UiButton
 			v-if="showMenuButton"
 			variant="secondary"
-			size="xs"
+			size="sm"
 			icon="bars"
 			class="menu-btn"
 			aria-label="Open navigation menu"
