@@ -190,7 +190,6 @@ function handleConfirmClearReminders(): void {
 		<UiPageHeader
 			:title="metadata?.title ?? categoryId"
 			:code-badge="`${workspaceId} / ${categoryId}`"
-			caption="Configure category metadata, stages, template, agents, and data."
 			:actions="headerActions"
 		/>
 

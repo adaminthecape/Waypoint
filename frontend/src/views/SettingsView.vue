@@ -184,7 +184,6 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 	<main class="settings-view">
 		<UiPageHeader
 			title="App Settings"
-			caption="Manage workspaces, AI integrations, speech, theme, and app configuration."
 			:actions="headerActions"
 		/>
 

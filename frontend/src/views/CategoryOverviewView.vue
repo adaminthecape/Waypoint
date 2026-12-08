@@ -173,7 +173,6 @@ async function handleCreateTask(payload: {
 		<UiPageHeader
 			:title="metadata?.title ?? categoryId"
 			:code-badge="`${workspaceId} / ${categoryId}`"
-			:caption="metadata?.description"
 			:actions="headerActions"
 		/>
 

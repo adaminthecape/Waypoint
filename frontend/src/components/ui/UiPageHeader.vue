@@ -16,14 +16,12 @@ export interface PageHeaderAction {
 withDefaults(
 	defineProps<{
 		title: string;
-		caption?: string;
 		codeBadge?: string;
 		badge?: string;
 		badgeVariant?: 'default' | 'accent';
 		actions?: readonly PageHeaderAction[];
 	}>(),
 	{
-		caption: undefined,
 		codeBadge: undefined,
 		badge: undefined,
 		badgeVariant: 'accent',
@@ -34,18 +32,11 @@ withDefaults(
 
 <template>
 	<header class="ui-page-header">
-		<div class="header-main">
-			<div class="title-row">
-				<h1 class="page-title">{{ title }}</h1>
-				<code v-if="codeBadge" class="code-badge">{{ codeBadge }}</code>
-				<UiBadge v-if="badge" :variant="badgeVariant">{{ badge }}</UiBadge>
-				<slot name="badges" />
-			</div>
-
-			<p v-if="caption || $slots.caption" class="page-caption">
-				<slot name="caption">{{ caption }}</slot>
-			</p>
-			<p v-else class="page-caption is-placeholder" aria-hidden="true">&nbsp;</p>
+		<div class="title-row">
+			<h1 class="page-title">{{ title }}</h1>
+			<code v-if="codeBadge" class="code-badge">{{ codeBadge }}</code>
+			<UiBadge v-if="badge" :variant="badgeVariant">{{ badge }}</UiBadge>
+			<slot name="badges" />
 		</div>
 
 		<div v-if="actions.length > 0 || $slots.actions" class="header-actions">
@@ -69,24 +60,15 @@ withDefaults(
 <style scoped>
 .ui-page-header {
 	display: flex;
-	align-items: flex-start;
+	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-lg);
+	gap: var(--space-md);
 	width: 100%;
-	min-height: 4.5rem;
-	padding: var(--space-xs) 0 var(--space-md);
+	min-height: 2.75rem;
+	padding: 0 0 var(--space-sm);
 	border-bottom: 1px solid color-mix(in srgb, var(--border) 65%, transparent);
 	box-sizing: border-box;
 	text-align: left;
-}
-
-.header-main {
-	display: flex;
-	flex-direction: column;
-	justify-content: center;
-	gap: var(--space-xs);
-	min-width: 0;
-	flex: 1 1 auto;
 }
 
 .title-row {
@@ -94,13 +76,14 @@ withDefaults(
 	align-items: center;
 	flex-wrap: wrap;
 	gap: var(--space-sm);
-	min-height: 2rem;
+	min-width: 0;
+	flex: 1 1 auto;
 }
 
 .page-title {
 	margin: 0;
 	font-family: var(--heading);
-	font-size: 1.5rem;
+	font-size: 1.4rem;
 	font-weight: 600;
 	line-height: 1.25;
 	letter-spacing: -0.02em;
@@ -120,19 +103,6 @@ withDefaults(
 	color: var(--text);
 }
 
-.page-caption {
-	margin: 0;
-	font-size: 0.88rem;
-	line-height: 1.45;
-	color: var(--text);
-	min-height: 1.3rem;
-}
-
-.page-caption.is-placeholder {
-	visibility: hidden;
-	user-select: none;
-}
-
 .header-actions {
 	display: flex;
 	align-items: center;
@@ -140,24 +110,15 @@ withDefaults(
 	flex-wrap: wrap;
 	gap: var(--space-sm);
 	flex-shrink: 0;
-	padding-top: 0.15rem;
 }
 
 @media (max-width: 640px) {
 	.ui-page-header {
-		flex-direction: column;
-		align-items: stretch;
 		gap: var(--space-sm);
-		min-height: 0;
-	}
-
-	.page-caption.is-placeholder {
-		display: none;
 	}
 
 	.header-actions {
-		justify-content: flex-start;
-		padding-top: 0;
+		gap: var(--space-xs);
 	}
 }
 </style>

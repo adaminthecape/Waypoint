@@ -148,7 +148,6 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 			:title="workspace?.name ?? workspaceId"
 			:code-badge="workspaceId"
 			:badge="isActive ? 'Active' : undefined"
-			caption="Configure workspace-level settings and categories."
 			:actions="headerActions"
 		/>
 

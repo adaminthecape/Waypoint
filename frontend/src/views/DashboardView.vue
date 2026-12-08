@@ -178,7 +178,6 @@ watch(
 		<UiPageHeader
 			v-if="appState.activeWorkspaceId"
 			:title="appState.activeWorkspace?.name ?? appState.activeWorkspaceId"
-			:caption="appState.activeWorkspace?.description"
 			:actions="headerActions"
 		/>
 

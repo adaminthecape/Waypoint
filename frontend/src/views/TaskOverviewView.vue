@@ -146,11 +146,6 @@ async function handleConfirmClearChat(): Promise<void> {
 	confirmClearChatOpen.value = false;
 	await clearChatHistory();
 }
-
-function formatDate(dateString: string): string {
-	const date = new Date(dateString);
-	return date.toLocaleString();
-}
 </script>
 
 <template>
@@ -158,16 +153,7 @@ function formatDate(dateString: string): string {
 		<UiPageHeader
 			:title="task?.title || taskId || 'Task'"
 			:badge="task?.stage"
-		>
-			<template v-if="(workspaceId && categoryId) || task?.metadata?.created_at" #caption>
-				<span class="meta-row">
-					<code v-if="workspaceId && categoryId">{{ workspaceId }} / {{ categoryId }} / {{ taskId }}</code>
-					<span v-if="task?.metadata?.created_at" class="created-at">
-						| Created {{ formatDate(task.metadata.created_at) }}
-					</span>
-				</span>
-			</template>
-		</UiPageHeader>
+		/>
 
 		<ErrorBanner :message="displayError" />
 

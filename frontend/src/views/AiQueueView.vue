@@ -30,7 +30,6 @@ onUnmounted(stopPolling);
 	<main class="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6 text-left">
 		<UiPageHeader
 			title="AI Queue"
-			caption="Stage agent jobs queued or running across all categories, oldest first. Jobs run one at a time."
 			:actions="headerActions"
 		/>
 
