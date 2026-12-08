@@ -32,6 +32,20 @@ function isCrumbCollapsed(index: number): boolean {
 	return pos !== -1 && pos < collapsedCount.value;
 }
 
+function hasCrumbOverflow(): boolean {
+	if (!listRef.value) {
+		return false;
+	}
+	if (listRef.value.scrollWidth > listRef.value.clientWidth + 1) {
+		return true;
+	}
+	const activeLabel = listRef.value.querySelector('.breadcrumb-item.is-active .crumb-label');
+	if (activeLabel instanceof HTMLElement) {
+		return activeLabel.scrollWidth > activeLabel.clientWidth + 1;
+	}
+	return false;
+}
+
 let fitRunId = 0;
 async function updateCrumbFit(): Promise<void> {
 	const runId = ++fitRunId;
@@ -41,10 +55,7 @@ async function updateCrumbFit(): Promise<void> {
 		return;
 	}
 	const maxCollapses = collapsibleIndices.value.length;
-	while (
-		collapsedCount.value < maxCollapses &&
-		listRef.value.scrollWidth > listRef.value.clientWidth + 1
-	) {
+	while (collapsedCount.value < maxCollapses && hasCrumbOverflow()) {
 		collapsedCount.value += 1;
 		await nextTick();
 		if (runId !== fitRunId || !listRef.value) {
@@ -103,7 +114,7 @@ function scheduleResizeFit(): void {
 }
 
 watch(
-	() => props.breadcrumbs,
+	() => [props.breadcrumbs, props.showMenuButton] as const,
 	() => {
 		lastMeasuredWidth = listRef.value?.clientWidth ?? -1;
 		void updateCrumbFit();
