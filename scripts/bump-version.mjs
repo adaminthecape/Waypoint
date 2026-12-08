@@ -81,11 +81,36 @@ function requireEnv(name) {
 }
 
 /**
+ * Update a version field in a file using a regex with 3 capture groups:
+ * (prefix)(currentVersion)(suffix).
+ * @param {string} filePath
+ * @param {RegExp} pattern
+ * @param {string} nextVersion
+ * @param {boolean} dryRun
+ */
+function updateVersionFile(filePath, pattern, nextVersion, dryRun) {
+	const raw = fs.readFileSync(filePath, 'utf8');
+	const updated = raw.replace(pattern, `$1${nextVersion}$3`);
+	if (updated === raw) {
+		const match = pattern.exec(raw);
+		if (match && match[2] === nextVersion) {
+			return;
+		}
+		throw new Error(`Failed to update version field in ${filePath}.`);
+	}
+	console.log(`Updated ${path.relative(process.cwd(), filePath)} -> ${nextVersion}${dryRun ? ' (dry-run)' : ''}`);
+	if (!dryRun) {
+		fs.writeFileSync(filePath, updated, 'utf8');
+	}
+}
+
+/**
  * Resolve the MSI path from RELEASE_MSI_PATH or RELEASE_MSI_DIR + tauri.conf.json.
  * @param {string} rootDir
+ * @param {string} version
  * @returns {string}
  */
-function resolveMsiPath(rootDir) {
+function resolveMsiPath(rootDir, version) {
 	const explicitPath = process.env.RELEASE_MSI_PATH?.trim();
 	if (explicitPath) {
 		return explicitPath;
@@ -98,10 +123,10 @@ function resolveMsiPath(rootDir) {
 
 	const tauriConfPath = path.join(rootDir, 'src-tauri', 'tauri.conf.json');
 	const tauriConf = JSON.parse(fs.readFileSync(tauriConfPath, 'utf8'));
-	if (!tauriConf.productName || !tauriConf.version) {
-		throw new Error('src-tauri/tauri.conf.json must define both "productName" and "version".');
+	if (!tauriConf.productName || !version) {
+		throw new Error('src-tauri/tauri.conf.json must define "productName" and a valid version.');
 	}
-	const msiName = `${tauriConf.productName}_${tauriConf.version}_x64_en-US.msi`;
+	const msiName = `${tauriConf.productName}_${version}_x64_en-US.msi`;
 	return path.join(msiDir, msiName);
 }
 
@@ -151,26 +176,25 @@ function main() {
 	const rootDir = process.cwd();
 	const destBaseDir = requireEnv('RELEASE_DEST_DIR');
 	const apkSrc = requireEnv('RELEASE_APK_PATH');
-	const msiSrc = resolveMsiPath(rootDir);
 
 	const pkgPath = path.join(rootDir, 'package.json');
-	const pkgRaw = fs.readFileSync(pkgPath, 'utf8');
-	const pkg = JSON.parse(pkgRaw);
+	const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
 	const currentVersion = pkg.version;
 	const nextVersion = computeNextVersion(currentVersion, bumpArg);
+	const msiSrc = resolveMsiPath(rootDir, nextVersion);
 
 	console.log(`Bumping version: ${currentVersion} -> ${nextVersion}${dryRun ? ' (dry-run)' : ''}`);
 
-	if (!dryRun) {
-		const updatedPkgRaw = pkgRaw.replace(
-			/("version"\s*:\s*")([^"]+)(")/,
-			`$1${nextVersion}$3`,
-		);
-		if (updatedPkgRaw === pkgRaw) {
-			throw new Error('Failed to update "version" field in package.json.');
-		}
-		fs.writeFileSync(pkgPath, updatedPkgRaw, 'utf8');
+	const versionTargets = [
+		{ filePath: pkgPath, pattern: /("version"\s*:\s*")([^"]+)(")/ },
+		{ filePath: path.join(rootDir, 'frontend', 'package.json'), pattern: /("version"\s*:\s*")([^"]+)(")/ },
+		{ filePath: path.join(rootDir, 'src-tauri', 'tauri.conf.json'), pattern: /("version"\s*:\s*")([^"]+)(")/ },
+		{ filePath: path.join(rootDir, 'src-tauri', 'Cargo.toml'), pattern: /(\[package\][\s\S]*?^version\s*=\s*")([^"]+)(")/m },
+	];
+
+	for (const { filePath, pattern } of versionTargets) {
+		updateVersionFile(filePath, pattern, nextVersion, dryRun);
 	}
 
 	runCommand('npm', ['install'], dryRun);
