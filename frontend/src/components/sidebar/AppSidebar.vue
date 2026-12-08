@@ -304,20 +304,9 @@ onBeforeUnmount(() => {
 }
 
 .settings-link {
-	width: 100%;
-	display: flex;
-	align-items: center;
-	gap: 0.6rem;
-	padding: 0.55rem 0.7rem;
-	border-radius: var(--radius-md);
-	border: 1px solid transparent;
 	background: transparent;
 	color: var(--text-h);
-	font: inherit;
-	font-size: 0.9rem;
 	font-weight: 500;
-	text-align: left;
-	cursor: pointer;
 }
 
 .settings-link:hover {

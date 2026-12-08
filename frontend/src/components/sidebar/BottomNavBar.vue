@@ -166,7 +166,7 @@ onBeforeUnmount(() => {
 			icon="bars"
 			class="menu-btn"
 			aria-label="Open navigation menu"
-			tooltip="Open navigation menu"
+			tooltip="Menu"
 			@click="emit('openMenu')"
 		/>
 
