@@ -26,13 +26,10 @@ defineProps<{
 <style scoped>
 .section-card {
 	border: 1px solid color-mix(in srgb, var(--border) 85%, rgba(255, 255, 255, 0.14));
+	border-top: 3px solid var(--border);
 	border-radius: var(--radius-md);
 	padding: var(--space-md);
-	background: linear-gradient(
-		180deg,
-		color-mix(in srgb, var(--code-bg) 78%, transparent),
-		color-mix(in srgb, var(--bg) 70%, transparent)
-	);
+	background: color-mix(in srgb, var(--code-bg) 75%, transparent);
 	backdrop-filter: blur(12px);
 	-webkit-backdrop-filter: blur(12px);
 	box-shadow: var(--card-shadow);

@@ -24,22 +24,15 @@ withDefaults(
 <style scoped>
 .ui-card {
 	border: 1px solid color-mix(in srgb, var(--border) 85%, rgba(255, 255, 255, 0.14));
+	border-top: 3px solid var(--card-accent, var(--border));
 	border-radius: var(--radius-md);
-	background: linear-gradient(
-		180deg,
-		color-mix(in srgb, var(--code-bg) 78%, transparent),
-		color-mix(in srgb, var(--bg) 70%, transparent)
-	);
+	background: color-mix(in srgb, var(--code-bg) 75%, transparent);
 	color: var(--text);
 	text-align: left;
 	backdrop-filter: blur(12px);
 	-webkit-backdrop-filter: blur(12px);
 	box-shadow: var(--card-shadow);
 	transition: border-color 0.15s ease, box-shadow 0.15s ease;
-}
-
-.ui-card.has-accent {
-	border-top: 3px solid var(--card-accent);
 }
 
 .pad-none {
