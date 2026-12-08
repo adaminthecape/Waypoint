@@ -5,6 +5,7 @@ import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiHeading from '@/components/ui/UiHeading.vue';
+import UiTabs, { type UiTabItem } from '@/components/ui/UiTabs.vue';
 import {
 	countMatchesByCategory,
 	filterCategorizedSearch,
@@ -43,6 +44,19 @@ const searchMatches = computed(() =>
 );
 
 const matchCounts = computed(() => countMatchesByCategory(searchMatches.value));
+
+const tabItems = computed<UiTabItem[]>(() =>
+	props.categories.map((category) => {
+		const count = matchCounts.value[category.id] ?? 0;
+		return {
+			id: category.id,
+			label: category.label,
+			icon: category.icon,
+			badge: isSearching.value && count > 0 ? count : undefined,
+			dimmed: isSearching.value && count === 0,
+		};
+	}),
+);
 
 const activeCategory = computed(
 	() => props.categories.find((cat) => cat.id === props.modelValue) ?? props.categories[0] ?? null,
@@ -84,29 +98,14 @@ function clearSearch(): void {
 				/>
 			</div>
 
-			<nav class="category-list" :aria-label="navLabel">
-				<UiButton
-					v-for="category in categories"
-					:key="category.id"
-					variant="ghost"
-					align="start"
-					:active="!isSearching && category.id === modelValue"
-					class="category-item"
-					:class="{
-						dimmed: isSearching && (matchCounts[category.id] ?? 0) === 0,
-					}"
-					:aria-current="!isSearching && category.id === modelValue ? 'page' : undefined"
-					@click="selectCategory(category.id)"
-				>
-					<span class="category-item-main">
-						<AppIcon v-if="category.icon" :name="category.icon" class="category-icon" />
-						<span class="category-label">{{ category.label }}</span>
-					</span>
-					<UiBadge v-if="isSearching && (matchCounts[category.id] ?? 0) > 0" variant="accent">
-						{{ matchCounts[category.id] }}
-					</UiBadge>
-				</UiButton>
-			</nav>
+			<UiTabs
+				:items="tabItems"
+				:model-value="isSearching ? '' : modelValue"
+				:aria-label="navLabel"
+				orientation="responsive"
+				tab-role="nav"
+				@select="selectCategory"
+			/>
 		</aside>
 
 		<div class="categorized-content">
@@ -222,78 +221,6 @@ function clearSearch(): void {
 	flex-shrink: 0;
 }
 
-.category-list {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-xs);
-}
-
-.category-item {
-	display: flex;
-	align-items: center;
-	justify-content: space-between;
-	gap: var(--space-sm);
-	width: 100%;
-	padding: var(--space-sm) var(--space-md);
-	border: 1px solid transparent;
-	border-radius: var(--radius-md);
-	background: transparent;
-	color: var(--text);
-	font-family: var(--sans);
-	font-size: 0.9rem;
-	font-weight: 500;
-	text-align: left;
-	cursor: pointer;
-	transition:
-		background-color 0.15s ease,
-		border-color 0.15s ease,
-		color 0.15s ease,
-		opacity 0.15s ease;
-}
-
-.category-item:hover {
-	background: var(--code-bg);
-	color: var(--text-h);
-}
-
-.category-item:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
-}
-
-.category-item.active {
-	background: var(--accent-bg);
-	border-color: var(--accent-border);
-	color: var(--text-h);
-}
-
-.category-item.dimmed {
-	opacity: 0.5;
-}
-
-.category-item :deep(.ui-btn-label) {
-	width: 100%;
-	justify-content: space-between;
-}
-
-.category-item-main {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-sm);
-	min-width: 0;
-}
-
-.category-icon {
-	flex-shrink: 0;
-	width: 1em;
-}
-
-.category-label {
-	overflow: hidden;
-	text-overflow: ellipsis;
-	white-space: nowrap;
-}
-
 .categorized-content {
 	min-width: 0;
 	width: 100%;
@@ -402,60 +329,6 @@ function clearSearch(): void {
 		position: static;
 		min-width: 0;
 		width: 100%;
-	}
-
-	.category-list {
-		flex-direction: row;
-		align-items: center;
-		gap: var(--space-sm);
-		width: 100%;
-		max-width: 100%;
-		border-bottom: 1px solid var(--border);
-		overflow-x: auto;
-		overflow-y: hidden;
-		scrollbar-width: none;
-		-webkit-overflow-scrolling: touch;
-		touch-action: pan-x;
-	}
-
-	.category-list::-webkit-scrollbar {
-		display: none;
-	}
-
-	.category-item {
-		width: auto;
-		flex-shrink: 0;
-		gap: var(--space-xs);
-		padding: var(--space-sm) var(--space-sm);
-		border: none;
-		border-bottom: 2px solid transparent;
-		border-radius: 0;
-		margin-bottom: -1px;
-		background: transparent;
-		font-size: 0.9rem;
-		white-space: nowrap;
-		transition:
-			color 0.15s ease,
-			border-color 0.15s ease,
-			opacity 0.15s ease;
-	}
-
-	.category-item:hover {
-		background: transparent;
-		color: var(--text-h);
-	}
-
-	.category-item.is-active {
-		background: transparent;
-		border-color: transparent;
-		border-bottom-color: var(--accent);
-		color: var(--text-h);
-	}
-
-	.category-item:focus-visible {
-		outline: 2px solid var(--accent);
-		outline-offset: -2px;
-		border-radius: var(--radius-sm);
 	}
 
 	.search-result-card {

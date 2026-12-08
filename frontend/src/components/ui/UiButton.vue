@@ -18,6 +18,7 @@ withDefaults(
 		color?: ThemeColorKey;
 		size?: 'xs' | 'sm' | 'md';
 		align?: 'center' | 'start';
+		layout?: 'row' | 'column' | 'between';
 		icon?: AppIconName;
 		active?: boolean;
 		block?: boolean;
@@ -34,6 +35,7 @@ withDefaults(
 		color: undefined,
 		size: 'md',
 		align: 'center',
+		layout: 'row',
 		icon: undefined,
 		active: false,
 		block: false,
@@ -54,6 +56,7 @@ withDefaults(
 				`variant-${variant}`,
 				`size-${size}`,
 				`align-${align}`,
+				`layout-${layout}`,
 				color ? `color-${color}` : undefined,
 				{ 'is-active': active, 'is-block': block },
 			]"
@@ -75,6 +78,7 @@ withDefaults(
 			`variant-${variant}`,
 			`size-${size}`,
 			`align-${align}`,
+			`layout-${layout}`,
 			color ? `color-${color}` : undefined,
 			{ 'is-active': active, 'is-block': block },
 		]"
@@ -131,6 +135,24 @@ withDefaults(
 
 .ui-btn.align-start .ui-btn-label {
 	flex: 1;
+}
+
+.ui-btn.layout-column .ui-btn-label {
+	display: flex;
+	flex-direction: column;
+	align-items: stretch;
+	gap: var(--space-sm);
+	width: 100%;
+	min-width: 0;
+}
+
+.ui-btn.layout-between .ui-btn-label {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
+	width: 100%;
+	min-width: 0;
 }
 
 .ui-btn.is-block {

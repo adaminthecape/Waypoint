@@ -56,6 +56,7 @@ function handleSave(): void {
 				v-for="preset in presets"
 				:key="preset.name"
 				variant="secondary"
+				layout="column"
 				:active="preset.name === activePresetName"
 				:disabled="disabled"
 				class="preset-card"
@@ -105,6 +106,7 @@ function handleSave(): void {
 			>
 				<UiButton
 					variant="secondary"
+					layout="column"
 					:disabled="disabled"
 					class="preset-card saved-preset-card"
 					@click="emit('applySaved', item.id)"
@@ -202,15 +204,6 @@ function handleSave(): void {
 	min-width: 0;
 	padding: var(--space-md);
 	text-align: left;
-}
-
-.preset-card :deep(.ui-btn-label) {
-	display: flex;
-	flex-direction: column;
-	align-items: stretch;
-	gap: var(--space-sm);
-	width: 100%;
-	min-width: 0;
 }
 
 .preset-card-top {

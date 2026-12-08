@@ -8,9 +8,9 @@ import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
 import StageTransitionBar from '@/components/task/StageTransitionBar.vue';
 import TaskChecklist from '@/components/task/TaskChecklist.vue';
 import TaskNotes from '@/components/task/TaskNotes.vue';
-import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
+import UiTabs, { type UiTabItem } from '@/components/ui/UiTabs.vue';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useTaskChatState } from '@/state/taskChatState.js';
 import { useTaskState } from '@/state/taskState.js';
@@ -169,44 +169,16 @@ function formatDate(dateString: string): string {
 		<p v-if="loading" class="status-note">Loading task...</p>
 
 		<template v-else-if="task">
-			<nav class="task-tabs" role="tablist" aria-label="Task sections">
-				<UiButton
-					role="tab"
-					variant="ghost"
-					size="sm"
-					label="Document"
-					:active="activeTab === 'document'"
-					class="task-tab"
-					:aria-selected="activeTab === 'document'"
-					@click="activeTab = 'document'"
-				/>
-
-				<UiButton
-					role="tab"
-					variant="ghost"
-					size="sm"
-					:active="activeTab === 'manage'"
-					class="task-tab"
-					:aria-selected="activeTab === 'manage'"
-					@click="activeTab = 'manage'"
-				>
-					<span>Manage</span>
-					<UiBadge v-if="checklistBadge" variant="default">{{ checklistBadge }}</UiBadge>
-				</UiButton>
-
-				<UiButton
-					role="tab"
-					variant="ghost"
-					size="sm"
-					:active="activeTab === 'chat'"
-					class="task-tab"
-					:aria-selected="activeTab === 'chat'"
-					@click="activeTab = 'chat'"
-				>
-					<span>AI Chat</span>
-					<UiBadge v-if="chatBadge" variant="default">{{ chatBadge }}</UiBadge>
-				</UiButton>
-			</nav>
+			<UiTabs
+				:model-value="activeTab"
+				:items="[
+					{ id: 'document', label: 'Document' },
+					{ id: 'manage', label: 'Manage', badge: checklistBadge || undefined },
+					{ id: 'chat', label: 'AI Chat', badge: chatBadge || undefined },
+				] satisfies UiTabItem[]"
+				aria-label="Task sections"
+				@update:model-value="(id) => (activeTab = id as TaskSectionTab)"
+			/>
 
 			<section v-if="activeTab === 'document'" class="task-section-panel" aria-label="Task document">
 				<UiCard padding="md">
@@ -360,52 +332,6 @@ function formatDate(dateString: string): string {
 	margin: 0;
 	font-size: 0.88rem;
 	opacity: 0.8;
-}
-
-.task-tabs {
-	display: flex;
-	align-items: center;
-	gap: var(--space-sm);
-	border-bottom: 1px solid var(--border);
-	overflow-x: auto;
-	scrollbar-width: none;
-}
-
-.task-tabs::-webkit-scrollbar {
-	display: none;
-}
-
-.task-tab {
-	display: inline-flex;
-	align-items: center;
-	gap: var(--space-xs);
-	padding: var(--space-sm) var(--space-sm);
-	border: none;
-	border-bottom: 2px solid transparent;
-	margin-bottom: -1px;
-	background: transparent;
-	color: var(--text);
-	font: inherit;
-	font-size: 0.9rem;
-	font-weight: 500;
-	white-space: nowrap;
-	cursor: pointer;
-	transition: color 0.15s ease, border-color 0.15s ease;
-}
-
-.task-tab:hover {
-	color: var(--text-h);
-}
-
-.task-tab.active {
-	color: var(--text-h);
-	border-bottom-color: var(--accent);
-}
-
-.task-tab:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: -2px;
-	border-radius: var(--radius-sm);
 }
 
 .task-section-panel {
