@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { NoteEntry } from '@core/pipeline/instances/document-helpers.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
@@ -151,25 +150,26 @@ function handleSaveEdit(): void {
 							:disabled="busy"
 							@keydown.esc.prevent="cancelEdit"
 						/>
-						<button
+						<UiButton
 							type="submit"
+							variant="ghost"
+							size="xs"
+							icon="check"
 							class="btn-icon"
 							:disabled="!canSaveEdit"
-							title="Save note"
+							tooltip="Save note"
 							aria-label="Save note"
-						>
-							<AppIcon name="check" />
-						</button>
-						<button
-							type="button"
+						/>
+						<UiButton
+							variant="ghost"
+							size="xs"
+							icon="close"
 							class="btn-icon"
 							:disabled="busy"
-							title="Cancel"
+							tooltip="Cancel"
 							aria-label="Cancel edit"
 							@click="cancelEdit"
-						>
-							<AppIcon name="close" />
-						</button>
+						/>
 					</form>
 				</template>
 				<template v-else>
@@ -177,28 +177,28 @@ function handleSaveEdit(): void {
 						<span class="note-id">[{{ note.id }}]</span>
 						<span :ref="(el) => setTextRef(note.id, el)" class="note-text">{{ note.text }}</span>
 					</div>
-					<button
+					<UiButton
 						v-if="isExpanded(note.id) || isTruncated(note.id)"
-						type="button"
+						variant="ghost"
+						size="xs"
+						:icon="isExpanded(note.id) ? 'chevron-down' : 'chevron-right'"
 						class="btn-icon"
 						:aria-expanded="isExpanded(note.id)"
-						:title="isExpanded(note.id) ? 'Collapse note' : 'Expand note'"
+						:tooltip="isExpanded(note.id) ? 'Collapse note' : 'Expand note'"
 						:aria-label="isExpanded(note.id) ? 'Collapse note' : 'Expand note'"
 						@click="toggleExpand(note.id)"
-					>
-						<AppIcon :name="isExpanded(note.id) ? 'chevron-down' : 'chevron-right'" />
-					</button>
-					<button
+					/>
+					<UiButton
 						v-if="!readonly"
-						type="button"
+						variant="ghost"
+						size="xs"
+						icon="edit"
 						class="btn-icon"
 						:disabled="busy"
-						:title="`Edit note ${note.id}`"
+						:tooltip="`Edit note ${note.id}`"
 						:aria-label="`Edit note ${note.id}`"
 						@click="startEdit(note)"
-					>
-						<AppIcon name="edit" />
-					</button>
+					/>
 				</template>
 			</li>
 		</ul>

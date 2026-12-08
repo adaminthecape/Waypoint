@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
 import AddCategoryDialog from '@/components/dashboard/AddCategoryDialog.vue';
 import TaskDetailModal from '@/components/dashboard/TaskDetailModal.vue';
@@ -150,34 +151,31 @@ watch(
 				</p>
 			</div>
 			<div class="workspace-actions">
-				<button
-					type="button"
-					class="btn-action btn-primary"
+				<UiButton
+					variant="primary"
+					size="sm"
+					icon="plus"
+					label="Task"
 					:disabled="categories.length === 0"
-					title="Add task"
+					tooltip="Add task"
 					@click="openAddTaskDialog"
-				>
-					<AppIcon name="plus" />
-					<span>Task</span>
-				</button>
-				<button
-					type="button"
-					class="btn-action"
-					title="Add category"
+				/>
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="plus"
+					label="Category"
+					tooltip="Add category"
 					@click="openAddCategoryDialog"
-				>
-					<AppIcon name="plus" />
-					<span>Category</span>
-				</button>
-				<button
-					type="button"
-					class="btn-action"
-					title="Workspace settings"
+				/>
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="cog"
+					label="Settings"
+					tooltip="Workspace settings"
 					@click="openWorkspaceSettings(appState.activeWorkspaceId)"
-				>
-					<AppIcon name="cog" />
-					<span>Settings</span>
-				</button>
+				/>
 			</div>
 		</header>
 
@@ -185,9 +183,12 @@ watch(
 
 		<div v-if="!appState.activeWorkspaceId && !loading" class="empty-workspace">
 			<p class="status-note">No workspace selected.</p>
-			<button type="button" class="btn-action" @click="emit('openSettings')">
-				Open App Settings
-			</button>
+			<UiButton
+				variant="secondary"
+				size="sm"
+				label="Open App Settings"
+				@click="emit('openSettings')"
+			/>
 		</div>
 
 		<p v-else-if="!appState.activeWorkspaceId && loading" class="status-note">
@@ -200,15 +201,16 @@ watch(
 				<p v-if="categories.length === 0" class="status-note">No categories found.</p>
 				<ul v-else class="categories-list">
 					<li v-for="category in categories" :key="category.id">
-						<button
-							type="button"
+						<UiButton
+							variant="secondary"
+							size="sm"
 							class="category-chip"
 							@click="openCategoryOverview(appState.activeWorkspaceId!, category.id)"
 						>
 							<AppIcon name="folder" />
 							<span class="category-name">{{ category.title }}</span>
 							<span class="category-count">{{ category.taskCount }}</span>
-						</button>
+						</UiButton>
 					</li>
 				</ul>
 			</section>

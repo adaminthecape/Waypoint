@@ -3,6 +3,7 @@ import { computed, ref, watch, type DeepReadonly } from 'vue';
 import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = defineProps<{
 	workspaceId: string;
@@ -124,24 +125,22 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 			</div>
 
 			<div class="header-actions">
-				<button
-					type="button"
-					class="btn-secondary"
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="external-link"
+					label="Open Folder"
 					:disabled="loading || !workspace"
 					@click="emit('openFolder')"
-				>
-					<AppIcon name="external-link" />
-					<span>Open Folder</span>
-				</button>
-				<button
+				/>
+				<UiButton
 					v-if="!isActive && workspace"
-					type="button"
-					class="btn-secondary"
+					variant="secondary"
+					size="sm"
+					label="Set Active"
 					:disabled="loading"
 					@click="emit('select')"
-				>
-					Set Active
-				</button>
+				/>
 			</div>
 		</header>
 
@@ -215,23 +214,22 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 
 					<div class="form-actions full-width">
 						<div class="action-buttons">
-							<button
+							<UiButton
 								type="submit"
-								class="btn-primary"
+								variant="primary"
+								size="sm"
+								icon="save"
+								:label="saving ? 'Saving...' : 'Save Changes'"
 								:disabled="loading || saving || !isValid || !isDirty"
-							>
-								<AppIcon name="save" />
-								<span>{{ saving ? 'Saving...' : 'Save Changes' }}</span>
-							</button>
-							<button
-								type="button"
-								class="btn-secondary"
+							/>
+							<UiButton
+								variant="secondary"
+								size="sm"
+								icon="reset"
+								label="Reset"
 								:disabled="loading || saving || !isDirty"
 								@click="handleReset"
-							>
-								<AppIcon name="reset" />
-								<span>Reset</span>
-							</button>
+							/>
 						</div>
 
 						<span v-if="saved && !isDirty" class="saved-indicator">
@@ -256,14 +254,13 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 							</div>
 							<p v-if="cat.description" class="category-desc">{{ cat.description }}</p>
 						</div>
-						<button
-							type="button"
-							class="btn-secondary"
+						<UiButton
+							variant="secondary"
+							size="sm"
+							icon="cog"
+							label="Configure"
 							@click="emit('configureCategory', catId(cat))"
-						>
-							<AppIcon name="cog" />
-							<span>Configure</span>
-						</button>
+						/>
 					</li>
 				</ul>
 			</section>

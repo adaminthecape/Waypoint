@@ -6,6 +6,7 @@ import { DEFAULT_STAGES } from '@core/pipeline/utils.js';
 import type { CategoryAgentEntry } from '@/state/categorySettingsState.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import StageListEditor from '@/components/settings/StageListEditor.vue';
 import StageTransitionsEditor from '@/components/settings/StageTransitionsEditor.vue';
 import SidebarStagesEditor from '@/components/settings/SidebarStagesEditor.vue';
@@ -176,15 +177,14 @@ function handleConfirmClearReminders(): void {
 			</div>
 
 			<div class="header-actions">
-				<button
-					type="button"
-					class="btn-secondary"
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="external-link"
+					label="Open Folder"
 					:disabled="loading || isBusy"
 					@click="emit('openFolder')"
-				>
-					<AppIcon name="external-link" />
-					<span>Open Folder</span>
-				</button>
+				/>
 			</div>
 		</header>
 
@@ -283,14 +283,22 @@ function handleConfirmClearReminders(): void {
 
 				<div class="save-bar">
 					<div class="action-buttons">
-						<button type="submit" class="btn-primary" :disabled="isBusy || !isValid">
-							<AppIcon name="save" />
-							<span>{{ saving ? 'Saving...' : 'Save Changes' }}</span>
-						</button>
-						<button type="button" class="btn-secondary" :disabled="isBusy" @click="handleReset">
-							<AppIcon name="reset" />
-							<span>Reset</span>
-						</button>
+						<UiButton
+							type="submit"
+							variant="primary"
+							size="sm"
+							icon="save"
+							:label="saving ? 'Saving...' : 'Save Changes'"
+							:disabled="isBusy || !isValid"
+						/>
+						<UiButton
+							variant="secondary"
+							size="sm"
+							icon="reset"
+							label="Reset"
+							:disabled="isBusy"
+							@click="handleReset"
+						/>
 					</div>
 
 					<span v-if="saved" class="saved-indicator">
@@ -349,15 +357,14 @@ function handleConfirmClearReminders(): void {
 							<code>reminders.json</code> for this category.
 						</p>
 					</div>
-					<button
-						type="button"
-						class="btn-danger"
+					<UiButton
+						variant="danger"
+						size="sm"
+						icon="trash"
+						:label="clearingReminders ? 'Clearing...' : 'Clear All Reminders'"
 						:disabled="isBusy || clearingReminders || reminderCount === 0"
 						@click="confirmClearRemindersOpen = true"
-					>
-						<AppIcon name="trash" />
-						<span>{{ clearingReminders ? 'Clearing...' : 'Clear All Reminders' }}</span>
-					</button>
+					/>
 				</div>
 
 				<div class="danger-divider" />
@@ -370,15 +377,14 @@ function handleConfirmClearReminders(): void {
 							history from the workspace folder.
 						</p>
 					</div>
-					<button
-						type="button"
-						class="btn-danger"
+					<UiButton
+						variant="danger"
+						size="sm"
+						icon="trash"
+						:label="removing ? 'Removing...' : 'Remove Category'"
 						:disabled="isBusy"
 						@click="confirmRemoveOpen = true"
-					>
-						<AppIcon name="trash" />
-						<span>{{ removing ? 'Removing...' : 'Remove Category' }}</span>
-					</button>
+					/>
 				</div>
 			</section>
 		</div>

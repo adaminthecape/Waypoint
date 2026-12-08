@@ -170,40 +170,42 @@ function formatDate(dateString: string): string {
 
 		<template v-else-if="task">
 			<nav class="task-tabs" role="tablist" aria-label="Task sections">
-				<button
-					type="button"
+				<UiButton
 					role="tab"
+					variant="ghost"
+					size="sm"
+					label="Document"
+					:active="activeTab === 'document'"
 					class="task-tab"
-					:class="{ active: activeTab === 'document' }"
 					:aria-selected="activeTab === 'document'"
 					@click="activeTab = 'document'"
-				>
-					<span>Document</span>
-				</button>
+				/>
 
-				<button
-					type="button"
+				<UiButton
 					role="tab"
+					variant="ghost"
+					size="sm"
+					:active="activeTab === 'manage'"
 					class="task-tab"
-					:class="{ active: activeTab === 'manage' }"
 					:aria-selected="activeTab === 'manage'"
 					@click="activeTab = 'manage'"
 				>
 					<span>Manage</span>
 					<UiBadge v-if="checklistBadge" variant="default">{{ checklistBadge }}</UiBadge>
-				</button>
+				</UiButton>
 
-				<button
-					type="button"
+				<UiButton
 					role="tab"
+					variant="ghost"
+					size="sm"
+					:active="activeTab === 'chat'"
 					class="task-tab"
-					:class="{ active: activeTab === 'chat' }"
 					:aria-selected="activeTab === 'chat'"
 					@click="activeTab = 'chat'"
 				>
 					<span>AI Chat</span>
 					<UiBadge v-if="chatBadge" variant="default">{{ chatBadge }}</UiBadge>
-				</button>
+				</UiButton>
 			</nav>
 
 			<section v-if="activeTab === 'document'" class="task-section-panel" aria-label="Task document">

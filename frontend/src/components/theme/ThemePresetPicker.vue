@@ -52,13 +52,13 @@ function handleSave(): void {
 		</UiHeading>
 
 		<div class="presets-grid">
-			<button
+			<UiButton
 				v-for="preset in presets"
 				:key="preset.name"
-				type="button"
+				variant="secondary"
+				:active="preset.name === activePresetName"
 				:disabled="disabled"
 				class="preset-card"
-				:class="{ active: preset.name === activePresetName }"
 				@click="emit('select', preset.name)"
 			>
 				<div class="preset-card-top">
@@ -96,15 +96,15 @@ function handleSave(): void {
 						title="Hover"
 					/>
 				</div>
-			</button>
+			</UiButton>
 
 			<div
 				v-for="item in savedEntries"
 				:key="`saved-${item.id}`"
 				class="saved-preset-wrap"
 			>
-				<button
-					type="button"
+				<UiButton
+					variant="secondary"
 					:disabled="disabled"
 					class="preset-card saved-preset-card"
 					@click="emit('applySaved', item.id)"
@@ -141,7 +141,7 @@ function handleSave(): void {
 							title="Hover"
 						/>
 					</div>
-				</button>
+				</UiButton>
 
 				<UiButton
 					variant="ghost"

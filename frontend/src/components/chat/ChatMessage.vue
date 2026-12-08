@@ -2,6 +2,7 @@
 import { ref, type DeepReadonly } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import type { ChatMessageItem } from '@/state/chatState.js';
 
 defineProps<{
@@ -19,15 +20,15 @@ const showReasoning = ref(false);
 		</header>
 
 		<div v-if="message.reasoning" class="reasoning-block">
-			<button
-				type="button"
+			<UiButton
+				variant="ghost"
+				size="xs"
+				:icon="showReasoning ? 'chevron-down' : 'chevron-right'"
+				label="Reasoning"
 				class="reasoning-toggle"
 				:aria-expanded="showReasoning"
 				@click="showReasoning = !showReasoning"
-			>
-				<AppIcon :name="showReasoning ? 'chevron-down' : 'chevron-right'" />
-				<span>Reasoning</span>
-			</button>
+			/>
 			<pre v-if="showReasoning" class="reasoning-text">{{ message.reasoning }}</pre>
 		</div>
 

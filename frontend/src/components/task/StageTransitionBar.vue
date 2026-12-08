@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import type { Stage } from '@core/pipeline/utils.js';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -56,10 +57,11 @@ function handleClick(stage: Stage): void {
 <template>
 	<div class="stage-transition-bar">
 		<div class="stage-track" role="group" aria-label="Task stage transitions">
-			<button
+			<UiButton
 				v-for="stage in stages"
 				:key="stage"
-				type="button"
+				size="sm"
+				:active="isCurrent(stage)"
 				class="stage-btn"
 				:class="{
 					current: isCurrent(stage),
@@ -68,12 +70,12 @@ function handleClick(stage: Stage): void {
 				}"
 				:disabled="busy || isCurrent(stage) || !isAllowed(stage)"
 				:aria-current="isCurrent(stage) ? 'step' : undefined"
-				:title="getStageTitle(stage)"
+				:tooltip="getStageTitle(stage)"
 				@click="handleClick(stage)"
 			>
 				<span v-if="stageColors?.[stage]" class="stage-dot" :style="getStageDotStyle(stage)" />
 				<span>{{ stage }}</span>
-			</button>
+			</UiButton>
 		</div>
 
 		<p v-if="busy" class="transition-note">Moving task...</p>

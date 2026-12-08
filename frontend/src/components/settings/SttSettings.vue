@@ -3,6 +3,7 @@ import type { SttModelInfo } from '@core/ports.js';
 import type { SttPhase } from '@/state/sttState.js';
 import { isAndroidPlatform } from '@/services/nativeStt.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -62,22 +63,20 @@ function handleModelChange(event: Event): void {
 				</p>
 			</div>
 			<div v-if="!props.isAndroid" class="stt-actions">
-				<button
-					type="button"
-					class="btn-secondary"
+				<UiButton
+					variant="secondary"
+					size="sm"
+					label="Open Folder"
 					:disabled="props.loading"
 					@click="emit('open-folder')"
-				>
-					Open Folder
-				</button>
-				<button
-					type="button"
-					class="btn-secondary"
+				/>
+				<UiButton
+					variant="secondary"
+					size="sm"
+					label="Refresh Models"
 					:disabled="props.loading"
 					@click="emit('reload')"
-				>
-					Refresh Models
-				</button>
+				/>
 			</div>
 		</div>
 
@@ -114,20 +113,23 @@ function handleModelChange(event: Event): void {
 		</div>
 
 		<div class="test-row">
-			<button
-				type="button"
-				class="btn-primary"
+			<UiButton
+				variant="primary"
+				size="sm"
+				:label="
+					props.phase === 'recording'
+						? 'Stop & Transcribe'
+						: props.phase === 'transcribing'
+							? 'Transcribing…'
+							: 'Test Microphone'
+				"
 				:disabled="
 					!props.speechEnabled ||
 					props.phase === 'transcribing' ||
 					(!props.isAndroid && props.models.length === 0)
 				"
 				@click="emit('toggle-test-record')"
-			>
-				<span v-if="props.phase === 'recording'">Stop &amp; Transcribe</span>
-				<span v-else-if="props.phase === 'transcribing'">Transcribing…</span>
-				<span v-else>Test Microphone</span>
-			</button>
+			/>
 			<span v-if="props.lastTranscript" class="transcript-preview">
 				“{{ props.lastTranscript }}”
 			</span>

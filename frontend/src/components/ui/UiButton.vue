@@ -1,20 +1,40 @@
 <script setup lang="ts">
+import type { ThemeColorKey } from '@core/config/theme.js';
 import type { AppIconName } from '@/services/icons.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiTooltip from '@/components/ui/UiTooltip.vue';
+
+defineOptions({
+	inheritAttrs: false,
+});
 
 withDefaults(
 	defineProps<{
+		label?: string;
+		ariaLabel?: string;
+		tooltip?: string;
+		tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
 		variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
-		size?: 'sm' | 'md';
+		color?: ThemeColorKey;
+		size?: 'xs' | 'sm' | 'md';
 		icon?: AppIconName;
+		active?: boolean;
+		block?: boolean;
 		loading?: boolean;
 		disabled?: boolean;
 		type?: 'button' | 'submit' | 'reset';
 	}>(),
 	{
+		label: undefined,
+		ariaLabel: undefined,
+		tooltip: undefined,
+		tooltipPosition: 'top',
 		variant: 'secondary',
+		color: undefined,
 		size: 'md',
 		icon: undefined,
+		active: false,
+		block: false,
 		loading: false,
 		disabled: false,
 		type: 'button',
@@ -23,18 +43,52 @@ withDefaults(
 </script>
 
 <template>
+	<UiTooltip v-if="tooltip" :text="tooltip" :position="tooltipPosition" :class="{ 'ui-btn-tooltip-block': block }">
+		<button
+			v-bind="$attrs"
+			:type="type"
+			class="ui-btn"
+			:class="[
+				`variant-${variant}`,
+				`size-${size}`,
+				color ? `color-${color}` : undefined,
+				{ 'is-active': active, 'is-block': block },
+			]"
+			:aria-label="ariaLabel || (!label && !$slots.default ? tooltip : undefined)"
+			:disabled="disabled || loading"
+		>
+			<AppIcon v-if="icon" :name="icon" />
+			<span v-if="label || $slots.default" class="ui-btn-label">
+				<slot>{{ label }}</slot>
+			</span>
+		</button>
+	</UiTooltip>
 	<button
+		v-else
+		v-bind="$attrs"
 		:type="type"
 		class="ui-btn"
-		:class="[`variant-${variant}`, `size-${size}`]"
+		:class="[
+			`variant-${variant}`,
+			`size-${size}`,
+			color ? `color-${color}` : undefined,
+			{ 'is-active': active, 'is-block': block },
+		]"
+		:aria-label="ariaLabel"
 		:disabled="disabled || loading"
 	>
 		<AppIcon v-if="icon" :name="icon" />
-		<slot />
+		<span v-if="label || $slots.default" class="ui-btn-label">
+			<slot>{{ label }}</slot>
+		</span>
 	</button>
 </template>
 
 <style scoped>
+.ui-btn-tooltip-block {
+	width: 100%;
+}
+
 .ui-btn {
 	display: inline-flex;
 	align-items: center;
@@ -49,8 +103,18 @@ withDefaults(
 	transition:
 		border-color 0.15s ease,
 		background-color 0.15s ease,
+		box-shadow 0.15s ease,
 		color 0.15s ease,
 		opacity 0.15s ease;
+}
+
+.ui-btn:hover:not(:disabled) {
+	border-color: var(--accent-border);
+	box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.ui-btn.is-block {
+	width: 100%;
 }
 
 .ui-btn:focus-visible {
@@ -63,24 +127,24 @@ withDefaults(
 	cursor: default;
 }
 
+.size-xs {
+	padding: var(--space-xs);
+	font-size: 0.78rem;
+}
+
 .size-sm {
 	padding: var(--space-xs) var(--space-sm);
-	font-size: 0.8rem;
+	font-size: 0.82rem;
 }
 
 .size-md {
 	padding: var(--space-sm) var(--space-md);
-	font-size: 0.875rem;
+	font-size: 0.9rem;
 }
 
 .variant-secondary {
 	background: var(--bg);
 	color: var(--text-h);
-}
-
-.variant-secondary:hover:not(:disabled) {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
 }
 
 .variant-primary {
@@ -100,7 +164,6 @@ withDefaults(
 }
 
 .variant-ghost:hover:not(:disabled) {
-	background: var(--accent-bg);
 	color: var(--text-h);
 }
 
@@ -111,7 +174,66 @@ withDefaults(
 }
 
 .variant-danger:hover:not(:disabled) {
-	background: var(--accent-bg);
 	border-color: var(--accent);
+}
+
+.ui-btn.is-active {
+	background: var(--accent-bg);
+	border-color: var(--accent-border);
+	color: var(--text-h);
+}
+
+/* Explicit theme color overrides (restricted to ThemeColorKey) */
+.color-background {
+	background: var(--bg);
+	border-color: var(--border);
+	color: var(--text-h);
+}
+
+.color-surface {
+	background: var(--code-bg);
+	border-color: var(--border);
+	color: var(--text-h);
+}
+
+.color-text {
+	color: var(--text);
+}
+
+.color-heading {
+	color: var(--text-h);
+}
+
+.color-border {
+	border-color: var(--border);
+}
+
+.color-accent {
+	background: var(--accent-bg);
+	border-color: var(--accent-border);
+	color: var(--accent);
+}
+
+.color-accent:hover:not(:disabled) {
+	border-color: var(--accent);
+}
+
+.color-hover {
+	background: var(--accent-bg);
+	border-color: var(--accent-border);
+	color: var(--text-h);
+}
+
+.variant-ghost.color-background,
+.variant-ghost.color-surface,
+.variant-ghost.color-accent,
+.variant-ghost.color-hover {
+	background: transparent;
+	border-color: transparent;
+}
+
+.variant-ghost.color-accent:hover:not(:disabled) {
+	background: var(--accent-bg);
+	color: var(--accent);
 }
 </style>

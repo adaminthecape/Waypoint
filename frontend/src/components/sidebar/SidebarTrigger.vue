@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const emit = defineEmits<{
 	open: [];
@@ -7,15 +7,16 @@ const emit = defineEmits<{
 </script>
 
 <template>
-	<button
-		type="button"
+	<UiButton
+		variant="secondary"
+		size="sm"
+		icon="bars"
 		class="sidebar-trigger"
 		aria-label="Open sidebar"
-		title="Open sidebar"
+		tooltip="Open sidebar"
+		tooltip-position="right"
 		@click="emit('open')"
-	>
-		<AppIcon name="bars" />
-	</button>
+	/>
 </template>
 
 <style scoped>

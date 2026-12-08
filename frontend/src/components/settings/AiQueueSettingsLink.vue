@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const emit = defineEmits<{
 	open: [];
@@ -12,10 +12,12 @@ const emit = defineEmits<{
 			<h2 id="ai-queue-link-heading">AI Queue</h2>
 			<p>See the stage agent jobs queued or running across all categories, and any that failed.</p>
 		</div>
-		<button type="button" @click="emit('open')">
-			<span>Open AI Queue</span>
-			<AppIcon name="chevron-right" />
-		</button>
+		<UiButton
+			variant="secondary"
+			icon="chevron-right"
+			label="Open AI Queue"
+			@click="emit('open')"
+		/>
 	</section>
 </template>
 

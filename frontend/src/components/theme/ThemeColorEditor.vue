@@ -4,7 +4,7 @@ import {
 	type ThemeColorKey,
 	type ThemeColors,
 } from '@core/config/theme.js';
-import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 defineProps<{
 	colors: ThemeColors;
@@ -72,17 +72,17 @@ function onColorInput(key: ThemeColorKey, event: Event): void {
 						class="h-8 w-8 cursor-pointer rounded border border-border bg-transparent p-0.5 disabled:cursor-default disabled:opacity-50"
 						@input="onColorInput(key, $event)"
 					/>
-					<button
+					<UiButton
 						v-if="overrides[key]"
-						type="button"
+						variant="secondary"
+						size="xs"
+						icon="reset"
 						:disabled="disabled"
-						:title="`Reset ${meta.label} to preset default`"
+						:tooltip="`Reset ${meta.label} to preset default`"
 						:aria-label="`Reset ${meta.label}`"
-						class="inline-flex h-8 w-8 items-center justify-center rounded border border-border bg-bg text-text hover:border-accent-border hover:text-heading cursor-pointer disabled:cursor-default disabled:opacity-50"
+						class="h-8 w-8"
 						@click="emit('clear', key)"
-					>
-						<AppIcon name="reset" />
-					</button>
+					/>
 				</div>
 			</div>
 		</div>

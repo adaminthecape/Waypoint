@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
 import type { IntegrationPayload, NewIntegrationInput } from '@/state/integrationState.js';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -250,24 +251,25 @@ function handleSubmit(): void {
 		</label>
 
 		<div class="actions full-width">
-			<button type="submit" class="btn-primary" :disabled="loading || !isValid">
-				{{
+			<UiButton
+				type="submit"
+				variant="primary"
+				:label="
 					loading
 						? 'Saving...'
 						: mode === 'add'
 							? 'Add Integration'
 							: 'Save Changes'
-				}}
-			</button>
-			<button
+				"
+				:disabled="loading || !isValid"
+			/>
+			<UiButton
 				v-if="mode === 'edit'"
-				type="button"
-				class="btn-secondary"
+				variant="secondary"
+				label="Cancel"
 				:disabled="loading"
 				@click="emit('cancel')"
-			>
-				Cancel
-			</button>
+			/>
 		</div>
 	</form>
 </template>

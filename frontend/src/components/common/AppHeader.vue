@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { ActiveView } from '@/state/navigationState.js';
+import UiButton from '@/components/ui/UiButton.vue';
 
 defineProps<{
 	activeView: ActiveView;
@@ -14,22 +15,18 @@ const emit = defineEmits<{
 <template>
 	<nav class="top-nav" aria-label="Primary navigation">
 		<div class="nav-links">
-			<button
-				type="button"
-				class="nav-btn"
-				:class="{ active: activeView === 'dashboard' }"
+			<UiButton
+				label="Dashboard"
+				size="sm"
+				:active="activeView === 'dashboard'"
 				@click="emit('navigate', 'dashboard')"
-			>
-				Dashboard
-			</button>
-			<button
-				type="button"
-				class="nav-btn"
-				:class="{ active: activeView === 'settings' }"
+			/>
+			<UiButton
+				label="App Settings"
+				size="sm"
+				:active="activeView === 'settings'"
 				@click="emit('navigate', 'settings')"
-			>
-				App Settings
-			</button>
+			/>
 		</div>
 
 		<div class="workspace-indicator">

@@ -2,6 +2,7 @@
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import VoiceTextInput from '@/components/speech/VoiceTextInput.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -120,17 +121,18 @@ onUnmounted(() => {
 					</label> -->
 
 					<div class="dialog-actions">
-						<button
-							type="button"
-							class="btn-cancel"
+						<UiButton
+							variant="secondary"
+							label="Cancel"
 							:disabled="loading"
 							@click="emit('cancel')"
-						>
-							Cancel
-						</button>
-						<button type="submit" class="btn-confirm" :disabled="loading">
-							{{ loading ? 'Creating...' : 'Add Task' }}
-						</button>
+						/>
+						<UiButton
+							type="submit"
+							variant="primary"
+							:label="loading ? 'Creating...' : 'Add Task'"
+							:disabled="loading"
+						/>
 					</div>
 				</form>
 			</div>

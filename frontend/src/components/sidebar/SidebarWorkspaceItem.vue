@@ -5,6 +5,7 @@ import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import SidebarCategoryItem from '@/components/sidebar/SidebarCategoryItem.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import { categoryKey } from '@/state/sidebarState.js';
 
 const props = defineProps<{
@@ -55,17 +56,18 @@ function highlightedTaskForCategory(
 <template>
 	<div class="sidebar-workspace">
 		<div class="workspace-row" :class="{ highlighted }">
-			<button
-				type="button"
+			<UiButton
+				variant="ghost"
+				size="xs"
+				:icon="expanded ? 'chevron-down' : 'chevron-right'"
 				class="chevron-btn"
 				:aria-expanded="expanded"
 				:aria-label="expanded ? 'Collapse workspace' : 'Expand workspace'"
 				@click="emit('toggle', workspaceId)"
-			>
-				<AppIcon :name="expanded ? 'chevron-down' : 'chevron-right'" class="chevron" />
-			</button>
-			<button
-				type="button"
+			/>
+			<UiButton
+				variant="ghost"
+				size="xs"
 				class="workspace-select"
 				:class="{ offline: isCloudOffline() }"
 				@click="emit('selectWorkspace', workspaceId)"
@@ -81,7 +83,7 @@ function highlightedTaskForCategory(
 					:class="cloudState?.status ?? 'disconnected'"
 					:title="`Cloud: ${cloudState?.status ?? 'disconnected'}`"
 				/>
-			</button>
+			</UiButton>
 		</div>
 
 		<div v-if="expanded" class="workspace-children">
@@ -89,14 +91,15 @@ function highlightedTaskForCategory(
 				<span class="sidebar-note">
 					{{ cloudState?.status === 'connecting' ? 'Connecting...' : 'Cloud offline' }}
 				</span>
-				<button
+				<UiButton
 					v-if="cloudState?.status !== 'connecting'"
-					type="button"
+					variant="ghost"
+					size="xs"
+					color="accent"
+					label="Reconnect"
 					class="reconnect-link"
 					@click="emit('reconnectWorkspace', workspaceId)"
-				>
-					Reconnect
-				</button>
+				/>
 			</div>
 			<p v-else-if="loading" class="sidebar-note">Loading categories...</p>
 			<p v-else-if="categories.length === 0" class="sidebar-note">No categories</p>

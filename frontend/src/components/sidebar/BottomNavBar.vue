@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import type { BreadcrumbItem } from '@/components/sidebar/breadcrumbs.js';
 
 const props = defineProps<{
@@ -158,16 +159,16 @@ onBeforeUnmount(() => {
 		class="bottom-nav-bar"
 		aria-label="Bottom navigation"
 	>
-		<button
+		<UiButton
 			v-if="showMenuButton"
-			type="button"
+			variant="secondary"
+			size="xs"
+			icon="bars"
 			class="menu-btn"
 			aria-label="Open navigation menu"
-			title="Open navigation menu"
+			tooltip="Open navigation menu"
 			@click="emit('openMenu')"
-		>
-			<AppIcon name="bars" />
-		</button>
+		/>
 
 		<ol ref="listRef" class="breadcrumb-list">
 			<li
@@ -185,18 +186,19 @@ onBeforeUnmount(() => {
 					class="breadcrumb-sep"
 					aria-hidden="true"
 				/>
-				<button
-					type="button"
+				<UiButton
+					variant="ghost"
+					size="xs"
+					:active="crumb.active"
 					class="breadcrumb-btn"
-					:class="{ active: crumb.active }"
 					:aria-current="crumb.active ? 'page' : undefined"
 					:aria-label="crumb.label"
-					:title="crumb.label"
+					:tooltip="crumb.label"
 					@click="handleCrumbClick(crumb)"
 				>
 					<AppIcon :name="crumb.icon" class="crumb-icon" />
 					<span v-if="!isCrumbCollapsed(index)" class="crumb-label">{{ crumb.label }}</span>
-				</button>
+				</UiButton>
 			</li>
 		</ol>
 	</nav>
@@ -225,31 +227,10 @@ onBeforeUnmount(() => {
 	width: 32px;
 	height: 32px;
 	padding: 0;
-	display: inline-flex;
-	align-items: center;
-	justify-content: center;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
 	background: var(--code-bg);
-	color: var(--text-h);
-	cursor: pointer;
 	flex-shrink: 0;
 	user-select: none;
 	-webkit-user-select: none;
-	transition:
-		border-color 0.15s ease,
-		background-color 0.15s ease;
-}
-
-.menu-btn:hover {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
-}
-
-.menu-btn:focus-visible,
-.breadcrumb-btn:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
 }
 
 .breadcrumb-list {
@@ -257,7 +238,7 @@ onBeforeUnmount(() => {
 	align-items: center;
 	gap: 4px;
 	margin: 0;
-	padding: 0;
+	padding: 3px;
 	list-style: none;
 	min-width: 0;
 	flex: 1;
@@ -285,41 +266,23 @@ onBeforeUnmount(() => {
 }
 
 .breadcrumb-btn {
-	display: inline-flex;
-	align-items: center;
-	gap: 6px;
 	height: 30px;
 	padding: 0 8px;
 	border-radius: var(--radius-sm);
-	border: 1px solid transparent;
-	background: transparent;
-	color: var(--text);
-	font-family: var(--sans);
 	font-size: 13px;
 	line-height: 1;
 	min-width: 0;
 	max-width: 100%;
 	box-sizing: border-box;
-	cursor: pointer;
 	user-select: none;
 	-webkit-user-select: none;
-	transition:
-		border-color 0.15s ease,
-		background-color 0.15s ease,
-		color 0.15s ease;
 }
 
 .breadcrumb-item.is-collapsed .breadcrumb-btn {
 	padding: 0 6px;
 }
 
-.breadcrumb-btn:not(.active):hover {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
-	color: var(--text-h);
-}
-
-.breadcrumb-btn.active {
+.breadcrumb-btn.is-active {
 	color: var(--text-h);
 	font-weight: 600;
 }

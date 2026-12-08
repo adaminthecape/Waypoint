@@ -2,8 +2,8 @@
 import { onMounted, onUnmounted, ref } from 'vue';
 import type { InstanceListing } from '@core/pipeline/instances/types.js';
 import type { Stage } from '@core/pipeline/utils.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 import KanbanCard from '@/components/category/KanbanCard.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const PRESET_COLORS = [
 	'#64748b',
@@ -91,27 +91,29 @@ onUnmounted(() => {
 			</div>
 
 			<div ref="pickerRef" class="color-picker-anchor">
-				<button
-					type="button"
+				<UiButton
+					variant="ghost"
+					size="xs"
+					icon="palette"
 					class="color-trigger"
 					:disabled="busy"
-					:title="`Customize ${stage} column color`"
+					:tooltip="`Customize ${stage} column color`"
+					:aria-label="`Customize ${stage} column color`"
 					:aria-expanded="pickerOpen"
 					@click.stop="togglePicker"
-				>
-					<AppIcon name="palette" />
-				</button>
+				/>
 
 				<div v-if="pickerOpen" class="color-popover" role="dialog" :aria-label="`${stage} color picker`" @click.stop>
 					<div class="swatch-grid">
-						<button
+						<UiButton
 							v-for="swatch in PRESET_COLORS"
 							:key="swatch"
-							type="button"
+							variant="ghost"
+							size="xs"
+							:active="color?.toLowerCase() === swatch"
 							class="swatch-btn"
-							:class="{ active: color?.toLowerCase() === swatch }"
 							:style="{ backgroundColor: swatch }"
-							:title="swatch"
+							:tooltip="swatch"
 							:aria-label="`Set color ${swatch}`"
 							@click="selectColor(swatch)"
 						/>
@@ -128,14 +130,14 @@ onUnmounted(() => {
 							/>
 						</label>
 
-						<button
+						<UiButton
 							v-if="color"
-							type="button"
+							variant="ghost"
+							size="xs"
+							label="Reset"
 							class="reset-color-btn"
 							@click="selectColor(null)"
-						>
-							Reset
-						</button>
+						/>
 					</div>
 				</div>
 			</div>

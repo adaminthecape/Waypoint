@@ -85,13 +85,14 @@ function clearSearch(): void {
 			</div>
 
 			<nav class="category-list" :aria-label="navLabel">
-				<button
+				<UiButton
 					v-for="category in categories"
 					:key="category.id"
-					type="button"
+					variant="ghost"
+					block
+					:active="!isSearching && category.id === modelValue"
 					class="category-item"
 					:class="{
-						active: !isSearching && category.id === modelValue,
 						dimmed: isSearching && (matchCounts[category.id] ?? 0) === 0,
 					}"
 					:aria-current="!isSearching && category.id === modelValue ? 'page' : undefined"
@@ -104,7 +105,7 @@ function clearSearch(): void {
 					<UiBadge v-if="isSearching && (matchCounts[category.id] ?? 0) > 0" variant="accent">
 						{{ matchCounts[category.id] }}
 					</UiBadge>
-				</button>
+				</UiButton>
 			</nav>
 		</aside>
 
@@ -127,10 +128,11 @@ function clearSearch(): void {
 				</UiCard>
 
 				<div v-else class="search-result-list">
-					<button
+					<UiButton
 						v-for="match in searchMatches"
 						:key="`${match.item.categoryId}-${match.item.id}`"
-						type="button"
+						variant="secondary"
+						block
 						class="search-result-card"
 						@click="selectCategory(match.item.categoryId)"
 					>
@@ -147,7 +149,7 @@ function clearSearch(): void {
 							</UiBadge>
 							<AppIcon name="chevron-right" class="result-arrow" />
 						</div>
-					</button>
+					</UiButton>
 				</div>
 			</section>
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
-import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -53,15 +53,15 @@ onUnmounted(() => {
 			>
 				<header class="ui-modal-header">
 					<h3 class="ui-modal-title">{{ title }}</h3>
-					<button
-						type="button"
+					<UiButton
+						variant="ghost"
+						size="xs"
+						icon="close"
 						class="ui-modal-close"
 						aria-label="Close dialog"
 						:disabled="loading"
 						@click="emit('close')"
-					>
-						<AppIcon name="close" />
-					</button>
+					/>
 				</header>
 
 				<div class="ui-modal-body">

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
-import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import { useSttState } from '@/state/sttState.js';
 
 const props = withDefaults(
@@ -140,19 +140,19 @@ onUnmounted(() => {
 				@input="onInput"
 				@keydown="emit('keydown', $event)"
 			/>
-			<button
+			<UiButton
 				v-if="showVoiceButton"
-				type="button"
+				variant="ghost"
+				size="xs"
+				icon="mic"
 				class="mic-btn"
 				:class="{ recording: isRecording, transcribing: isTranscribing }"
 				:disabled="disabled || isTranscribing || isBusyElsewhere"
 				:aria-label="micButtonLabel"
 				:aria-pressed="isRecording"
-				:title="micButtonLabel"
+				:tooltip="micButtonLabel"
 				@click="handleToggleRecord"
-			>
-				<AppIcon name="mic" />
-			</button>
+			/>
 		</div>
 	</div>
 </template>

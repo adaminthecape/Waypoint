@@ -1,7 +1,6 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import type { ChecklistEntry } from '@core/pipeline/instances/document-helpers.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
@@ -131,15 +130,16 @@ function handleReset(): void {
 				<h2 class="section-label">Checklist</h2>
 				<span v-if="items.length > 0" class="progress-text">{{ doneCount }} / {{ items.length }} done</span>
 			</div>
-			<button
+			<UiButton
 				v-if="!readonly && hasDoneItems"
-				type="button"
-				class="btn-text"
+				variant="ghost"
+				size="xs"
+				color="accent"
+				label="Reset all"
 				:disabled="busy"
+				class="btn-text"
 				@click="handleReset"
-			>
-				Reset all
-			</button>
+			/>
 		</div>
 
 		<p v-if="items.length === 0" class="empty-state">No checklist items yet.</p>
@@ -161,28 +161,28 @@ function handleReset(): void {
 					/>
 					<span :ref="(el) => setTextRef(index, el)" class="item-text">{{ item.text }}</span>
 				</label>
-				<button
+				<UiButton
 					v-if="isExpanded(index) || isTruncated(index)"
-					type="button"
+					variant="ghost"
+					size="xs"
+					:icon="isExpanded(index) ? 'chevron-down' : 'chevron-right'"
 					class="btn-expand"
 					:aria-expanded="isExpanded(index)"
-					:title="isExpanded(index) ? 'Collapse item' : 'Expand item'"
+					:tooltip="isExpanded(index) ? 'Collapse item' : 'Expand item'"
 					:aria-label="isExpanded(index) ? 'Collapse item' : 'Expand item'"
 					@click="toggleExpand(index)"
-				>
-					<AppIcon :name="isExpanded(index) ? 'chevron-down' : 'chevron-right'" />
-				</button>
-				<button
+				/>
+				<UiButton
 					v-if="!readonly"
-					type="button"
+					variant="ghost"
+					size="xs"
+					icon="trash"
 					class="btn-remove"
 					:disabled="busy"
-					:title="`Remove '${item.text}'`"
+					:tooltip="`Remove '${item.text}'`"
 					:aria-label="`Remove ${item.text}`"
 					@click="handleRemove(item.text)"
-				>
-					<AppIcon name="trash" />
-				</button>
+				/>
 			</li>
 		</ul>
 

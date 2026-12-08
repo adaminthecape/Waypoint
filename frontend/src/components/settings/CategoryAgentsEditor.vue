@@ -2,8 +2,8 @@
 import { computed, ref, type DeepReadonly } from 'vue';
 import type { StageAgent } from '@core/llm/types.js';
 import type { CategoryAgentEntry } from '@/state/categorySettingsState.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 export interface AvailableToolInfo {
 	name: string;
@@ -143,24 +143,22 @@ function handleConfirmRemove(): void {
 					<p class="agent-desc">{{ entry.agent.description }}</p>
 				</div>
 				<div class="agent-actions">
-					<button
-						type="button"
-						class="btn-secondary"
+					<UiButton
+						variant="secondary"
+						size="sm"
+						label="Edit"
 						:disabled="disabled || saving"
 						@click="startEdit(entry)"
-					>
-						Edit
-					</button>
-					<button
-						type="button"
-						class="btn-danger-outline"
-						title="Remove agent"
+					/>
+					<UiButton
+						variant="danger"
+						size="sm"
+						icon="trash"
+						tooltip="Remove agent"
 						aria-label="Remove agent"
 						:disabled="disabled || saving"
 						@click="removeTarget = entry.target"
-					>
-						<AppIcon name="trash" />
-					</button>
+					/>
 				</div>
 			</li>
 		</ul>
@@ -168,17 +166,16 @@ function handleConfirmRemove(): void {
 		<div v-if="unconfiguredTargets.length > 0" class="create-row">
 			<span class="create-label">Add agent for:</span>
 			<div class="create-buttons">
-				<button
+				<UiButton
 					v-for="target in unconfiguredTargets"
 					:key="target"
-					type="button"
-					class="btn-add-target"
+					variant="secondary"
+					size="sm"
+					icon="plus"
+					:label="target"
 					:disabled="disabled || saving"
 					@click="startCreate(target)"
-				>
-					<AppIcon name="plus" />
-					<span>{{ target }}</span>
-				</button>
+				/>
 			</div>
 		</div>
 
@@ -188,7 +185,7 @@ function handleConfirmRemove(): void {
 					Editing {{ editingTarget === 'chat' ? 'chat' : 'stage' }} agent
 					<code>{{ editingTarget }}</code>
 				</h3>
-				<button type="button" class="btn-secondary" @click="cancelEdit">Cancel</button>
+				<UiButton variant="secondary" size="sm" label="Cancel" @click="cancelEdit" />
 			</div>
 
 			<label class="field">
@@ -246,18 +243,21 @@ function handleConfirmRemove(): void {
 			</p>
 
 			<div class="form-actions">
-				<button
-					type="button"
-					class="btn-primary"
+				<UiButton
+					variant="primary"
+					size="sm"
+					icon="save"
+					:label="saving ? 'Saving...' : 'Save Agent'"
 					:disabled="disabled || saving"
 					@click="handleSaveAgent"
-				>
-					<AppIcon name="save" />
-					<span>{{ saving ? 'Saving...' : 'Save Agent' }}</span>
-				</button>
-				<button type="button" class="btn-secondary" :disabled="saving" @click="cancelEdit">
-					Cancel
-				</button>
+				/>
+				<UiButton
+					variant="secondary"
+					size="sm"
+					label="Cancel"
+					:disabled="saving"
+					@click="cancelEdit"
+				/>
 			</div>
 		</div>
 

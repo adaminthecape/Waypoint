@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = defineProps<{
 	template: string;
@@ -58,39 +59,36 @@ function handleConfirmClear(): void {
 
 		<div class="template-actions">
 			<div class="left-actions">
-				<button
-					type="button"
-					class="btn-primary"
+				<UiButton
+					variant="primary"
+					size="sm"
+					icon="save"
+					:label="saving ? 'Saving...' : 'Save Template'"
 					:disabled="disabled || saving || !isDirty"
 					@click="handleSave"
-				>
-					<AppIcon name="save" />
-					<span>{{ saving ? 'Saving...' : 'Save Template' }}</span>
-				</button>
-				<button
-					type="button"
-					class="btn-secondary"
+				/>
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="reset"
+					label="Reset"
 					:disabled="disabled || saving || !isDirty"
 					@click="handleReset"
-				>
-					<AppIcon name="reset" />
-					<span>Reset</span>
-				</button>
+				/>
 				<span v-if="saved && !isDirty" class="saved-indicator">
 					<AppIcon name="check" />
 					<span>Saved</span>
 				</span>
 			</div>
 
-			<button
-				type="button"
-				class="btn-danger-outline"
+			<UiButton
+				variant="danger"
+				size="sm"
+				icon="trash"
+				label="Clear Template"
 				:disabled="disabled || saving || !template"
 				@click="confirmClearOpen = true"
-			>
-				<AppIcon name="trash" />
-				<span>Clear Template</span>
-			</button>
+			/>
 		</div>
 
 		<ConfirmDialog

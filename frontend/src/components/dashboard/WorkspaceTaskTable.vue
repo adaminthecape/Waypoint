@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
-import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -61,15 +61,15 @@ function resolveTaskTitle(task: InstanceSummary): string {
 						<span class="stage-badge">{{ task.stage }}</span>
 					</td>
 					<td class="col-actions">
-						<button
-							type="button"
-							class="btn-preview"
-							title="View markdown document"
+						<UiButton
+							variant="ghost"
+							size="xs"
+							icon="task"
+							tooltip="View markdown document"
 							aria-label="View markdown document"
+							class="btn-preview"
 							@click.stop="emit('select', task)"
-						>
-							<AppIcon name="task" />
-						</button>
+						/>
 					</td>
 				</tr>
 			</tbody>

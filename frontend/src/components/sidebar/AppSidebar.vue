@@ -5,9 +5,9 @@ import type { Integration, WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { ActiveView } from '@/state/navigationState.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 import SidebarAiPicker from '@/components/sidebar/SidebarAiPicker.vue';
 import SidebarWorkspaceItem from '@/components/sidebar/SidebarWorkspaceItem.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -108,15 +108,16 @@ onBeforeUnmount(() => {
 					<img src="/favicon.svg" alt="Waypoint logo" class="brand-logo" />
 					<span class="brand-title">Waypoint</span>
 				</div>
-				<button
-					type="button"
+				<UiButton
+					variant="ghost"
+					size="xs"
+					icon="close"
 					class="close-btn"
 					aria-label="Close sidebar"
-					title="Close sidebar"
+					tooltip="Close sidebar"
+					tooltip-position="left"
 					@click="emit('close')"
-				>
-					<AppIcon name="close" />
-				</button>
+				/>
 			</header>
 
 			<div class="sidebar-body">
@@ -165,15 +166,16 @@ onBeforeUnmount(() => {
 					@select-model="(model) => emit('selectModel', model)"
 					@refresh-models="emit('refreshModels')"
 				/>
-				<button
-					type="button"
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="cog"
+					label="Settings"
+					block
+					:active="activeView === 'settings'"
 					class="settings-link"
-					:class="{ active: activeView === 'settings' }"
 					@click="emit('openSettings')"
-				>
-					<AppIcon name="cog" class="settings-icon" />
-					<span>Settings</span>
-				</button>
+				/>
 			</footer>
 		</aside>
 	</Transition>

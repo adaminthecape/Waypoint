@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Stage } from '@core/pipeline/utils.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
 import KanbanBoard from '@/components/category/KanbanBoard.vue';
 import TaskActionBar from '@/components/category/TaskActionBar.vue';
@@ -160,25 +160,23 @@ async function handleCreateTask(payload: {
 			</div>
 
 			<div class="header-actions">
-				<button
-					type="button"
-					class="btn-add-task"
-					title="Add task"
+				<UiButton
+					variant="primary"
+					size="sm"
+					icon="plus"
+					label="Task"
+					tooltip="Add task"
 					:disabled="loading || !workspaceId || !categoryId"
 					@click="openAddTaskDialog"
-				>
-					<AppIcon name="plus" />
-					<span>Task</span>
-				</button>
-				<button
-					type="button"
-					class="btn-settings"
-					title="Category settings"
+				/>
+				<UiButton
+					variant="secondary"
+					size="sm"
+					icon="cog"
+					label="Category Settings"
+					tooltip="Category settings"
 					@click="handleOpenSettings"
-				>
-					<AppIcon name="cog" />
-					<span>Category Settings</span>
-				</button>
+				/>
 			</div>
 		</header>
 

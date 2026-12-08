@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed } from 'vue';
 import { resolveAllowedTransitions } from '@core/pipeline/utils.js';
-import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = defineProps<{
 	stages: readonly string[];
@@ -61,16 +61,15 @@ function handleResetDefaults(): void {
 					customize.
 				</template>
 			</p>
-			<button
+			<UiButton
 				v-if="isCustom"
-				type="button"
-				class="btn-reset"
+				variant="secondary"
+				size="sm"
+				icon="reset"
+				label="Use Defaults"
 				:disabled="disabled"
 				@click="handleResetDefaults"
-			>
-				<AppIcon name="reset" />
-				<span>Use Defaults</span>
-			</button>
+			/>
 		</div>
 
 		<div class="transitions-list">

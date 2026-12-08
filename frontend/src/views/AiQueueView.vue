@@ -2,6 +2,7 @@
 import { onMounted, onUnmounted } from 'vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import AiQueueTable from '@/components/ai-queue/AiQueueTable.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import { useAiQueueState } from '@/state/aiQueueState.js';
 
 const emit = defineEmits<{
@@ -24,14 +25,13 @@ onUnmounted(stopPolling);
 				</p>
 			</div>
 			<div class="flex gap-2">
-				<button
-					type="button"
+				<UiButton
+					variant="secondary"
+					size="sm"
+					label="Refresh"
 					:disabled="status.loading"
-					class="rounded-md border border-border bg-bg px-3 py-1.5 text-sm text-heading hover:border-accent-border cursor-pointer disabled:cursor-default disabled:opacity-55"
 					@click="refresh"
-				>
-					Refresh
-				</button>
+				/>
 			</div>
 		</header>
 

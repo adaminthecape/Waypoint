@@ -1,9 +1,9 @@
 <script setup lang="ts">
 import type { DeepReadonly } from 'vue';
-import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import ChatComposer from '@/components/chat/ChatComposer.vue';
 import ChatMessageList from '@/components/chat/ChatMessageList.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 import type { ChatMessageItem } from '@/state/chatState.js';
 
 withDefaults(
@@ -44,17 +44,17 @@ const emit = defineEmits<{
 	<div class="chat-panel">
 		<div v-if="showHeader" class="chat-panel-header">
 			<span class="chat-panel-title">{{ title }}</span>
-			<button
+			<UiButton
 				v-if="messages.length > 0"
-				type="button"
-				class="btn-clear-chat"
+				variant="ghost"
+				size="xs"
+				icon="trash"
+				:label="clearing ? 'Clearing...' : 'Clear'"
 				:disabled="sending || clearing || loading"
-				title="Clear chat history"
+				tooltip="Clear chat history"
+				class="btn-clear-chat"
 				@click="emit('clear')"
-			>
-				<AppIcon name="trash" />
-				<span>{{ clearing ? 'Clearing...' : 'Clear' }}</span>
-			</button>
+			/>
 		</div>
 
 		<ErrorBanner :message="error" />

@@ -9,6 +9,7 @@ import {
 	type ThemePaddingSize,
 	type ThemeRadiusPreset,
 } from '@core/config/theme.js';
+import UiButton from '@/components/ui/UiButton.vue';
 
 defineProps<{
 	radius: ThemeRadiusPreset;
@@ -58,13 +59,13 @@ const paddingEntries = Object.entries(THEME_PADDING_OPTIONS) as [
 			<div class="style-group">
 				<span class="group-label">Border Radius</span>
 				<div class="option-row">
-					<button
+					<UiButton
 						v-for="[key, meta] in radiusEntries"
 						:key="key"
-						type="button"
+						size="sm"
+						:active="radius === key"
 						:disabled="disabled"
 						class="option-btn"
-						:class="{ active: radius === key }"
 						@click="emit('changeRadius', key)"
 					>
 						<span
@@ -73,59 +74,56 @@ const paddingEntries = Object.entries(THEME_PADDING_OPTIONS) as [
 							aria-hidden="true"
 						/>
 						<span>{{ meta.label }}</span>
-					</button>
+					</UiButton>
 				</div>
 			</div>
 
 			<div class="style-group">
 				<span class="group-label">Font Family</span>
 				<div class="option-row">
-					<button
+					<UiButton
 						v-for="[key, meta] in fontEntries"
 						:key="key"
-						type="button"
+						size="sm"
+						:active="fontFamily === key"
 						:disabled="disabled"
+						:label="meta.label"
 						class="option-btn"
-						:class="{ active: fontFamily === key }"
 						:style="{ fontFamily: meta.stack }"
 						@click="emit('changeFontFamily', key)"
-					>
-						{{ meta.label }}
-					</button>
+					/>
 				</div>
 			</div>
 
 			<div class="style-group">
 				<span class="group-label">Font Size</span>
 				<div class="option-row">
-					<button
+					<UiButton
 						v-for="[key, meta] in fontSizeEntries"
 						:key="key"
-						type="button"
+						size="sm"
+						:active="fontSize === key"
 						:disabled="disabled"
+						:label="meta.label"
 						class="option-btn"
-						:class="{ active: fontSize === key }"
 						@click="emit('changeFontSize', key)"
-					>
-						{{ meta.label }}
-					</button>
+					/>
 				</div>
 			</div>
 
 			<div class="style-group">
 				<span class="group-label">Padding &amp; Spacing</span>
 				<div class="option-row">
-					<button
+					<UiButton
 						v-for="[key, meta] in paddingEntries"
 						:key="key"
-						type="button"
+						size="sm"
+						:active="padding === key"
 						:disabled="disabled"
+						:label="meta.label"
 						class="option-btn"
-						:class="{ active: padding === key }"
 						@click="emit('changePadding', key)"
-					>
-						{{ meta.label }}
-					</button>
+					/>
 				</div>
 			</div>
 		</div>

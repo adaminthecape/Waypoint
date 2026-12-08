@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import { DEFAULT_STAGES, isValidStageName } from '@core/pipeline/utils.js';
-import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = defineProps<{
 	stages: readonly string[];
@@ -68,15 +68,14 @@ function handleResetDefaults(): void {
 				Stages define the ordered pipeline columns for tasks in this category. The first stage is
 				used for new tasks.
 			</p>
-			<button
-				type="button"
-				class="btn-reset"
+			<UiButton
+				variant="secondary"
+				size="sm"
+				icon="reset"
+				label="Reset Defaults"
 				:disabled="disabled"
 				@click="handleResetDefaults"
-			>
-				<AppIcon name="reset" />
-				<span>Reset Defaults</span>
-			</button>
+			/>
 		</div>
 
 		<ul class="stage-list">
@@ -88,36 +87,33 @@ function handleResetDefaults(): void {
 				</div>
 
 				<div class="stage-actions">
-					<button
-						type="button"
-						class="icon-btn"
-						title="Move up"
+					<UiButton
+						variant="ghost"
+						size="xs"
+						icon="arrow-up"
+						tooltip="Move up"
 						aria-label="Move stage up"
 						:disabled="disabled || index === 0"
 						@click="handleMoveStage(index, -1)"
-					>
-						<AppIcon name="arrow-up" />
-					</button>
-					<button
-						type="button"
-						class="icon-btn"
-						title="Move down"
+					/>
+					<UiButton
+						variant="ghost"
+						size="xs"
+						icon="arrow-down"
+						tooltip="Move down"
 						aria-label="Move stage down"
 						:disabled="disabled || index === stages.length - 1"
 						@click="handleMoveStage(index, 1)"
-					>
-						<AppIcon name="arrow-down" />
-					</button>
-					<button
-						type="button"
-						class="icon-btn danger"
-						title="Remove stage"
+					/>
+					<UiButton
+						variant="danger"
+						size="xs"
+						icon="trash"
+						tooltip="Remove stage"
 						aria-label="Remove stage"
 						:disabled="disabled || stages.length <= 1"
 						@click="handleRemoveStage(index)"
-					>
-						<AppIcon name="trash" />
-					</button>
+					/>
 				</div>
 			</li>
 		</ul>
@@ -130,15 +126,14 @@ function handleResetDefaults(): void {
 				:disabled="disabled"
 				@keydown.enter.prevent="handleAddStage"
 			/>
-			<button
-				type="button"
-				class="btn-add"
+			<UiButton
+				variant="primary"
+				size="sm"
+				icon="plus"
+				label="Add Stage"
 				:disabled="disabled"
 				@click="handleAddStage"
-			>
-				<AppIcon name="plus" />
-				<span>Add Stage</span>
-			</button>
+			/>
 		</div>
 
 		<p v-if="validationError" class="validation-error" role="alert">

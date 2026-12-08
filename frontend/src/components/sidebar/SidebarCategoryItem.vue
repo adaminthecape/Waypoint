@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = defineProps<{
 	workspaceId: string;
@@ -35,23 +36,23 @@ const visibleInstances = computed(() => {
 <template>
 	<div class="sidebar-category">
 		<div class="category-row" :class="{ highlighted }">
-			<button
-				type="button"
+			<UiButton
+				variant="ghost"
+				size="xs"
+				:icon="expanded ? 'chevron-down' : 'chevron-right'"
 				class="chevron-btn"
 				:aria-expanded="expanded"
 				:aria-label="expanded ? 'Collapse category' : 'Expand category'"
 				@click="emit('toggle', workspaceId, categoryId)"
-			>
-				<AppIcon :name="expanded ? 'chevron-down' : 'chevron-right'" class="chevron" />
-			</button>
-			<button
-				type="button"
+			/>
+			<UiButton
+				variant="ghost"
+				size="xs"
+				icon="category"
+				:label="category.title"
 				class="category-select"
 				@click="emit('select', workspaceId, categoryId)"
-			>
-				<AppIcon name="category" class="item-icon" />
-				<span class="category-label">{{ category.title }}</span>
-			</button>
+			/>
 		</div>
 
 		<div v-if="expanded" class="category-children">
@@ -59,8 +60,9 @@ const visibleInstances = computed(() => {
 			<p v-else-if="visibleInstances.length === 0" class="sidebar-note">No tasks</p>
 			<ul v-else class="instance-list">
 				<li v-for="instance in visibleInstances" :key="instance.id" class="instance-item">
-					<button
-						type="button"
+					<UiButton
+						variant="ghost"
+						size="xs"
 						class="instance-btn"
 						:class="{ highlighted: highlightedTaskId === instance.id }"
 						@click="emit('selectTask', workspaceId, categoryId, instance.id)"
@@ -68,7 +70,7 @@ const visibleInstances = computed(() => {
 						<AppIcon name="task" class="instance-icon" />
 						<span class="instance-title">{{ instance.title || instance.id }}</span>
 						<span class="instance-stage">{{ instance.stage }}</span>
-					</button>
+					</UiButton>
 				</li>
 			</ul>
 		</div>

@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import AppIcon from '@/components/common/AppIcon.vue';
 import VoiceTextInput from '@/components/speech/VoiceTextInput.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -54,15 +54,16 @@ function handleKeydown(event: KeyboardEvent): void {
 			aria-label="Chat message"
 			@keydown="handleKeydown"
 		/>
-		<button
+		<UiButton
 			type="submit"
-			class="composer-send"
+			variant="primary"
+			size="sm"
+			icon="send"
+			:label="sending ? 'Sending...' : 'Send'"
 			:disabled="!canSend"
-			title="Send message (Enter)"
-		>
-			<AppIcon name="send" />
-			<span>{{ sending ? 'Sending...' : 'Send' }}</span>
-		</button>
+			tooltip="Send message (Enter)"
+			class="composer-send"
+		/>
 	</form>
 </template>
 

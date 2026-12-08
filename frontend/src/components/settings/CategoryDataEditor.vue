@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref } from 'vue';
-import AppIcon from '@/components/common/AppIcon.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = defineProps<{
 	data: Record<string, unknown>;
@@ -52,15 +52,14 @@ function handleConfirmClear(): void {
 			<p class="help-text">
 				Key-value store (<code>data.json</code>) shared across tasks and agents in this category.
 			</p>
-			<button
-				type="button"
-				class="btn-danger-outline"
+			<UiButton
+				variant="danger"
+				size="sm"
+				icon="trash"
+				label="Clear Data"
 				:disabled="disabled || saving || entries.length === 0"
 				@click="confirmClearOpen = true"
-			>
-				<AppIcon name="trash" />
-				<span>Clear Data</span>
-			</button>
+			/>
 		</div>
 
 		<p v-if="entries.length === 0" class="muted-note">No category data entries stored.</p>
@@ -72,24 +71,22 @@ function handleConfirmClear(): void {
 					<span class="data-val">{{ formatValue(value) }}</span>
 				</div>
 				<div class="data-actions">
-					<button
-						type="button"
-						class="btn-secondary"
+					<UiButton
+						variant="secondary"
+						size="sm"
+						label="Edit"
 						:disabled="disabled || saving"
 						@click="handleEditExisting(key, value)"
-					>
-						Edit
-					</button>
-					<button
-						type="button"
-						class="btn-danger-outline"
-						title="Delete entry"
+					/>
+					<UiButton
+						variant="danger"
+						size="sm"
+						icon="trash"
+						tooltip="Delete entry"
 						aria-label="Delete entry"
 						:disabled="disabled || saving"
 						@click="emit('removeKey', key)"
-					>
-						<AppIcon name="trash" />
-					</button>
+					/>
 				</div>
 			</li>
 		</ul>
@@ -108,15 +105,14 @@ function handleConfirmClear(): void {
 				:disabled="disabled || saving"
 				@keydown.enter.prevent="handleAddOrUpdate"
 			/>
-			<button
-				type="button"
-				class="btn-primary"
+			<UiButton
+				variant="primary"
+				size="sm"
+				icon="plus"
+				label="Set Entry"
 				:disabled="disabled || saving || !newKey.trim()"
 				@click="handleAddOrUpdate"
-			>
-				<AppIcon name="plus" />
-				<span>Set Entry</span>
-			</button>
+			/>
 		</div>
 
 		<ConfirmDialog

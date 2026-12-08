@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 withDefaults(
 	defineProps<{
@@ -26,15 +26,15 @@ const emit = defineEmits<{
 		:role="variant === 'error' || variant === 'warning' ? 'alert' : 'status'"
 	>
 		<span class="ui-banner-text">{{ message }}</span>
-		<button
+		<UiButton
 			v-if="dismissible"
-			type="button"
+			variant="ghost"
+			size="xs"
+			icon="close"
 			class="ui-banner-dismiss"
 			aria-label="Dismiss notification"
 			@click="emit('dismiss')"
-		>
-			<AppIcon name="close" />
-		</button>
+		/>
 	</div>
 </template>
 

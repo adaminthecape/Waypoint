@@ -1,8 +1,8 @@
 <script setup lang="ts">
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { Stage } from '@core/pipeline/utils.js';
-import AppIcon from '@/components/common/AppIcon.vue';
 import TaskContentLabel from '@/components/common/TaskContentLabel.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -60,16 +60,15 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 			</div>
 
 			<div class="action-groups">
-				<button
-					type="button"
-					class="bar-btn bar-btn-primary"
+				<UiButton
+					variant="primary"
+					size="sm"
+					icon="external-link"
+					label="Open"
 					:disabled="busy"
-					title="Open task"
+					tooltip="Open task"
 					@click="emit('open', task.id)"
-				>
-					<AppIcon name="external-link" />
-					<span>Open</span>
-				</button>
+				/>
 
 				<div
 					v-if="allowedTransitions.length > 0"
@@ -78,41 +77,40 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 					aria-label="Move to stage"
 				>
 					<span class="group-label">Move to</span>
-					<button
+					<UiButton
 						v-for="target in allowedTransitions"
 						:key="target"
-						type="button"
-						class="bar-btn bar-btn-stage"
+						variant="secondary"
+						size="sm"
 						:disabled="busy"
-						:title="`Move to ${target}`"
+						:tooltip="`Move to ${target}`"
+						class="bar-btn-stage"
 						@click="emit('transition', target)"
 					>
 						<span v-if="stageColors?.[target]" class="stage-dot" :style="getStageDotStyle(target)" />
 						<span>{{ target }}</span>
-					</button>
+					</UiButton>
 				</div>
 
-				<button
-					type="button"
-					class="bar-btn bar-btn-danger"
+				<UiButton
+					variant="danger"
+					size="sm"
+					icon="trash"
+					label="Delete"
 					:disabled="busy"
-					title="Delete task"
+					tooltip="Delete task"
 					@click="emit('delete', task.id)"
-				>
-					<AppIcon name="trash" />
-					<span>Delete</span>
-				</button>
+				/>
 
-				<button
-					type="button"
-					class="bar-btn bar-btn-icon"
+				<UiButton
+					variant="ghost"
+					size="xs"
+					icon="close"
 					:disabled="busy"
-					title="Clear focus (Esc)"
+					tooltip="Clear focus (Esc)"
 					aria-label="Clear focus"
 					@click="emit('clearFocus')"
-				>
-					<AppIcon name="close" />
-				</button>
+				/>
 			</div>
 		</template>
 

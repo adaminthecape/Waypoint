@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -146,21 +147,18 @@ onUnmounted(() => {
 					</label>
 
 					<div class="dialog-actions">
-						<button
-							type="button"
-							class="btn-cancel"
+						<UiButton
+							variant="secondary"
+							label="Cancel"
 							:disabled="loading"
 							@click="emit('cancel')"
-						>
-							Cancel
-						</button>
-						<button
+						/>
+						<UiButton
 							type="submit"
-							class="btn-confirm"
+							variant="primary"
+							:label="loading ? 'Creating...' : 'Add Category'"
 							:disabled="loading"
-						>
-							{{ loading ? 'Creating...' : 'Add Category' }}
-						</button>
+						/>
 					</div>
 				</form>
 			</div>

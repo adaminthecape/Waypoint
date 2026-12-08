@@ -2,6 +2,7 @@
 import { computed } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -55,11 +56,12 @@ function handleModelChange(event: Event): void {
 	<div class="ai-picker" aria-label="Global AI selection">
 		<div class="ai-picker-header">
 			<span class="ai-picker-label">AI Model</span>
-			<button
-				type="button"
+			<UiButton
+				variant="ghost"
+				size="xs"
 				class="refresh-btn"
 				:disabled="disabled || modelsLoading || !selectedIntegrationId"
-				:title="
+				:tooltip="
 					modelsFallbackReason
 						? `Using fallback models (${modelsFallbackReason}). Click to retry.`
 						: 'Refresh available models'
@@ -68,7 +70,7 @@ function handleModelChange(event: Event): void {
 				@click="emit('refreshModels')"
 			>
 				<AppIcon name="reset" :class="{ spinning: modelsLoading }" />
-			</button>
+			</UiButton>
 		</div>
 
 		<p v-if="integrationIds.length === 0" class="ai-picker-empty">

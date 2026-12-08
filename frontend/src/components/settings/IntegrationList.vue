@@ -3,6 +3,7 @@ import { ref } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
 import type { IntegrationPayload } from '@/state/integrationState.js';
 import IntegrationForm from '@/components/settings/IntegrationForm.vue';
+import UiButton from '@/components/ui/UiButton.vue';
 
 defineProps<{
 	integrations: Record<string, Integration>;
@@ -131,28 +132,27 @@ function handleRemove(id: string): void {
 					</div>
 
 					<div class="integration-actions">
-						<button
-							type="button"
-							class="btn-select"
+						<UiButton
+							variant="primary"
+							size="sm"
+							:label="id === selectedIntegrationId ? 'Selected' : 'Select'"
 							:disabled="loading || id === selectedIntegrationId"
 							@click="emit('select', id)"
-						>
-							{{ id === selectedIntegrationId ? 'Selected' : 'Select' }}
-						</button>
-						<button
-							type="button"
+						/>
+						<UiButton
+							variant="secondary"
+							size="sm"
+							label="Edit"
 							:disabled="loading"
 							@click="startEdit(id)"
-						>
-							Edit
-						</button>
-						<button
-							type="button"
+						/>
+						<UiButton
+							variant="danger"
+							size="sm"
+							label="Remove"
 							:disabled="loading"
 							@click="handleRemove(id)"
-						>
-							Remove
-						</button>
+						/>
 					</div>
 				</template>
 			</li>
