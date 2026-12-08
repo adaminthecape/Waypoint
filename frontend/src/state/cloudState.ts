@@ -5,7 +5,7 @@ import type {
 } from '@core/cloud/CloudConnectionManager.js';
 import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
 import { CachedPipelineService } from '@core/service/cached-pipeline-service.js';
-import { getPipelineService, getTauriApp } from '@/services/tauriApp.js';
+import { getCloudService, getPipelineService } from '@/services/tauriApp.js';
 import { useSettingsState } from '@/state/settingsState.js';
 
 async function clearWorkspaceCache(wid: string): Promise<void> {
@@ -35,7 +35,7 @@ export async function initCloudListeners(
 	}
 	listenersInitialized = true;
 	try {
-		const { cloud } = await getTauriApp();
+		const cloud = await getCloudService();
 		const { settings } = useSettingsState();
 		if (settings.value) {
 			for (const [id, ws] of Object.entries(settings.value.workspaces)) {
@@ -70,7 +70,7 @@ export async function reconnectCloudWorkspace(wid: string): Promise<boolean> {
 		return false;
 	}
 	try {
-		const { cloud } = await getTauriApp();
+		const cloud = await getCloudService();
 		cloudStates[wid] = { status: 'connecting', lastSync: cloudStates[wid]?.lastSync ?? null };
 		await cloud.connect(wid, ws);
 		await clearWorkspaceCache(wid);
@@ -107,7 +107,7 @@ export async function testCloudConnection(
 	serverKey: string,
 ): Promise<{ ok: true } | { ok: false; error: string }> {
 	try {
-		const { cloud } = await getTauriApp();
+		const cloud = await getCloudService();
 		await cloud.testConnection(cloudUrl, serverKey);
 		return { ok: true };
 	} catch (err) {

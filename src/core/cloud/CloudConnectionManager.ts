@@ -31,6 +31,22 @@ export interface WebSocketLike {
 	onmessage: ((ev: { data: unknown }) => void) | null;
 }
 
+export interface CloudService {
+	getState(workspaceId: string): CloudConnectionState;
+	onStatusChange(
+		listener: (workspaceId: string, state: CloudConnectionState) => void,
+	): () => void;
+	onDalChanged(listener: (event: CloudDalChangeEvent) => void): () => void;
+	connect(workspaceId: string, wsConfig: CloudWorkspaceConfig): Promise<void>;
+	disconnect(workspaceId: string): void;
+	loginAndProvision(
+		cloudUrl: string,
+		remoteWorkspaceId: string,
+		serverKey: string,
+	): Promise<string>;
+	testConnection(cloudUrl: string, serverKey: string): Promise<void>;
+}
+
 export interface CloudConnectionManagerOptions {
 	credentials: CredentialStore;
 	fetchFn?: typeof fetch;
@@ -80,7 +96,7 @@ function toWebSocketUrl(httpUrl: string): string {
  * Manages real-time WebSocket connections, authentication/provisioning,
  * and `RemoteDataAccessApi` instances for configured cloud workspaces.
  */
-export class CloudConnectionManager {
+export class CloudConnectionManager implements CloudService {
 	private readonly credentials: CredentialStore;
 	private readonly fetchFn: typeof fetch;
 	private readonly webSocketFactory: (url: string) => WebSocketLike;

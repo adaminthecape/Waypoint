@@ -55,9 +55,12 @@ export interface SettingsStore {
 	write<T = unknown>(value: T): Promise<void>;
 }
 
-/** Looks up named values such as API keys. Secrets are referenced by name in settings. */
+/** Looks up and optionally manages named values such as API keys. Secrets are referenced by name in settings. */
 export interface CredentialStore {
 	lookup(name: string): Promise<string | undefined>;
+	has?(name: string): Promise<boolean>;
+	set?(name: string, value: string): Promise<void>;
+	delete?(name: string): Promise<void>;
 }
 
 export interface FolderLocation {

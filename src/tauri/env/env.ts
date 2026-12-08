@@ -48,4 +48,16 @@ export class EnvCredentialStore implements CredentialStore {
 	async lookup(name: string): Promise<string | undefined> {
 		return tryFromMeta(name) ?? (await fetchSecret(name)) ?? (await fetchEnv(name));
 	}
+
+	async has(name: string): Promise<boolean> {
+		return hasSecret(name);
+	}
+
+	async set(name: string, value: string): Promise<void> {
+		await setSecret(name, value);
+	}
+
+	async delete(name: string): Promise<void> {
+		await deleteSecret(name);
+	}
 }

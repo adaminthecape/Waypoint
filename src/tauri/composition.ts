@@ -1,6 +1,6 @@
 import { AppConfigStore, isCloudWorkspace } from '../core/config/app-config.js';
 import { WorkspaceRegistry } from '../core/config/workspace-config.js';
-import { CloudConnectionManager } from '../core/cloud/CloudConnectionManager.js';
+import { CloudConnectionManager, type CloudService } from '../core/cloud/CloudConnectionManager.js';
 import { DataAccessApi } from '../core/files/DataAccessApi.js';
 import { RoutingDataAccessLayer } from '../core/files/RoutingDataAccessLayer.js';
 import { createDefaultPipelineService } from '../core/service/default.js';
@@ -17,7 +17,7 @@ import { appDataDir } from '@tauri-apps/api/path';
 
 export interface TauriApp {
 	service: PipelineService;
-	cloud: CloudConnectionManager;
+	cloud: CloudService;
 	speech: undefined;
 	// speech: SpeechEngine | undefined;
 }
@@ -48,6 +48,7 @@ export async function createTauriApp(): Promise<TauriApp> {
 			dal,
 			config,
 			workspaces,
+			credentials,
 			llm: new TauriLlmClient(),
 			stt: new TauriSttClient(),
 		}),

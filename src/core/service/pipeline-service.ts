@@ -20,7 +20,7 @@ import {
 import { assertThinkingLevel, type ThinkingLevel } from '../llm/thinking.js';
 import type { ChatHistoryTurn } from '../pipeline/chat-history.js';
 import { openAiLlmClient, type LlmClient } from '../llm/openai.js';
-import type { SttClient, SttModelInfo, SttTranscribeOptions } from '../ports.js';
+import type { CredentialStore, SttClient, SttModelInfo, SttTranscribeOptions } from '../ports.js';
 import { choiceList, DEFAULT_PROVIDERS, FALLBACK_MODELS } from './catalog.js';
 import { PipelineError, formatZodIssues } from '../utils/errors.js';
 import { assertCategoryName, DEFAULT_STAGES, resolveCategoryStages, Stage } from '../pipeline/utils.js';
@@ -44,6 +44,7 @@ export interface PipelineServiceDeps {
 	workspaces: WorkspaceRegistry;
 	loadAgents: () => Promise<AgentRuntime>;
 	app: App;
+	credentials?: CredentialStore;
 	llm?: LlmClient;
 	stt?: SttClient;
 }
@@ -255,6 +256,9 @@ export interface PipelineService {
 	listWorkspaces(): Promise<WorkspaceList>;
 	addWorkspace(input: { name: string; path: string; description?: string }): Promise<void>;
 	selectWorkspace(name: string): Promise<void>;
+	hasSecret(name: string): Promise<boolean>;
+	setSecret(name: string, value: string): Promise<void>;
+	deleteSecret(name: string): Promise<void>;
 }
 
 function requireText(value: string, label: string): string {
@@ -291,6 +295,7 @@ export function createPipelineService({
 	workspaces,
 	loadAgents,
 	app,
+	credentials,
 	llm = openAiLlmClient,
 	stt,
 }: PipelineServiceDeps): PipelineService {
@@ -771,6 +776,25 @@ export function createPipelineService({
 
 		async selectWorkspace(name) {
 			await workspaces.select(requireText(name, 'Workspace name'));
+		},
+
+		async hasSecret(name) {
+			if (!credentials) {
+				return false;
+			}
+			if (credentials.has) {
+				return credentials.has(name);
+			}
+			const value = await credentials.lookup(name);
+			return typeof value === 'string' && value.trim().length > 0;
+		},
+
+		async setSecret(name, value) {
+			await credentials?.set?.(name, value);
+		},
+
+		async deleteSecret(name) {
+			await credentials?.delete?.(name);
 		},
 	};
 }

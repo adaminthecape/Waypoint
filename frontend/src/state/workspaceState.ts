@@ -6,9 +6,8 @@ import {
 	type LocalWorkspaceConfig,
 	type WorkspaceConfig,
 } from '@core/config/app-config.js';
-import { deleteSecret, setSecret } from '@tauri/env/env.js';
 import { openWorkspaceFolder as openFolderInPlatformExplorer } from '@tauri/platform.js';
-import { getPipelineService, getTauriApp } from '@/services/tauriApp.js';
+import { getCloudService, getPipelineService } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
 	ensureSettingsLoaded,
@@ -125,19 +124,19 @@ export async function addWorkspace(input: NewWorkspaceInput): Promise<boolean> {
 		};
 
 		const ok = await runner.run(async () => {
-			const { cloud } = await getTauriApp();
+			const [cloud, service] = await Promise.all([getCloudService(), getPipelineService()]);
 			const token = await cloud.loginAndProvision(cloudUrl, remoteWorkspaceId, serverKey);
-			await setSecret(credential_ref, token);
+			await service.setSecret(credential_ref, token);
 			try {
 				const saved = await saveAppSettings(updated);
 				if (!saved) {
-					await deleteSecret(credential_ref).catch(() => {});
+					await service.deleteSecret(credential_ref).catch(() => {});
 					return false;
 				}
 				await cloud.connect(id, cloudConfig);
 			} catch (err) {
 				await saveAppSettings(current).catch(() => {});
-				await deleteSecret(credential_ref).catch(() => {});
+				await service.deleteSecret(credential_ref).catch(() => {});
 				throw err;
 			}
 			if (shouldSelect) {
@@ -267,12 +266,17 @@ export async function removeWorkspace(wid: string): Promise<boolean> {
 		activeWorkspaceId.value = nextActive;
 		if (isCloudWorkspace(existing)) {
 			try {
-				const { cloud } = await getTauriApp();
+				const cloud = await getCloudService();
 				cloud.disconnect(wid);
 			} catch {
 				// Ignore if not initialized
 			}
-			await deleteSecret(existing.credential_ref).catch(() => {});
+			try {
+				const service = await getPipelineService();
+				await service.deleteSecret(existing.credential_ref).catch(() => {});
+			} catch {
+				// Ignore if not initialized
+			}
 		}
 	}
 	return saved;

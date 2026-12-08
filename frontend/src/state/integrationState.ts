@@ -1,6 +1,5 @@
 import { computed, readonly, ref, watch } from 'vue';
 import { AppSettings, type AppConfig, type Integration } from '@core/config/app-config.js';
-import { deleteSecret, hasSecret, setSecret } from '@tauri/env/env.js';
 import { getPipelineService } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
@@ -83,8 +82,9 @@ export async function refreshIntegrationSecrets(): Promise<void> {
 	const { settings } = useSettingsState();
 	const integrations = settings.value?.integrations ?? {};
 	const refs = [...new Set(Object.values(integrations).map((item) => item.api_key_ref).filter(Boolean))];
+	const service = await getPipelineService();
 	const entries = await Promise.all(
-		refs.map(async (refName) => [refName, await hasSecret(refName)] as const),
+		refs.map(async (refName) => [refName, await service.hasSecret(refName)] as const),
 	);
 	configuredSecrets.value = Object.fromEntries(entries);
 }
@@ -208,7 +208,8 @@ export async function addIntegration(input: NewIntegrationInput): Promise<boolea
 	const ok = await runner.run(async () => {
 		const trimmedKey = input.apiKey?.trim();
 		if (trimmedKey) {
-			await setSecret(normalized.value!.api_key_ref, trimmedKey);
+			const service = await getPipelineService();
+			await service.setSecret(normalized.value!.api_key_ref, trimmedKey);
 		}
 		const saved = await saveAppSettings(updated);
 		if (saved) {
@@ -240,7 +241,8 @@ export async function updateIntegration(
 	const ok = await runner.run(async () => {
 		const trimmedKey = next.apiKey?.trim();
 		if (trimmedKey) {
-			await setSecret(normalized.value!.api_key_ref, trimmedKey);
+			const service = await getPipelineService();
+			await service.setSecret(normalized.value!.api_key_ref, trimmedKey);
 		}
 		const saved = await saveAppSettings({
 			...current,
@@ -282,7 +284,8 @@ export async function removeIntegration(id: string): Promise<boolean> {
 				(item) => item.api_key_ref === removed.api_key_ref,
 			);
 			if (!stillReferenced && removed.api_key_ref) {
-				await deleteSecret(removed.api_key_ref).catch(() => undefined);
+				const service = await getPipelineService();
+				await service.deleteSecret(removed.api_key_ref).catch(() => undefined);
 			}
 			await refreshIntegrationSecrets();
 		}

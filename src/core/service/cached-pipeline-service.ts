@@ -536,6 +536,18 @@ export class CachedPipelineService implements PipelineService {
 		this.invalidatePrefix('app:');
 	}
 
+	async hasSecret(name: string): Promise<boolean> {
+		return this.inner.hasSecret(name);
+	}
+
+	async setSecret(name: string, value: string): Promise<void> {
+		await this.inner.setSecret(name, value);
+	}
+
+	async deleteSecret(name: string): Promise<void> {
+		await this.inner.deleteSecret(name);
+	}
+
 	async exportWorkspaceBundle(workspaceId: string): Promise<WorkspaceBundle> {
 		return this.inner.exportWorkspaceBundle(workspaceId);
 	}
