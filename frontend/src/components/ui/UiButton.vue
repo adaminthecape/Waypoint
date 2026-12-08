@@ -11,6 +11,7 @@ defineOptions({
 withDefaults(
 	defineProps<{
 		label?: string;
+		badge?: string | number;
 		ariaLabel?: string;
 		tooltip?: string;
 		tooltipPosition?: 'top' | 'bottom' | 'left' | 'right';
@@ -28,6 +29,7 @@ withDefaults(
 	}>(),
 	{
 		label: undefined,
+		badge: undefined,
 		ariaLabel: undefined,
 		tooltip: undefined,
 		tooltipPosition: 'top',
@@ -66,6 +68,7 @@ withDefaults(
 			<AppIcon v-if="icon" :name="icon" />
 			<span v-if="label || $slots.default" class="ui-btn-label">
 				<slot>{{ label }}</slot>
+				<span v-if="badge !== undefined" class="ui-btn-badge">{{ badge }}</span>
 			</span>
 		</button>
 	</UiTooltip>
@@ -88,6 +91,7 @@ withDefaults(
 		<AppIcon v-if="icon" :name="icon" />
 		<span v-if="label || $slots.default" class="ui-btn-label">
 			<slot>{{ label }}</slot>
+			<span v-if="badge !== undefined" class="ui-btn-badge">{{ badge }}</span>
 		</span>
 	</button>
 </template>
@@ -133,6 +137,17 @@ withDefaults(
 	min-width: 0;
 }
 
+.ui-btn-badge {
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
+	padding: 0.1rem 0.4rem;
+	border-radius: var(--radius-pill);
+	background: var(--code-bg);
+	color: var(--text);
+	font-size: 0.76rem;
+}
+
 .ui-btn.align-start .ui-btn-label {
 	flex: 1;
 }
@@ -170,17 +185,17 @@ withDefaults(
 }
 
 .size-xs {
-	padding: var(--space-xs);
+	padding: calc(var(--space-xs) * 1.35);
 	font-size: 0.78rem;
 }
 
 .size-sm {
-	padding: var(--space-xs) var(--space-sm);
+	padding: calc(var(--space-xs) * 1.35) calc(var(--space-sm) * 1.35);
 	font-size: 0.82rem;
 }
 
 .size-md {
-	padding: var(--space-sm) var(--space-md);
+	padding: calc(var(--space-sm) * 1.35) calc(var(--space-md) * 1.35);
 	font-size: 0.9rem;
 }
 

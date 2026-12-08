@@ -182,7 +182,6 @@ watch(
 			<p class="status-note">No workspace selected.</p>
 			<UiButton
 				variant="secondary"
-				size="sm"
 				label="Open App Settings"
 				@click="emit('openSettings')"
 			/>
@@ -201,13 +200,12 @@ watch(
 						<UiButton
 							variant="secondary"
 							size="sm"
+							icon="folder"
+							:label="category.title"
+							:badge="category.taskCount"
 							class="category-chip"
 							@click="openCategoryOverview(appState.activeWorkspaceId!, category.id)"
-						>
-							<AppIcon name="folder" />
-							<span class="category-name">{{ category.title }}</span>
-							<span class="category-count">{{ category.taskCount }}</span>
-						</UiButton>
+						/>
 					</li>
 				</ul>
 			</section>
