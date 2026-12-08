@@ -1,4 +1,5 @@
 import { ref, readonly } from 'vue';
+import type { Stage } from '@core/pipeline/utils.js';
 
 export type ActiveView =
 	| 'dashboard'
@@ -18,6 +19,7 @@ export interface TaskTarget {
 	workspaceId: string;
 	categoryId: string;
 	taskId: string;
+	stage?: Stage;
 }
 
 const activeView = ref<ActiveView>('dashboard');
@@ -35,8 +37,13 @@ export function openCategoryOverview(workspaceId: string, categoryId: string): v
 	activeView.value = 'category-overview';
 }
 
-export function openTaskOverview(workspaceId: string, categoryId: string, taskId: string): void {
-	activeTaskTarget.value = { workspaceId, categoryId, taskId };
+export function openTaskOverview(
+	workspaceId: string,
+	categoryId: string,
+	taskId: string,
+	stage?: Stage,
+): void {
+	activeTaskTarget.value = { workspaceId, categoryId, taskId, ...(stage ? { stage } : {}) };
 	activeView.value = 'task-overview';
 }
 

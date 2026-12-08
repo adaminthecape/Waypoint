@@ -147,7 +147,8 @@ async function handleSelectTask(wid: string, cid: string, tid: string): Promise<
 		await selectWorkspace(wid);
 		await loadDashboard();
 	}
-	openTaskOverview(wid, cid, tid);
+	const stage = sidebar.categoryInstances[categoryKey(wid, cid)]?.find((t) => t.id === tid)?.stage;
+	openTaskOverview(wid, cid, tid, stage);
 	if (!sidebar.isPersistentMode.value) {
 		sidebar.closeSidebar();
 	}

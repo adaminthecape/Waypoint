@@ -59,6 +59,7 @@ const confirmClearChatOpen = ref(false);
 const workspaceId = computed(() => activeTaskTarget.value?.workspaceId ?? '');
 const categoryId = computed(() => activeTaskTarget.value?.categoryId ?? '');
 const taskId = computed(() => activeTaskTarget.value?.taskId ?? '');
+const taskStage = computed(() => activeTaskTarget.value?.stage);
 const displayError = computed(() => error.value ?? actionError.value);
 
 const checklistBadge = computed(() => {
@@ -79,7 +80,7 @@ async function refreshTask(): Promise<void> {
 		return;
 	}
 	await Promise.all([
-		loadTask(workspaceId.value, categoryId.value, taskId.value),
+		loadTask(workspaceId.value, categoryId.value, taskId.value, taskStage.value),
 		loadTaskChat(workspaceId.value, categoryId.value, taskId.value),
 	]);
 }

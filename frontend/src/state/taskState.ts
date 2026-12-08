@@ -52,6 +52,7 @@ export async function loadTask(
 	workspaceId: string,
 	categoryId: string,
 	taskId: string,
+	stage?: Stage,
 ): Promise<LoadedTask | null> {
 	if (!workspaceId || !categoryId || !taskId) {
 		clearTask();
@@ -65,6 +66,7 @@ export async function loadTask(
 				workspaceId,
 				category: categoryId,
 				id: taskId,
+				...(stage ? { stage } : {}),
 			}),
 			service.getCategoryMetadata(categoryId, workspaceId),
 		]);

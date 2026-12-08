@@ -99,7 +99,7 @@ async function handleCreateTask(payload: {
 	if (created) {
 		addTaskOpen.value = false;
 		if (payload.openAfterCreate && wid) {
-			openTaskOverview(wid, created.category, created.id);
+			openTaskOverview(wid, created.category, created.id, created.stage);
 		}
 	}
 }
@@ -119,7 +119,7 @@ function handleOpenTaskOverview(task: InstanceSummary): void {
 	selectedTask.value = null;
 	clearTaskDocument();
 	if (wid) {
-		openTaskOverview(wid, task.category, task.id);
+		openTaskOverview(wid, task.category, task.id, task.stage);
 	}
 }
 

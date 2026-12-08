@@ -73,9 +73,19 @@ export class InstanceService {
 		return matches[0];
 	}
 	async loadInstance(wid: string, cid: string, stage: Stage, id: string): Promise<InstanceResult> {
+		if (!ID_QUERY_PATTERN.test(id)) {
+			throw new PipelineError(`Invalid instance id "${id}".`, 'invalid');
+		}
+		if (INSTANCE_ID_PATTERN.test(id)) {
+			const directText = await this.adm.instance(wid, cid).readInstance({ stage, id });
+			if (directText !== undefined) {
+				const ref: InstanceFile = { id, category: cid, stage };
+				return { ref, doc: new InstanceDocument({ id, category: cid, stage }, directText) };
+			}
+		}
 		const ref = await this.findInstanceRef(wid, cid, id, stage);
-		const text = (await this.adm.instance(wid, cid).readInstance({ stage, id })) ?? '';
-		const doc = new InstanceDocument({ id, category: cid, stage }, text);
+		const text = (await this.adm.instance(wid, cid).readInstance({ stage: ref.stage, id: ref.id })) ?? '';
+		const doc = new InstanceDocument({ id: ref.id, category: cid, stage: ref.stage }, text);
 		return { ref, doc };
 	}
 	async updateInstance(wid: string, cid: string, stage: Stage, id: string, doc: InstanceDocument) {

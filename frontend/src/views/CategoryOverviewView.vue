@@ -89,11 +89,12 @@ function handleOpenSettings(): void {
 	openCategorySettings(workspaceId.value, categoryId.value);
 }
 
-function handleOpenTask(taskId: string): void {
+function handleOpenTask(taskId: string, stage?: Stage): void {
 	if (!workspaceId.value || !categoryId.value) {
 		return;
 	}
-	openTaskOverview(workspaceId.value, categoryId.value, taskId);
+	const resolvedStage = stage ?? instances.value.find((item) => item.id === taskId)?.stage;
+	openTaskOverview(workspaceId.value, categoryId.value, taskId, resolvedStage);
 }
 
 function handleFocusTask(taskId: string): void {
@@ -142,7 +143,7 @@ async function handleCreateTask(payload: {
 	if (created) {
 		addTaskOpen.value = false;
 		if (payload.openAfterCreate) {
-			handleOpenTask(created.id);
+			handleOpenTask(created.id, created.stage);
 		}
 	}
 }

@@ -618,11 +618,13 @@ export function createPipelineService({
 		async getInstanceDetail(input) {
 			assertCategoryName(input.category);
 			const wid = input.workspaceId ?? (await this.wid());
-			const stage =
-				input.stage ??
-				(await app.instances().findInstanceRef(wid, input.category, input.id)).stage;
-			const { doc } = await app.instances().loadInstance(wid, input.category, stage, input.id);
-			return toInstanceDetail(input.id, stage, doc);
+			if (input.stage !== undefined) {
+				const { ref, doc } = await app.instances().loadInstance(wid, input.category, input.stage, input.id);
+				return toInstanceDetail(ref.id, ref.stage, doc);
+			}
+			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
+			const doc = await app.instances().getInstanceDocument(wid, input.category, ref.stage, ref.id);
+			return toInstanceDetail(ref.id, ref.stage, doc);
 		},
 
 		async updateInstanceChecklist(input) {
