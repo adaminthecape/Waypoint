@@ -68,6 +68,7 @@ function highlightedTaskForCategory(
 			<UiButton
 				variant="ghost"
 				size="xs"
+				align="start"
 				class="workspace-select"
 				:class="{ offline: isCloudOffline() }"
 				@click="emit('selectWorkspace', workspaceId)"

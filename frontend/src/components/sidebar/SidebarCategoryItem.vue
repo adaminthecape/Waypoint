@@ -48,6 +48,7 @@ const visibleInstances = computed(() => {
 			<UiButton
 				variant="ghost"
 				size="xs"
+				align="start"
 				icon="category"
 				:label="category.title"
 				class="category-select"
@@ -63,6 +64,8 @@ const visibleInstances = computed(() => {
 					<UiButton
 						variant="ghost"
 						size="xs"
+						align="start"
+						block
 						class="instance-btn"
 						:class="{ highlighted: highlightedTaskId === instance.id }"
 						@click="emit('selectTask', workspaceId, categoryId, instance.id)"

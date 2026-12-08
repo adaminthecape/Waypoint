@@ -17,6 +17,7 @@ withDefaults(
 		variant?: 'primary' | 'secondary' | 'ghost' | 'danger';
 		color?: ThemeColorKey;
 		size?: 'xs' | 'sm' | 'md';
+		align?: 'center' | 'start';
 		icon?: AppIconName;
 		active?: boolean;
 		block?: boolean;
@@ -32,6 +33,7 @@ withDefaults(
 		variant: 'secondary',
 		color: undefined,
 		size: 'md',
+		align: 'center',
 		icon: undefined,
 		active: false,
 		block: false,
@@ -51,6 +53,7 @@ withDefaults(
 			:class="[
 				`variant-${variant}`,
 				`size-${size}`,
+				`align-${align}`,
 				color ? `color-${color}` : undefined,
 				{ 'is-active': active, 'is-block': block },
 			]"
@@ -71,6 +74,7 @@ withDefaults(
 		:class="[
 			`variant-${variant}`,
 			`size-${size}`,
+			`align-${align}`,
 			color ? `color-${color}` : undefined,
 			{ 'is-active': active, 'is-block': block },
 		]"
@@ -93,7 +97,7 @@ withDefaults(
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	gap: var(--space-xs);
+	gap: var(--space-sm);
 	border-radius: var(--radius-md);
 	border: 1px solid var(--border);
 	font-family: var(--sans);
@@ -111,6 +115,22 @@ withDefaults(
 .ui-btn:hover:not(:disabled) {
 	border-color: var(--accent-border);
 	box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.ui-btn.align-start {
+	justify-content: flex-start;
+	text-align: left;
+}
+
+.ui-btn-label {
+	display: inline-flex;
+	align-items: center;
+	gap: inherit;
+	min-width: 0;
+}
+
+.ui-btn.align-start .ui-btn-label {
+	flex: 1;
 }
 
 .ui-btn.is-block {

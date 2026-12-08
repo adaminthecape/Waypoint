@@ -174,7 +174,6 @@ async function handleCreateTask(payload: {
 					size="sm"
 					icon="cog"
 					label="Category Settings"
-					tooltip="Category settings"
 					@click="handleOpenSettings"
 				/>
 			</div>
