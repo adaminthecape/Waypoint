@@ -283,6 +283,18 @@ onMounted(async () => {
 	flex-direction: row;
 	min-height: 100svh;
 	width: 100%;
+	background:
+		radial-gradient(
+			900px 520px at 12% -10%,
+			color-mix(in srgb, var(--accent) 7%, transparent),
+			transparent 65%
+		),
+		radial-gradient(
+			760px 460px at 90% 105%,
+			color-mix(in srgb, var(--accent) 5%, transparent),
+			transparent 65%
+		),
+		var(--bg);
 }
 
 .app-main {

@@ -3,7 +3,12 @@ import { computed, ref, watch, type DeepReadonly } from 'vue';
 import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiCard from '@/components/ui/UiCard.vue';
+import UiInput from '@/components/ui/UiInput.vue';
+import UiTextarea from '@/components/ui/UiTextarea.vue';
+import { canOpenLocalFolder } from '@/services/platform.js';
 
 const props = defineProps<{
 	workspaceId: string;
@@ -30,6 +35,7 @@ const remoteWorkspaceId = ref('');
 const description = ref('');
 
 const isCloud = computed(() => Boolean(props.workspace && isCloudWorkspace(props.workspace)));
+const showOpenFolder = computed(() => canOpenLocalFolder() && !isCloud.value);
 
 function syncForm(ws: WorkspaceConfig | null): void {
 	name.value = ws?.name ?? '';
@@ -119,13 +125,14 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 				<div class="title-row">
 					<h1>{{ workspace?.name ?? workspaceId }}</h1>
 					<code>{{ workspaceId }}</code>
-					<span v-if="isActive" class="active-badge">Active</span>
+					<UiBadge v-if="isActive" variant="accent">Active</UiBadge>
 				</div>
 				<p class="subtitle">Configure workspace-level settings and categories.</p>
 			</div>
 
 			<div class="header-actions">
 				<UiButton
+					v-if="showOpenFolder"
 					variant="secondary"
 					size="sm"
 					icon="external-link"
@@ -149,68 +156,54 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 		</p>
 
 		<template v-else>
-			<section class="settings-card" aria-labelledby="ws-general-heading">
+			<UiCard padding="md" accent-color="var(--accent)" class="settings-card" aria-labelledby="ws-general-heading">
 				<h2 id="ws-general-heading">General</h2>
 
 				<form class="form-grid" @submit.prevent="handleSubmit">
-					<label class="field">
-						<span>Workspace ID</span>
-						<input :value="workspaceId" type="text" disabled />
-					</label>
+					<UiInput :model-value="workspaceId" label="Workspace ID" disabled />
 
-					<label class="field">
-						<span>Display Name</span>
-						<input
-							v-model="name"
-							type="text"
-							placeholder="Workspace display name"
-							required
-							:disabled="loading || saving"
-						/>
-					</label>
+					<UiInput
+						v-model="name"
+						label="Display Name"
+						placeholder="Workspace display name"
+						required
+						:disabled="loading || saving"
+					/>
 
 					<template v-if="isCloud">
-						<label class="field">
-							<span>Server URL</span>
-							<input
-								v-model="cloudUrl"
-								type="text"
-								placeholder="http://192.168.1.50:3200"
-								required
-								:disabled="loading || saving"
-							/>
-						</label>
-						<label class="field">
-							<span>Server Workspace ID</span>
-							<input
-								v-model="remoteWorkspaceId"
-								type="text"
-								placeholder="Remote workspace id"
-								required
-								:disabled="loading || saving"
-							/>
-						</label>
-					</template>
-					<label v-else class="field full-width">
-						<span>Folder Path</span>
-						<input
-							v-model="path"
-							type="text"
-							placeholder="Path to workspace folder"
+						<UiInput
+							v-model="cloudUrl"
+							label="Server URL"
+							placeholder="https://cloud.example.com"
 							required
 							:disabled="loading || saving"
 						/>
-					</label>
-
-					<label class="field full-width">
-						<span>Description (optional)</span>
-						<textarea
-							v-model="description"
-							rows="2"
-							placeholder="Short description of this workspace"
+						<UiInput
+							v-model="remoteWorkspaceId"
+							label="Server Workspace ID"
+							placeholder="Remote workspace id"
+							required
 							:disabled="loading || saving"
 						/>
-					</label>
+					</template>
+					<UiInput
+						v-else
+						v-model="path"
+						class="full-width"
+						label="Folder Path"
+						placeholder="Path to workspace folder"
+						required
+						:disabled="loading || saving"
+					/>
+
+					<UiTextarea
+						v-model="description"
+						class="full-width"
+						label="Description (optional)"
+						:rows="2"
+						placeholder="Short description of this workspace"
+						:disabled="loading || saving"
+					/>
 
 					<div class="form-actions full-width">
 						<div class="action-buttons">
@@ -238,9 +231,9 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 						</span>
 					</div>
 				</form>
-			</section>
+			</UiCard>
 
-			<section class="settings-card" aria-labelledby="ws-categories-heading">
+			<UiCard padding="md" class="settings-card" aria-labelledby="ws-categories-heading">
 				<h2 id="ws-categories-heading">Categories</h2>
 				<p v-if="categories.length === 0" class="muted-note">
 					No categories found in this workspace.
@@ -263,15 +256,7 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 						/>
 					</li>
 				</ul>
-			</section>
-
-			<section class="settings-card" aria-labelledby="ws-advanced-heading">
-				<h2 id="ws-advanced-heading">Workspace Options</h2>
-				<p class="muted-note">
-					Additional workspace-level defaults and runner options will appear here as they are
-					added.
-				</p>
-			</section>
+			</UiCard>
 		</template>
 	</div>
 </template>
@@ -316,15 +301,6 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 	font-size: 0.9rem;
 }
 
-.active-badge {
-	font-size: 0.75rem;
-	font-weight: 600;
-	padding: 0.1rem 0.5rem;
-	border-radius: var(--radius-pill);
-	background: var(--accent);
-	color: var(--bg);
-}
-
 .header-actions {
 	display: flex;
 	flex-wrap: wrap;
@@ -335,53 +311,19 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 	display: flex;
 	flex-direction: column;
 	gap: 0.85rem;
-	padding: 1rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
 }
 
 .settings-card h2 {
 	margin: 0;
 	font-size: 1.1rem;
+	padding-bottom: 0.55rem;
+	border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 
 .form-grid {
 	display: grid;
 	grid-template-columns: repeat(auto-fit, minmax(220px, 1fr));
 	gap: 0.85rem;
-}
-
-.field {
-	display: flex;
-	flex-direction: column;
-	gap: 0.3rem;
-	font-size: 0.85rem;
-}
-
-.field span {
-	color: var(--text-h);
-	font-weight: 500;
-}
-
-.field input,
-.field textarea {
-	padding: 0.45rem 0.65rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.9rem;
-}
-
-.field input:disabled {
-	opacity: 0.65;
-}
-
-.field input:focus,
-.field textarea:focus {
-	outline: 2px solid var(--accent);
-	outline-offset: 1px;
 }
 
 .full-width {
@@ -427,6 +369,13 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 	padding: 0.65rem 0.8rem;
 	border: 1px solid var(--border);
 	border-radius: var(--radius-md);
+	background: color-mix(in srgb, var(--bg) 55%, transparent);
+	transition: border-color 0.15s ease, background-color 0.15s ease;
+}
+
+.category-item:hover {
+	border-color: var(--accent-border);
+	background: color-mix(in srgb, var(--accent-bg) 45%, var(--bg));
 }
 
 .category-info {
@@ -454,34 +403,5 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 	margin: 0;
 	font-size: 0.88rem;
 	opacity: 0.8;
-}
-
-button {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	padding: 0.45rem 0.85rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.88rem;
-	cursor: pointer;
-}
-
-button:hover:not(:disabled) {
-	border-color: var(--accent-border);
-}
-
-button:disabled {
-	opacity: 0.55;
-	cursor: default;
-}
-
-.btn-primary {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
-	font-weight: 500;
 }
 </style>

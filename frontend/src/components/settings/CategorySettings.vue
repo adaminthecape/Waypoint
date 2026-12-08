@@ -7,6 +7,10 @@ import type { CategoryAgentEntry } from '@/state/categorySettingsState.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiCard from '@/components/ui/UiCard.vue';
+import UiInput from '@/components/ui/UiInput.vue';
+import UiTextarea from '@/components/ui/UiTextarea.vue';
+import { canOpenLocalFolder } from '@/services/platform.js';
 import StageListEditor from '@/components/settings/StageListEditor.vue';
 import StageTransitionsEditor from '@/components/settings/StageTransitionsEditor.vue';
 import SidebarStagesEditor from '@/components/settings/SidebarStagesEditor.vue';
@@ -96,6 +100,7 @@ const titleError = computed(() => {
 
 const isValid = computed(() => !titleError.value && stages.value.length > 0);
 const isBusy = computed(() => props.saving || Boolean(props.removing));
+const showOpenFolder = computed(() => canOpenLocalFolder());
 
 function handleStagesUpdate(nextStages: string[]): void {
 	stages.value = nextStages;
@@ -176,7 +181,7 @@ function handleConfirmClearReminders(): void {
 				</p>
 			</div>
 
-			<div class="header-actions">
+			<div v-if="showOpenFolder" class="header-actions">
 				<UiButton
 					variant="secondary"
 					size="sm"
@@ -196,72 +201,62 @@ function handleConfirmClearReminders(): void {
 
 		<div v-else class="settings-sections">
 			<form class="metadata-form" @submit.prevent="handleSave">
-				<section class="settings-card" aria-labelledby="cat-meta-heading">
+				<UiCard padding="md" accent-color="var(--accent)" class="settings-card" aria-labelledby="cat-meta-heading">
 					<h2 id="cat-meta-heading">Metadata</h2>
 
 					<div class="form-grid">
-						<label class="field">
-							<span>Category ID</span>
-							<input :value="categoryId" type="text" disabled />
-						</label>
+						<UiInput :model-value="categoryId" label="Category ID" disabled />
 
-						<label class="field">
-							<span>Title</span>
-							<input
-								v-model="title"
-								type="text"
-								placeholder="Category title"
-								required
-								:disabled="isBusy"
-							/>
-							<span v-if="titleError" class="field-error">{{ titleError }}</span>
-						</label>
+						<UiInput
+							v-model="title"
+							label="Title"
+							placeholder="Category title"
+							required
+							:disabled="isBusy"
+							:error="titleError"
+						/>
 
-						<label class="field">
-							<span>Frequency (optional)</span>
-							<input
-								v-model="frequency"
-								type="text"
-								placeholder="e.g. daily, weekly, on-demand"
-								:disabled="isBusy"
-							/>
-						</label>
+						<UiInput
+							v-model="frequency"
+							label="Frequency (optional)"
+							placeholder="e.g. daily, weekly, on-demand"
+							:disabled="isBusy"
+						/>
 
-						<label class="field full-width">
-							<span>Description (optional)</span>
-							<textarea
-								v-model="description"
-								rows="2"
-								placeholder="Describe what tasks in this category represent"
-								:disabled="isBusy"
-							/>
-						</label>
+						<UiTextarea
+							v-model="description"
+							class="full-width"
+							label="Description (optional)"
+							:rows="2"
+							placeholder="Describe what tasks in this category represent"
+							:disabled="isBusy"
+						/>
 
-						<label class="field full-width">
-							<span>Starter Content (optional)</span>
-							<textarea
+						<div class="field full-width">
+							<UiTextarea
 								v-model="starterContent"
-								rows="4"
-								placeholder="- **Company:** &#10;- **Role:** &#10;- **Link:** &#10;- **Notes:** "
+								label="Starter Content (optional)"
+								:rows="4"
+								:placeholder="'- **Summary:** \n- **Context:** \n- **Notes:** '"
 								:disabled="isBusy"
 							/>
 							<small class="field-hint">
 								Pre-fills the Content box when clicking Add Task in this category.
 							</small>
-						</label>
+						</div>
 					</div>
-				</section>
+				</UiCard>
 
-				<section class="settings-card" aria-labelledby="cat-stages-heading">
+				<UiCard padding="md" class="settings-card" aria-labelledby="cat-stages-heading">
 					<h2 id="cat-stages-heading">Stages</h2>
 					<StageListEditor
 						:stages="stages"
 						:disabled="isBusy"
 						@update:stages="handleStagesUpdate"
 					/>
-				</section>
+				</UiCard>
 
-				<section class="settings-card" aria-labelledby="cat-transitions-heading">
+				<UiCard padding="md" class="settings-card" aria-labelledby="cat-transitions-heading">
 					<h2 id="cat-transitions-heading">Stage Transitions</h2>
 					<StageTransitionsEditor
 						:stages="stages"
@@ -269,9 +264,9 @@ function handleConfirmClearReminders(): void {
 						:disabled="isBusy"
 						@update:transitions="handleTransitionsUpdate"
 					/>
-				</section>
+				</UiCard>
 
-				<section class="settings-card" aria-labelledby="cat-sidebar-stages-heading">
+				<UiCard padding="md" class="settings-card" aria-labelledby="cat-sidebar-stages-heading">
 					<h2 id="cat-sidebar-stages-heading">Sidebar Stages</h2>
 					<SidebarStagesEditor
 						:stages="stages"
@@ -279,7 +274,7 @@ function handleConfirmClearReminders(): void {
 						:disabled="isBusy"
 						@update:sidebar-stages="handleSidebarStagesUpdate"
 					/>
-				</section>
+				</UiCard>
 
 				<div class="save-bar">
 					<div class="action-buttons">
@@ -308,7 +303,7 @@ function handleConfirmClearReminders(): void {
 				</div>
 			</form>
 
-			<section class="settings-card" aria-labelledby="cat-template-heading">
+			<UiCard padding="md" class="settings-card" aria-labelledby="cat-template-heading">
 				<h2 id="cat-template-heading">Template</h2>
 				<CategoryTemplateEditor
 					:template="template"
@@ -318,9 +313,9 @@ function handleConfirmClearReminders(): void {
 					@save="(next) => emit('saveTemplate', next)"
 					@clear="emit('clearTemplate')"
 				/>
-			</section>
+			</UiCard>
 
-			<section class="settings-card" aria-labelledby="cat-agents-heading">
+			<UiCard padding="md" class="settings-card" aria-labelledby="cat-agents-heading">
 				<h2 id="cat-agents-heading">Agents</h2>
 				<CategoryAgentsEditor
 					:stages="stages"
@@ -331,9 +326,9 @@ function handleConfirmClearReminders(): void {
 					@save="(target, agent) => emit('saveAgent', target, agent)"
 					@remove="(target) => emit('removeAgent', target)"
 				/>
-			</section>
+			</UiCard>
 
-			<section class="settings-card" aria-labelledby="cat-data-heading">
+			<UiCard padding="md" class="settings-card" aria-labelledby="cat-data-heading">
 				<h2 id="cat-data-heading">Category Data</h2>
 				<CategoryDataEditor
 					:data="data"
@@ -343,9 +338,9 @@ function handleConfirmClearReminders(): void {
 					@remove-key="(k) => emit('removeDataKey', k)"
 					@clear="emit('clearData')"
 				/>
-			</section>
+			</UiCard>
 
-			<section class="settings-card danger-zone" aria-labelledby="cat-danger-heading">
+			<UiCard padding="md" accent-color="#ef4444" class="settings-card danger-zone" aria-labelledby="cat-danger-heading">
 				<h2 id="cat-danger-heading">Danger Zone</h2>
 
 				<div class="danger-row">
@@ -386,7 +381,7 @@ function handleConfirmClearReminders(): void {
 						@click="confirmRemoveOpen = true"
 					/>
 				</div>
-			</section>
+			</UiCard>
 		</div>
 
 		<ConfirmDialog
@@ -472,14 +467,13 @@ function handleConfirmClearReminders(): void {
 	display: flex;
 	flex-direction: column;
 	gap: 0.85rem;
-	padding: 1rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
 }
 
 .settings-card h2 {
 	margin: 0;
 	font-size: 1.1rem;
+	padding-bottom: 0.55rem;
+	border-bottom: 1px solid color-mix(in srgb, var(--border) 75%, transparent);
 }
 
 .form-grid {
@@ -492,43 +486,11 @@ function handleConfirmClearReminders(): void {
 	display: flex;
 	flex-direction: column;
 	gap: 0.3rem;
-	font-size: 0.85rem;
-}
-
-.field span {
-	color: var(--text-h);
-	font-weight: 500;
 }
 
 .field-hint {
 	font-size: 0.8rem;
 	opacity: 0.8;
-}
-
-.field input,
-.field textarea {
-	padding: 0.45rem 0.65rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.9rem;
-}
-
-.field input:disabled {
-	opacity: 0.65;
-}
-
-.field input:focus,
-.field textarea:focus {
-	outline: 2px solid var(--accent);
-	outline-offset: 1px;
-}
-
-.field-error {
-	color: #dc2626;
-	font-size: 0.8rem;
 }
 
 .full-width {
@@ -588,47 +550,5 @@ function handleConfirmClearReminders(): void {
 .status-note {
 	margin: 0;
 	font-size: 0.9rem;
-}
-
-button {
-	display: inline-flex;
-	align-items: center;
-	gap: 0.4rem;
-	padding: 0.45rem 0.85rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
-	font: inherit;
-	font-size: 0.88rem;
-	cursor: pointer;
-}
-
-button:hover:not(:disabled) {
-	border-color: var(--accent-border);
-}
-
-button:disabled {
-	opacity: 0.55;
-	cursor: default;
-}
-
-.btn-primary {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
-	font-weight: 500;
-}
-
-.btn-danger {
-	border-color: #ef4444;
-	background: rgba(239, 68, 68, 0.12);
-	color: #dc2626;
-	font-weight: 500;
-	flex-shrink: 0;
-}
-
-.btn-danger:hover:not(:disabled) {
-	border-color: #dc2626;
-	background: rgba(239, 68, 68, 0.2);
 }
 </style>

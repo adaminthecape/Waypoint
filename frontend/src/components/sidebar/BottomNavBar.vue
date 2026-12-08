@@ -162,7 +162,7 @@ onBeforeUnmount(() => {
 		<UiButton
 			v-if="showMenuButton"
 			variant="secondary"
-			size="md"
+			size="sm"
 			icon="bars"
 			class="menu-btn"
 			aria-label="Open navigation menu"
@@ -188,7 +188,7 @@ onBeforeUnmount(() => {
 				/>
 				<UiButton
 					variant="ghost"
-					size="md"
+					size="sm"
 					:active="crumb.active"
 					class="breadcrumb-btn"
 					:aria-current="crumb.active ? 'page' : undefined"

@@ -134,9 +134,10 @@ function getStageDotStyle(stage: Stage): Record<string, string> | undefined {
 }
 
 .task-action-bar.placeholder {
-	border-color: var(--border);
-	border-style: dashed;
-	background: transparent;
+	border-color: color-mix(in srgb, var(--border) 80%, transparent);
+	background: color-mix(in srgb, var(--code-bg) 55%, transparent);
+	backdrop-filter: blur(8px);
+	-webkit-backdrop-filter: blur(8px);
 }
 
 .placeholder-content {

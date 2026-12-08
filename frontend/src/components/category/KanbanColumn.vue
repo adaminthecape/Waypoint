@@ -159,8 +159,8 @@ onUnmounted(() => {
 
 <style scoped>
 .kanban-column {
-	flex: 1 0 340px;
-	max-width: 400px;
+	flex: 1 0 310px;
+	max-width: 380px;
 	min-height: 0;
 	max-height: 100%;
 	display: flex;

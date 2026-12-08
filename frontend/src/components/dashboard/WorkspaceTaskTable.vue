@@ -23,6 +23,18 @@ function resolveCategoryLabel(categoryId: string): string {
 function resolveTaskTitle(task: InstanceSummary): string {
 	return task.title.trim() || task.id;
 }
+
+const STAGE_DOT_COLORS: Record<string, string> = {
+	pending: '#64748b',
+	active: '#06b6d4',
+	paused: '#f59e0b',
+	completed: '#10b981',
+	archived: '#8b5cf6',
+};
+
+function stageDotColor(stage: string): string {
+	return STAGE_DOT_COLORS[stage.toLowerCase()] ?? 'var(--text)';
+}
 </script>
 
 <template>
@@ -53,12 +65,18 @@ function resolveTaskTitle(task: InstanceSummary): string {
 						<span class="mobile-meta">
 							<span>{{ resolveCategoryLabel(task.category) }}</span>
 							<span aria-hidden="true">·</span>
-							<span class="stage-badge">{{ task.stage }}</span>
+							<span class="stage-badge">
+								<span class="stage-dot" :style="{ backgroundColor: stageDotColor(task.stage) }" aria-hidden="true" />
+								<span>{{ task.stage }}</span>
+							</span>
 						</span>
 					</td>
 					<td class="col-category">{{ resolveCategoryLabel(task.category) }}</td>
 					<td class="col-stage">
-						<span class="stage-badge">{{ task.stage }}</span>
+						<span class="stage-badge">
+							<span class="stage-dot" :style="{ backgroundColor: stageDotColor(task.stage) }" aria-hidden="true" />
+							<span>{{ task.stage }}</span>
+						</span>
 					</td>
 					<td class="col-actions">
 						<UiButton
@@ -80,9 +98,16 @@ function resolveTaskTitle(task: InstanceSummary): string {
 <style scoped>
 .table-wrap {
 	width: 100%;
-	border: 1px solid var(--border);
+	border: 1px solid color-mix(in srgb, var(--border) 85%, rgba(255, 255, 255, 0.14));
 	border-radius: var(--radius-md);
-	background: var(--bg);
+	background: linear-gradient(
+		180deg,
+		color-mix(in srgb, var(--code-bg) 78%, transparent),
+		color-mix(in srgb, var(--bg) 70%, transparent)
+	);
+	backdrop-filter: blur(12px);
+	-webkit-backdrop-filter: blur(12px);
+	box-shadow: var(--card-shadow);
 	overflow: hidden;
 }
 
@@ -159,14 +184,23 @@ function resolveTaskTitle(task: InstanceSummary): string {
 }
 
 .stage-badge {
-	display: inline-block;
-	padding: 0.15rem 0.5rem;
+	display: inline-flex;
+	align-items: center;
+	gap: 0.35rem;
+	padding: 0.15rem 0.55rem;
 	border-radius: var(--radius-pill);
 	border: 1px solid var(--border);
-	background: var(--code-bg);
+	background: color-mix(in srgb, var(--code-bg) 80%, transparent);
 	color: var(--text-h);
 	font-size: 0.78rem;
 	font-weight: 500;
+}
+
+.stage-dot {
+	width: 0.48rem;
+	height: 0.48rem;
+	border-radius: var(--radius-pill);
+	flex-shrink: 0;
 }
 
 .col-actions {

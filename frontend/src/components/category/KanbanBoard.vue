@@ -66,5 +66,24 @@ const instancesByStage = computed(() => {
 	gap: 0.85rem;
 	overflow-x: auto;
 	padding-bottom: 0.5rem;
+	scrollbar-width: thin;
+	scrollbar-color: var(--border) transparent;
+}
+
+.kanban-board::-webkit-scrollbar {
+	height: 6px;
+}
+
+.kanban-board::-webkit-scrollbar-track {
+	background: transparent;
+}
+
+.kanban-board::-webkit-scrollbar-thumb {
+	background: var(--border);
+	border-radius: var(--radius-pill);
+}
+
+.kanban-board::-webkit-scrollbar-thumb:hover {
+	background: var(--accent-border);
 }
 </style>

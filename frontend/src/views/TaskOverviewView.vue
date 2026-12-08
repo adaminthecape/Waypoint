@@ -8,9 +8,11 @@ import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
 import StageTransitionBar from '@/components/task/StageTransitionBar.vue';
 import TaskChecklist from '@/components/task/TaskChecklist.vue';
 import TaskNotes from '@/components/task/TaskNotes.vue';
+import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiTabs, { type UiTabItem } from '@/components/ui/UiTabs.vue';
+import { splitTaskDocument } from '@/utils/taskDocument.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useTaskChatState } from '@/state/taskChatState.js';
 import { useTaskState } from '@/state/taskState.js';
@@ -55,6 +57,9 @@ const {
 
 const activeTab = ref<TaskSectionTab>('document');
 const confirmClearChatOpen = ref(false);
+const showRawMetadata = ref(false);
+
+const parsedDocument = computed(() => splitTaskDocument(task.value?.text ?? ''));
 
 const workspaceId = computed(() => activeTaskTarget.value?.workspaceId ?? '');
 const categoryId = computed(() => activeTaskTarget.value?.categoryId ?? '');
@@ -183,8 +188,18 @@ function formatDate(dateString: string): string {
 
 			<section v-if="activeTab === 'document'" class="task-section-panel" aria-label="Task document">
 				<UiCard padding="md">
-					<p v-if="!task.text.trim()" class="empty-note">This task document is empty.</p>
-					<MarkdownViewer v-else :content="task.text" />
+					<div v-if="parsedDocument.metadataJson" class="doc-meta-toggle-row">
+						<UiButton
+							variant="ghost"
+							size="xs"
+							:icon="showRawMetadata ? 'chevron-down' : 'chevron-right'"
+							:label="showRawMetadata ? 'Hide raw metadata' : 'Show raw metadata'"
+							@click="showRawMetadata = !showRawMetadata"
+						/>
+					</div>
+					<pre v-if="showRawMetadata && parsedDocument.metadataJson" class="raw-metadata-block"><code>{{ parsedDocument.metadataJson }}</code></pre>
+					<p v-if="!parsedDocument.body.trim()" class="empty-note">This task document is empty.</p>
+					<MarkdownViewer v-else :content="parsedDocument.body" />
 				</UiCard>
 			</section>
 
@@ -339,6 +354,25 @@ function formatDate(dateString: string): string {
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-md);
+}
+
+.doc-meta-toggle-row {
+	display: flex;
+	justify-content: flex-end;
+	margin-bottom: var(--space-xs);
+}
+
+.raw-metadata-block {
+	margin: 0 0 var(--space-md);
+	padding: var(--space-sm) var(--space-md);
+	border: 1px solid var(--border);
+	border-radius: var(--radius-md);
+	background: color-mix(in srgb, var(--bg) 75%, transparent);
+	font-family: var(--mono);
+	font-size: 0.8rem;
+	line-height: 1.45;
+	overflow-x: auto;
+	color: var(--text-h);
 }
 
 .chat-section-panel,

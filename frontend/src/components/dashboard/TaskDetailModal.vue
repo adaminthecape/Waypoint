@@ -1,12 +1,14 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiModal from '@/components/ui/UiModal.vue';
+import { splitTaskDocument } from '@/utils/taskDocument.js';
 
-withDefaults(
+const props = withDefaults(
 	defineProps<{
 		open: boolean;
 		task: InstanceSummary | null;
@@ -27,6 +29,8 @@ const emit = defineEmits<{
 	close: [];
 	openOverview: [task: InstanceSummary];
 }>();
+
+const documentBody = computed(() => splitTaskDocument(props.documentText).body);
 </script>
 
 <template>
@@ -47,7 +51,7 @@ const emit = defineEmits<{
 			<p v-if="loading" class="status-note">Loading task document...</p>
 			<MarkdownViewer
 				v-else-if="!error"
-				:content="documentText"
+				:content="documentBody"
 				empty-text="This task document is empty."
 			/>
 		</template>
