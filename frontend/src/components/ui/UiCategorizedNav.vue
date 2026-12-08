@@ -89,7 +89,7 @@ function clearSearch(): void {
 					v-for="category in categories"
 					:key="category.id"
 					variant="ghost"
-					block
+					align="start"
 					:active="!isSearching && category.id === modelValue"
 					class="category-item"
 					:class="{
@@ -271,6 +271,11 @@ function clearSearch(): void {
 	opacity: 0.5;
 }
 
+.category-item :deep(.ui-btn-label) {
+	width: 100%;
+	justify-content: space-between;
+}
+
 .category-item-main {
 	display: inline-flex;
 	align-items: center;
@@ -440,7 +445,7 @@ function clearSearch(): void {
 		color: var(--text-h);
 	}
 
-	.category-item.active {
+	.category-item.is-active {
 		background: transparent;
 		border-color: transparent;
 		border-bottom-color: var(--accent);
