@@ -1,5 +1,4 @@
 import { computed, ref, readonly } from 'vue';
-import { isCloudWorkspace } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { StageAgent } from '@core/llm/agent-document.js';
 import type { CategoryAgentEntry } from '@core/service/pipeline-service.js';
