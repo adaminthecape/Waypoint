@@ -1,11 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import type { DiscoveredDevice } from '@tauri/lan-transfer/client.js';
 import type { ConflictStrategy } from '@core/lan-transfer/index.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import { useAppState } from '@/state/appState.js';
-import { useLanTransferState } from '@/state/lanTransferState.js';
+import { useLanTransferState, type DiscoveredDevice } from '@/state/lanTransferState.js';
 
 const emit = defineEmits<{
 	back: [];

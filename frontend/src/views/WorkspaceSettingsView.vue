@@ -1,25 +1,24 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import { isCloudWorkspace } from '@core/config/app-config.js';
 import type { WorkspaceConfig } from '@core/config/app-config.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import WorkspaceSettings from '@/components/settings/WorkspaceSettings.vue';
 import { useAppState } from '@/state/appState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useSidebarState } from '@/state/sidebarState.js';
-import { openWorkspaceFolder } from '@tauri/platform.js';
+import { useWorkspaceState } from '@/state/workspaceState.js';
 
 const emit = defineEmits<{
 	back: [];
 }>();
 
 const { state: appState, initializeAppState, updateWorkspace, selectWorkspace } = useAppState();
+const { openWorkspaceFolder } = useWorkspaceState();
 const { settingsWorkspaceId, openCategorySettings } = useNavigationState();
 const sidebar = useSidebarState();
 
 const saving = ref(false);
 const saved = ref(false);
-const folderError = ref<string | null>(null);
 
 const targetWorkspaceId = computed(
 	() => settingsWorkspaceId.value ?? appState.activeWorkspaceId ?? '',
@@ -59,7 +58,6 @@ onMounted(() => {
 
 watch(targetWorkspaceId, (wid) => {
 	saved.value = false;
-	folderError.value = null;
 	if (wid) {
 		void sidebar.loadWorkspaceCategories(wid);
 	}
@@ -71,7 +69,6 @@ async function handleSave(payload: WorkspaceConfig): Promise<void> {
 	}
 	saving.value = true;
 	saved.value = false;
-	folderError.value = null;
 	try {
 		const ok = await updateWorkspace(targetWorkspaceId.value, payload);
 		if (ok) {
@@ -90,15 +87,10 @@ async function handleSelect(): Promise<void> {
 }
 
 async function handleOpenFolder(): Promise<void> {
-	if (!targetWorkspace.value || isCloudWorkspace(targetWorkspace.value)) {
+	if (!targetWorkspaceId.value) {
 		return;
 	}
-	folderError.value = null;
-	try {
-		await openWorkspaceFolder(targetWorkspace.value.path);
-	} catch (err) {
-		folderError.value = err instanceof Error ? err.message : String(err);
-	}
+	await openWorkspaceFolder(targetWorkspaceId.value);
 }
 
 function handleConfigureCategory(categoryId: string): void {
@@ -111,7 +103,7 @@ function handleConfigureCategory(categoryId: string): void {
 
 <template>
 	<main class="settings-view">
-		<ErrorBanner :message="folderError ?? appState.error" />
+		<ErrorBanner :message="appState.error" />
 
 		<WorkspaceSettings
 			:workspace-id="targetWorkspaceId"

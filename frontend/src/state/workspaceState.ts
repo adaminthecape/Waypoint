@@ -7,6 +7,7 @@ import {
 	type WorkspaceConfig,
 } from '@core/config/app-config.js';
 import { deleteSecret, setSecret } from '@tauri/env/env.js';
+import { openWorkspaceFolder as openFolderInPlatformExplorer } from '@tauri/platform.js';
 import { getPipelineService, getTauriApp } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
@@ -277,6 +278,26 @@ export async function removeWorkspace(wid: string): Promise<boolean> {
 	return saved;
 }
 
+/** Opens a local workspace's folder in the platform's File Explorer. */
+export async function openWorkspaceFolder(wid: string): Promise<boolean> {
+	const { settings } = useSettingsState();
+	const ws = settings.value?.workspaces?.[wid];
+	if (!ws) {
+		runner.setError(`Workspace "${wid}" not found.`);
+		return false;
+	}
+	if (ws.type === 'cloud') {
+		runner.setError('Cloud workspaces do not have a local folder.');
+		return false;
+	}
+	const wsPath = ws.path;
+	const ok = await runner.run(async () => {
+		await openFolderInPlatformExplorer(wsPath);
+		return true;
+	});
+	return ok ?? false;
+}
+
 /** Exposes reactive workspace selection state and management actions. */
 export function useWorkspaceState() {
 	const { settings } = useSettingsState();
@@ -298,5 +319,6 @@ export function useWorkspaceState() {
 		addWorkspace,
 		updateWorkspace,
 		removeWorkspace,
+		openWorkspaceFolder,
 	};
 }

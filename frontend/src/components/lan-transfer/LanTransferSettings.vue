@@ -1,12 +1,18 @@
 <script setup lang="ts">
 import AppIcon from '@/components/common/AppIcon.vue';
-import { useLanTransferState } from '@/state/lanTransferState.js';
 
-const { enabled, error, toggleEnabled } = useLanTransferState();
+defineProps<{
+	enabled: boolean;
+	error: string | null;
+}>();
 
-async function handleToggle(event: Event): Promise<void> {
+const emit = defineEmits<{
+	toggle: [enabled: boolean];
+}>();
+
+function handleToggle(event: Event): void {
 	const target = event.target as HTMLInputElement;
-	await toggleEnabled(target.checked);
+	emit('toggle', target.checked);
 }
 </script>
 

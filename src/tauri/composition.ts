@@ -9,8 +9,6 @@ import type { PipelineService } from '../core/service/pipeline-service.js';
 import { EnvCredentialStore } from './env/env.js';
 // import { createSpeech, type SpeechEngine } from '../node/speech/index.js';
 import { TauriFileSystem } from './fs/file-system.js';
-import { App } from '../core/domain/AppService.js';
-import { AppDataManager } from '../core/files/AppDataManager.js';
 import { TauriSettingsStore } from './fs/settings.js';
 import { TauriFolderInspector } from './fs/folders.js';
 import { TauriLlmClient } from './llm/client.js';
@@ -18,7 +16,6 @@ import { TauriSttClient } from './speech/client.js';
 import { appDataDir } from '@tauri-apps/api/path';
 
 export interface TauriApp {
-	app: App;
 	service: PipelineService;
 	cloud: CloudConnectionManager;
 	speech: undefined;
@@ -55,9 +52,6 @@ export async function createTauriApp(): Promise<TauriApp> {
 			stt: new TauriSttClient(),
 		}),
 	);
-	const adm = new AppDataManager(dal);
-	const app = new App(adm);
-
 	// Connect any configured cloud workspaces in the background without blocking startup
 	const currentConfig = await config.get();
 	for (const [id, ws] of Object.entries(currentConfig.workspaces)) {
@@ -67,7 +61,6 @@ export async function createTauriApp(): Promise<TauriApp> {
 	}
 
 	return {
-		app,
 		service,
 		cloud,
 		speech: undefined,

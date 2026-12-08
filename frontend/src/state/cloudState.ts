@@ -4,8 +4,20 @@ import type {
 	CloudDalChangeEvent,
 } from '@core/cloud/CloudConnectionManager.js';
 import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
-import { getTauriApp } from '@/services/tauriApp.js';
+import { CachedPipelineService } from '@core/service/cached-pipeline-service.js';
+import { getPipelineService, getTauriApp } from '@/services/tauriApp.js';
 import { useSettingsState } from '@/state/settingsState.js';
+
+async function clearWorkspaceCache(wid: string): Promise<void> {
+	try {
+		const service = await getPipelineService();
+		if (service instanceof CachedPipelineService) {
+			service.clearCache(wid);
+		}
+	} catch {
+		// Ignore if service is not yet initialized.
+	}
+}
 
 const cloudStates = reactive<Record<string, CloudConnectionState>>({});
 let listenersInitialized = false;
@@ -39,11 +51,10 @@ export async function initCloudListeners(
 		});
 
 		unsubscribeChanges?.();
-		if (onRemoteChange) {
-			unsubscribeChanges = cloud.onDalChanged((event) => {
-				onRemoteChange(event);
-			});
-		}
+		unsubscribeChanges = cloud.onDalChanged((event) => {
+			void clearWorkspaceCache(event.workspaceId);
+			onRemoteChange?.(event);
+		});
 	} catch {
 		listenersInitialized = false;
 	}
@@ -62,6 +73,7 @@ export async function reconnectCloudWorkspace(wid: string): Promise<boolean> {
 		const { cloud } = await getTauriApp();
 		cloudStates[wid] = { status: 'connecting', lastSync: cloudStates[wid]?.lastSync ?? null };
 		await cloud.connect(wid, ws);
+		await clearWorkspaceCache(wid);
 		cloudStates[wid] = cloud.getState(wid);
 		return true;
 	} catch (err) {

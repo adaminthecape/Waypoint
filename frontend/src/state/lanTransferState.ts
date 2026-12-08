@@ -18,6 +18,8 @@ import {
 	type WaitingInfo,
 } from '@tauri/lan-transfer/client.js';
 import { getPipelineService } from '@/services/tauriApp.js';
+
+export type { DiscoveredDevice };
 import { loadAppSettings, saveAppSettings, useSettingsState } from '@/state/settingsState.js';
 import { refreshCategories } from '@/state/categoryState.js';
 import { loadDashboard } from '@/state/dashboardState.js';

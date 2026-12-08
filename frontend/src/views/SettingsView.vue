@@ -25,6 +25,7 @@ import {
 } from '@/state/appState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useSttState } from '@/state/sttState.js';
+import { useLanTransferState } from '@/state/lanTransferState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
 
@@ -49,6 +50,11 @@ const {
 } = useAppState();
 
 const { openWorkspaceSettings, navigateTo } = useNavigationState();
+const {
+	enabled: lanTransferEnabled,
+	error: lanTransferError,
+	toggleEnabled: toggleLanTransfer,
+} = useLanTransferState();
 const { cloudStates, reconnectCloudWorkspace, testCloudConnection } = useCloudState();
 const testingCloud = ref(false);
 const cloudTestResult = ref<CloudTestStatus | null>(null);
@@ -255,7 +261,12 @@ function handleToggleSttRecord(): void {
 				@toggle-test-record="handleToggleSttRecord"
 			/>
 
-			<LanTransferSettingsSection v-else-if="activeCategory === 'lan-transfer'" />
+			<LanTransferSettingsSection
+				v-else-if="activeCategory === 'lan-transfer'"
+				:enabled="lanTransferEnabled"
+				:error="lanTransferError"
+				@toggle="toggleLanTransfer"
+			/>
 
 			<ThemeSettingsSection
 				v-else-if="activeCategory === 'theme'"
