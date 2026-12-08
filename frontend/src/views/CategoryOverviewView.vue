@@ -1,9 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Stage } from '@core/pipeline/utils.js';
-import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
-import UiButton from '@/components/ui/UiButton.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
 import KanbanBoard from '@/components/category/KanbanBoard.vue';
@@ -38,10 +36,8 @@ const {
 	transitionFocusedTask,
 	createTask,
 	clearCreateTaskError,
-	deleteFocusedTask,
 } = useCategoryOverviewState();
 
-const confirmDeleteOpen = ref(false);
 const addTaskOpen = ref(false);
 
 const workspaceId = computed(() => activeCategoryTarget.value?.workspaceId ?? '');
@@ -60,7 +56,6 @@ function handleKeydown(event: KeyboardEvent): void {
 	if (
 		event.key === 'Escape' &&
 		focusedTaskId.value &&
-		!confirmDeleteOpen.value &&
 		!addTaskOpen.value
 	) {
 		focusTask(null);
@@ -132,18 +127,6 @@ function handleTransitionTask(targetStage: Stage): void {
 	void transitionFocusedTask(targetStage);
 }
 
-function handleRequestDelete(): void {
-	if (!focusedTask.value) {
-		return;
-	}
-	confirmDeleteOpen.value = true;
-}
-
-async function handleConfirmDelete(): Promise<void> {
-	confirmDeleteOpen.value = false;
-	await deleteFocusedTask();
-}
-
 function openAddTaskDialog(): void {
 	clearCreateTaskError();
 	addTaskOpen.value = true;
@@ -169,10 +152,9 @@ async function handleCreateTask(payload: {
 </script>
 
 <template>
-	<main class="overview-page">
+	<main class="overview-page" @click="handleClearFocus">
 		<UiPageHeader
 			:title="metadata?.title ?? categoryId"
-			:code-badge="`${workspaceId} / ${categoryId}`"
 			:actions="headerActions"
 		/>
 
@@ -188,8 +170,6 @@ async function handleCreateTask(payload: {
 				:busy="actionBusy"
 				@open="handleOpenTask"
 				@transition="handleTransitionTask"
-				@delete="handleRequestDelete"
-				@clear-focus="handleClearFocus"
 			/>
 
 			<KanbanBoard
@@ -205,16 +185,6 @@ async function handleCreateTask(payload: {
 			/>
 		</template>
 
-		<ConfirmDialog
-			:open="confirmDeleteOpen"
-			title="Delete task"
-			:message="`Delete &quot;${focusedTask?.title || focusedTask?.id || ''}&quot;? This cannot be undone.`"
-			confirm-label="Delete"
-			:destructive="true"
-			:loading="actionBusy"
-			@confirm="handleConfirmDelete"
-			@cancel="confirmDeleteOpen = false"
-		/>
 		<AddTaskDialog
 			:open="addTaskOpen"
 			:initial-stage="stages[0]"

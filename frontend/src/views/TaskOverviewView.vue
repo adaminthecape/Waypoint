@@ -5,6 +5,7 @@ import ChatPanel from '@/components/chat/ChatPanel.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
+import DeleteTaskDialog from '@/components/task/DeleteTaskDialog.vue';
 import StageTransitionBar from '@/components/task/StageTransitionBar.vue';
 import TaskChecklist from '@/components/task/TaskChecklist.vue';
 import TaskNotes from '@/components/task/TaskNotes.vue';
@@ -33,6 +34,7 @@ const {
 	transitioning,
 	checklistBusy,
 	notesBusy,
+	deleting,
 	loadTask,
 	clearTask,
 	transitionTask,
@@ -42,6 +44,7 @@ const {
 	resetChecklist,
 	addNote,
 	updateNote,
+	deleteTask,
 } = useTaskState();
 const {
 	messages: chatMessages,
@@ -57,6 +60,7 @@ const {
 
 const activeTab = ref<TaskSectionTab>('document');
 const confirmClearChatOpen = ref(false);
+const confirmDeleteOpen = ref(false);
 const showRawMetadata = ref(false);
 
 const parsedDocument = computed(() => splitTaskDocument(task.value?.text ?? ''));
@@ -146,6 +150,14 @@ async function handleConfirmClearChat(): Promise<void> {
 	confirmClearChatOpen.value = false;
 	await clearChatHistory();
 }
+
+async function handleConfirmDelete(): Promise<void> {
+	const deleted = await deleteTask();
+	if (deleted) {
+		confirmDeleteOpen.value = false;
+		handleBack();
+	}
+}
 </script>
 
 <template>
@@ -226,6 +238,23 @@ async function handleConfirmClearChat(): Promise<void> {
 						@update="handleUpdateNote"
 					/>
 				</UiCard>
+
+				<UiCard padding="sm" class="danger-zone-card">
+					<div class="danger-zone-row">
+						<div class="danger-zone-copy">
+							<span class="section-label">Delete task</span>
+							<span class="danger-zone-hint">Permanently remove this task and its history.</span>
+						</div>
+						<UiButton
+							variant="danger"
+							size="sm"
+							icon="trash"
+							label="Delete"
+							:disabled="deleting"
+							@click="confirmDeleteOpen = true"
+						/>
+					</div>
+				</UiCard>
 			</section>
 
 			<section v-else-if="activeTab === 'chat'" class="task-section-panel chat-section-panel" aria-label="Task AI chat">
@@ -256,6 +285,14 @@ async function handleConfirmClearChat(): Promise<void> {
 			:loading="chatClearing"
 			@confirm="handleConfirmClearChat"
 			@cancel="confirmClearChatOpen = false"
+		/>
+
+		<DeleteTaskDialog
+			:open="confirmDeleteOpen"
+			:task-title="task?.title || task?.id || taskId"
+			:loading="deleting"
+			@confirm="handleConfirmDelete"
+			@cancel="confirmDeleteOpen = false"
 		/>
 	</main>
 </template>
@@ -384,6 +421,27 @@ async function handleConfirmClearChat(): Promise<void> {
 	font-weight: 600;
 	text-transform: uppercase;
 	letter-spacing: 0.05em;
+	color: var(--text);
+	opacity: 0.78;
+}
+
+.danger-zone-row {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+	padding: 0 var(--space-xs);
+}
+
+.danger-zone-copy {
+	display: flex;
+	flex-direction: column;
+	gap: 0.15rem;
+}
+
+.danger-zone-hint {
+	font-size: 0.82rem;
 	color: var(--text);
 	opacity: 0.78;
 }

@@ -4,6 +4,7 @@ import type { ChecklistAction, InstanceDetail, PipelineService } from '@core/ser
 import { resolveAllowedTransitions, resolveCategoryStages, type Stage } from '@core/pipeline/utils.js';
 import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner, toErrorMessage } from '@/state/asyncState.js';
+import { loadCategoryInstances } from '@/state/sidebarState.js';
 
 export interface LoadedTask {
 	workspaceId: string;
@@ -24,6 +25,7 @@ const task = ref<LoadedTask | null>(null);
 const transitioning = ref(false);
 const checklistBusy = ref(false);
 const notesBusy = ref(false);
+const deleting = ref(false);
 const actionError = ref<string | null>(null);
 const runner = createAsyncRunner();
 
@@ -254,6 +256,33 @@ export function updateNote(noteId: number, noteText: string): Promise<boolean> {
 	});
 }
 
+/** Deletes the active task instance from its category stage and clears local task state. */
+export async function deleteTask(): Promise<boolean> {
+	const current = task.value;
+	if (!current || deleting.value) {
+		return false;
+	}
+	deleting.value = true;
+	actionError.value = null;
+	try {
+		const service = await getPipelineService();
+		await service.removeInstance({
+			workspaceId: current.workspaceId,
+			category: current.categoryId,
+			stage: current.stage,
+			id: current.id,
+		});
+		task.value = null;
+		void loadCategoryInstances(current.workspaceId, current.categoryId);
+		return true;
+	} catch (err) {
+		actionError.value = toErrorMessage(err);
+		return false;
+	} finally {
+		deleting.value = false;
+	}
+}
+
 /** Exposes reactive task document state, stage transitions, and checklist actions. */
 export function useTaskState() {
 	return {
@@ -264,6 +293,7 @@ export function useTaskState() {
 		transitioning: readonly(transitioning),
 		checklistBusy: readonly(checklistBusy),
 		notesBusy: readonly(notesBusy),
+		deleting: readonly(deleting),
 		loadTask,
 		clearTask,
 		transitionTask,
@@ -273,5 +303,6 @@ export function useTaskState() {
 		resetChecklist,
 		addNote,
 		updateNote,
+		deleteTask,
 	};
 }

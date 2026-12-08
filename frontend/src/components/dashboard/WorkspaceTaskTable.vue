@@ -83,7 +83,7 @@ function stageDotColor(stage: string): string {
 							variant="ghost"
 							size="xs"
 							icon="task"
-							tooltip="View markdown document"
+							tooltip="View"
 							aria-label="View markdown document"
 							class="btn-preview"
 							@click.stop="emit('select', task)"
