@@ -113,7 +113,7 @@ Waypoint isn't only a desktop app — you can meet it in several forms:
 
 | Form | Who it's for |
 | --- | --- |
-| 🖥️ **Desktop app** (Windows/macOS, graphical) | Most people — a visual dashboard for your workspaces, categories, and items |
+| 🖥️ **Desktop & mobile app** (Windows/macOS/Android, graphical) | Most people — a visual dashboard for your workspaces, categories, and items, with optional cloud workspace sync |
 | ⌨️ **Terminal interface** | Typists and CLI fans — everything happens in text-based screens |
 | 📟 **Simple command-line tool** | Quick, scripted actions like creating or moving items |
 
@@ -135,7 +135,7 @@ Everything is saved as **plain text files** in a folder you choose. That means:
 - 🤖 **Suggestions, not orders** — double-check important details before acting on advice
 - ⏰ **Reminders are stored, not pushed** — you'll see them in the app, nothing pings you
 - 📄 **Text only for now** — items hold written text, no attached files
-- 🚫 **No deletion yet** — there's currently no way to remove an item from the app
+- 🗑️ **Delete with confirmation** — items can be removed from their task overview page when you no longer need them
 - 🧩 **Some features are still being built** — the app is early-stage and evolving
 - 🔑 **You control your data** — all your work stays in your chosen folder, and you decide which AI models can access it and when, giving you full ownership and privacy over your information. This app does **NOT** log or transmit your data externally, for any reason, except for when you explicitly configure it to do so with a chosen AI model or service.
 
@@ -149,7 +149,7 @@ A few capabilities sit outside the core organizer:
 
 - 🎤 **Voice input** — speak your notes instead of typing them
 - 🔊 **Spoken output** — have the app read results back to you
-- 📤 **Transfer bundles** — move a package of your data between machines
+- ☁️ **Cloud workspace server** — host a workspace remotely and connect from desktop or Android
 
 ---
 

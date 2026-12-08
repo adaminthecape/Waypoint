@@ -8,17 +8,31 @@ This document defines the rules for building Vue components, composables, and ty
 
 ```text
 frontend/src/
-├── App.vue                    # Root shell: wires navigation and top-level views
+├── App.vue                    # Root shell: initializes app/theme state, sidebar, breadcrumbs, and active view
 ├── main.ts                    # App entry point and Tauri service provider setup
-├── style.css                  # Central CSS variables and base typography/theme tokens
+├── style.css                  # Central CSS custom properties, Tailwind @theme inline mappings, and base styles
 ├── components/
-│   ├── common/                # Reusable, domain-agnostic dumb components (AppHeader, SectionCard, ErrorBanner)
-│   ├── dashboard/             # Dumb display components specific to the dashboard
-│   └── settings/              # Dumb display components specific to app settings & workspaces
+│   ├── ui/                    # Standardized UI primitives (UiButton, UiCard, UiPageHeader, UiTabs, UiCategorizedNav, UiModal, etc.)
+│   ├── common/                # Shared domain-agnostic components (AppIcon, ConfirmDialog, ErrorBanner, MarkdownViewer, SectionCard, etc.)
+│   ├── sidebar/               # Responsive sidebar, bottom nav bar, breadcrumbs, and AI picker
+│   ├── dashboard/             # Presentational components for the workspace dashboard
+│   ├── category/              # Category Kanban board, columns, cards, task creation dialog, and action bar
+│   ├── task/                  # Task overview components (notes, checklist, stage transition bar, delete dialog)
+│   ├── chat/                  # Task AI chat panel, message list, and composer
+│   ├── ai-queue/              # AI job queue table
+│   ├── speech/                # Voice dictation input component
+│   ├── theme/                 # Theme preset picker, color editor, and style editor
+│   └── settings/              # App, workspace, and category settings UI, appSettingsRegistry.ts, and sections/
 ├── services/
-│   └── tauriApp.ts            # Wrapper around @tauri/composition.js (getCoreApp, provideTauriApp, useTauriApp)
+│   ├── tauriApp.ts            # Singleton TauriApp wrapper (getTauriApp, getPipelineService, getCloudService, provideTauriApp, useTauriApp)
+│   ├── theme.ts               # Live application of ThemeConfig tokens to :root CSS custom properties
+│   ├── icons.ts               # Named icon registry consumed by AppIcon.vue
+│   ├── platform.ts            # Platform capability checks (e.g., local folder actions)
+│   ├── audioRecorder.ts       # Audio capture for voice dictation
+│   └── nativeStt.ts           # Native speech-to-text integration
 ├── state/                     # Modular state composables and facades
-├── types/                     # UI-only view-model types
+├── types/                     # UI-only view-model types (dashboard.ts)
+├── utils/                     # Pure frontend utilities (taskDocument.ts)
 └── views/                     # Container views (state orchestrators)
 ```
 
@@ -26,17 +40,23 @@ frontend/src/
 
 ## 1. Component Rules
 
+### Standardized UI Primitives (`src/components/ui/` & `AppIcon.vue`)
+- **Use `Ui*` primitives**: Use `UiButton`, `UiCard`, `UiPageHeader`, `UiTabs`, `UiCategorizedNav`, `UiModal`, `UiInput`, `UiSelect`, `UiTextarea`, `UiBadge`, `UiBanner`, `UiHeading`, and `UiTooltip` instead of raw `<button>`, `<input>`, `<select>`, `<textarea>`, or custom modal overlays in feature views.
+- **Unified page headers**: Views and top-level settings pages use `UiPageHeader.vue`, declaring header buttons as `PageHeaderAction[]` data.
+- **Centralized icons**: Render all icons via `AppIcon.vue` using named keys from `src/services/icons.ts` rather than inline SVGs or raw FontAwesome imports.
+- **Categorized navigation & search**: Large multi-section views (such as `SettingsView.vue`) follow the four-part pattern: a `*Registry.ts` module defining `CategorizedNavItem[]` and `CategorizedSearchItem[]`, presentational `sections/*Section.vue` components, `UiCategorizedNav.vue`, and an orchestrating view.
+
 ### Dumb Display Components (`src/components/**`)
 - **Purely presentational**: Receive data via `defineProps` and communicate user actions via `defineEmits`.
 - **No direct state or service access**: Never import from `@/state/*`, `@/services/*`, or `@core/domain/*` inside a dumb component. Only type imports (e.g., `import type { WorkspaceConfig } from '@core/config/app-config.js'`) are allowed.
-- **Single purpose & reusable**: Extract repeated layout or UI patterns into `src/components/common/` (for example, `SectionCard.vue` and `ErrorBanner.vue`) rather than duplicating markup and styles across components.
-- **Local form state only**: Ephemeral UI state such as form field bindings (`AddWorkspaceForm.vue`) belongs in the component; persisted domain state belongs in `src/state/`.
+- **Single purpose & reusable**: Extract repeated layout or UI patterns into `src/components/ui/` or `src/components/common/` rather than duplicating markup and styles across components.
+- **Local form state only**: Ephemeral UI state such as form field bindings belongs in the component; persisted domain state belongs in `src/state/`.
 - **Script setup & TypeScript**: Use `<script setup lang="ts">` with typed `defineProps<{ ... }>()` and `defineEmits<{ ... }>()`.
 
 ### Container Views (`src/views/**`) & `App.vue`
-- **Orchestration only**: Views connect composables from `src/state/` to dumb display components, passing props down and handling emitted events.
+- **Orchestration only**: Views (`DashboardView`, `CategoryOverviewView`, `TaskOverviewView`, `AiQueueView`, `SettingsView`, `WorkspaceSettingsView`, `CategorySettingsView`) connect composables from `src/state/` to dumb display components, passing props down and handling emitted events.
 - **Minimal markup & styling**: Keep layout wrappers and view-level grids in views; delegate item rendering, forms, banners, and cards to dumb components.
-- **Explicit lifecycle loading**: Trigger initial data loads in `onMounted` via composable actions (e.g., `loadDashboard()`, `loadAppSettings()`).
+- **Explicit lifecycle loading**: Trigger initial data loads in `onMounted` (or target watchers) via composable actions (e.g., `loadDashboard()`, `loadAppSettings()`).
 
 ---
 
@@ -45,15 +65,25 @@ frontend/src/
 - **One concern per module**: Keep each composable small and focused on a single domain slice:
   - `asyncState.ts`: Shared `createAsyncRunner()` and `toErrorMessage()` for `loading` and `error` tracking.
   - `settingsState.ts`: App-level `AppConfig` loading, initialization state, and saving.
-  - `workspaceState.ts`: Active workspace selection, addition, and removal.
+  - `workspaceState.ts`: Active workspace selection, addition, updating, and removal.
   - `categoryState.ts`: Category listing and creation for the active workspace.
-  - `navigationState.ts`: Top-level view switching (`'dashboard' | 'settings'`).
-  - `appState.ts`: Thin facade composing `settingsState`, `workspaceState`, and `categoryState` for views.
-  - `dashboardState.ts`: Dashboard-specific derived counts and UI state (`expandedCategoryIds`, `forgotten`, `recentlyDone`).
+  - `integrationState.ts`: AI integration configuration, secrets, and model selection.
+  - `appState.ts`: Thin facade composing `settingsState`, `workspaceState`, `categoryState`, and `integrationState` for views.
+  - `navigationState.ts`: View switching (`'dashboard' | 'category-overview' | 'task-overview' | 'settings' | 'workspace-settings' | 'category-settings' | 'ai-queue'`) and stage-aware navigation targets (`CategoryTarget`, `TaskTarget`).
+  - `sidebarState.ts`: Sidebar open/collapsed state and workspace/category tree state.
+  - `dashboardState.ts`: Batched dashboard data loading, derived counts, and UI state.
+  - `categoryOverviewState.ts`: Batched category overview/Kanban board loading and stage moves.
+  - `categorySettingsState.ts`: Category data, template, and per-stage agent editing.
+  - `taskState.ts`: Stage-aware task loading, document updates, stage transitions, and task deletion (`deleteTask`).
+  - `taskChatState.ts` & `chatState.ts`: Per-task AI chat history, messaging, and streaming/submission state.
+  - `aiQueueState.ts`: AI job queue inspection and status updates.
+  - `cloudState.ts`: Cloud workspace connection testing and management.
+  - `themeState.ts`: Theme customization and saved custom theme presets.
+  - `sttState.ts`: Speech-to-text / voice dictation state.
 - **No duplicated async boilerplate**: Always use `createAsyncRunner()` from `@/state/asyncState.js` instead of writing inline `try / catch / finally` loading and error blocks.
 - **Compose instead of duplicating**: Higher-level composables (such as `appState.ts` and `dashboardState.ts`) compose lower-level composables rather than re-implementing storage or selection logic.
 - **Readonly state exports**: Expose state via `readonly(...)` or `computed(...)` from `use*State()` functions; mutations happen only inside named action functions in the same module.
-- **Service boundary**: All backend calls go through `@/services/tauriApp.ts` (`getCoreApp()`), never directly to `@tauri-apps/*` or filesystem APIs from components or state modules.
+- **Service boundary**: All backend calls go through `@/services/tauriApp.ts` (`getTauriApp()`, `getPipelineService()`, `getCloudService()`), never directly to `@tauri-apps/*` or filesystem APIs from components or state modules.
 
 ---
 
@@ -67,6 +97,10 @@ frontend/src/
 
 ## 4. Styling Rules
 
-- **Use central theme tokens**: Reference the CSS custom properties defined in `src/style.css` (`--bg`, `--text`, `--text-h`, `--border`, `--code-bg`, `--accent`, `--accent-bg`, `--accent-border`, `--sans`, `--heading`, `--mono`) rather than hardcoding colors or fonts.
+- **Use central theme tokens**: Reference the CSS custom properties defined in `src/style.css` (mapped into Tailwind `@theme inline` and updated live by `src/services/theme.ts`) rather than hardcoding colors, fonts, radii, or spacing:
+  - **Colours**: `--bg`, `--code-bg` (surface), `--text`, `--text-h` (heading), `--border`, `--accent`, `--accent-bg`, `--accent-border`.
+  - **Radii**: `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-pill`.
+  - **Spacing**: `--pad`, `--space-xs`, `--space-sm`, `--space-md`, `--space-lg`, `--space-xl`.
+  - **Typography**: `--sans`, `--heading`, `--mono`, `--font-size-base`.
 - **Scoped component styles**: Keep component styles `<style scoped>` so styles never leak across components.
-- **Shared visual patterns become shared components**: If two components share the same visual container or banner styling, extract a common component (like `SectionCard.vue` or `ErrorBanner.vue`) instead of copying CSS.
+- **Shared visual patterns become shared components**: If two components share the same visual container, header, or banner styling, extract or reuse a `Ui*` / `common/` component rather than copying CSS.
