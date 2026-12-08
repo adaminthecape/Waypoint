@@ -187,50 +187,30 @@ function handleSave(): void {
 
 .presets-grid {
 	display: grid;
-	grid-template-columns: repeat(auto-fill, minmax(min(210px, 100%), 1fr));
+	grid-template-columns: repeat(auto-fill, minmax(min(220px, 100%), 1fr));
 	gap: var(--space-sm);
 }
 
 .saved-preset-wrap {
 	position: relative;
 	display: flex;
+	min-width: 0;
 }
 
 .preset-card {
+	width: 100%;
+	min-width: 0;
+	padding: var(--space-md);
+	text-align: left;
+}
+
+.preset-card :deep(.ui-btn-label) {
 	display: flex;
 	flex-direction: column;
+	align-items: stretch;
 	gap: var(--space-sm);
 	width: 100%;
-	padding: var(--space-md);
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--bg);
-	text-align: left;
-	font-family: var(--sans);
-	cursor: pointer;
-	transition:
-		border-color 0.15s ease,
-		background-color 0.15s ease;
-}
-
-.preset-card:hover:not(:disabled) {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
-}
-
-.preset-card:focus-visible {
-	outline: 2px solid var(--accent);
-	outline-offset: 2px;
-}
-
-.preset-card:disabled {
-	opacity: 0.6;
-	cursor: default;
-}
-
-.preset-card.active {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
+	min-width: 0;
 }
 
 .preset-card-top {
