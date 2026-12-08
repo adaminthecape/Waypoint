@@ -261,22 +261,30 @@ function clearSearch(): void {
 }
 
 .search-result-card {
+	width: 100%;
+	height: auto;
+	padding: var(--space-md);
+	border: 1px solid color-mix(in srgb, var(--border) 85%, rgba(255, 255, 255, 0.14));
+	border-top: 3px solid var(--border);
+	border-radius: var(--radius-md);
+	background: color-mix(in srgb, var(--code-bg) 75%, transparent);
+	color: var(--text);
+	font-family: var(--sans);
+	text-align: left;
+	box-shadow: var(--card-shadow);
+	cursor: pointer;
+	transition:
+		border-color 0.15s ease,
+		background-color 0.15s ease;
+}
+
+.search-result-card :deep(.ui-btn-label) {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-md);
 	width: 100%;
-	padding: var(--space-md);
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	background: var(--bg);
-	color: var(--text);
-	font-family: var(--sans);
-	text-align: left;
-	cursor: pointer;
-	transition:
-		border-color 0.15s ease,
-		background-color 0.15s ease;
+	min-width: 0;
 }
 
 .search-result-card:hover {
@@ -331,9 +339,14 @@ function clearSearch(): void {
 		width: 100%;
 	}
 
-	.search-result-card {
+	.search-result-card :deep(.ui-btn-label) {
 		flex-direction: column;
 		align-items: flex-start;
+		gap: var(--space-sm);
+	}
+
+	.search-result-text {
+		width: 100%;
 	}
 
 	.search-result-meta {
