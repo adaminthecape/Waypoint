@@ -4,6 +4,7 @@ import { CloudConnectionManager } from '../core/cloud/CloudConnectionManager.js'
 import { DataAccessApi } from '../core/files/DataAccessApi.js';
 import { RoutingDataAccessLayer } from '../core/files/RoutingDataAccessLayer.js';
 import { createDefaultPipelineService } from '../core/service/default.js';
+import { CachedPipelineService } from '../core/service/cached-pipeline-service.js';
 import type { PipelineService } from '../core/service/pipeline-service.js';
 import { EnvCredentialStore } from './env/env.js';
 // import { createSpeech, type SpeechEngine } from '../node/speech/index.js';
@@ -45,13 +46,15 @@ export async function createTauriApp(): Promise<TauriApp> {
 		cloud.provisionAndConnect(wsConfig.name, wsConfig),
 	);
 	// const speech = createSpeech(`${appRoot}/models`, () => config.getVoiceSettings());
-	const service = createDefaultPipelineService({
-		dal,
-		config,
-		workspaces,
-		llm: new TauriLlmClient(),
-		stt: new TauriSttClient(),
-	});
+	const service = new CachedPipelineService(
+		createDefaultPipelineService({
+			dal,
+			config,
+			workspaces,
+			llm: new TauriLlmClient(),
+			stt: new TauriSttClient(),
+		}),
+	);
 	const adm = new AppDataManager(dal);
 	const app = new App(adm);
 

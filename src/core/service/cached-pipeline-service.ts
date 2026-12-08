@@ -1,0 +1,552 @@
+import type { AppConfig } from '../config/app-config.js';
+import type { Reminder } from '../domain/ReminderService.js';
+import type { CategoryMetadata } from '../file-api/CategoryFileApi.js';
+import type { ConflictStrategy, ImportBundleResult, WorkspaceBundle } from '../lan-transfer/index.js';
+import type { StageAgent } from '../llm/agent-document.js';
+import type { AiQueueEntry, AiQueueJob } from '../llm/ai-queue-schema.js';
+import type { AiQueueFailure } from '../llm/ai-queue.js';
+import type { ChatHistoryTurn } from '../pipeline/chat-history.js';
+import type { NoteEntry } from '../pipeline/instances/document-helpers.js';
+import type { InstanceFile, InstanceListing } from '../pipeline/instances/types.js';
+import type { TransitionResult } from '../pipeline/transitions.js';
+import type { CategoryDocuments } from '../pipeline/types.js';
+import type { Stage } from '../pipeline/utils.js';
+import type { SttModelInfo, SttTranscribeOptions } from '../ports.js';
+import type {
+	CategoryAgentEntry,
+	ChatReply,
+	ChecklistAction,
+	InstanceDetail,
+	ListOptions,
+	ModelChoices,
+	PipelineService,
+	ProviderChoices,
+	SettingsSummary,
+	WorkspaceList,
+} from './pipeline-service.js';
+
+export interface CachedPipelineServiceOptions {
+	/** Time-to-live in milliseconds for cached reads. Defaults to 30_000 ms. */
+	ttlMs?: number;
+	/** Time-to-live in milliseconds for `listInstances` (which includes live queue `running` state). Defaults to 2_000 ms. */
+	instancesTtlMs?: number;
+	/** Optional clock for testing. Defaults to `Date.now`. */
+	now?: () => number;
+}
+
+interface CacheEntry {
+	value: unknown;
+	expiresAt: number;
+}
+
+/**
+ * Decorator around {@link PipelineService} that deduplicates concurrent identical reads
+ * and caches read responses with targeted invalidation on writes.
+ */
+export class CachedPipelineService implements PipelineService {
+	private readonly inner: PipelineService;
+	private readonly ttlMs: number;
+	private readonly instancesTtlMs: number;
+	private readonly now: () => number;
+	private readonly cache = new Map<string, CacheEntry>();
+	private readonly inflight = new Map<string, Promise<unknown>>();
+	private invalidationEpoch = 0;
+
+	constructor(inner: PipelineService, options: CachedPipelineServiceOptions = {}) {
+		this.inner = inner;
+		this.ttlMs = options.ttlMs ?? 30_000;
+		this.instancesTtlMs = options.instancesTtlMs ?? 2_000;
+		this.now = options.now ?? (() => Date.now());
+	}
+
+	/** Clears cached entries for a specific workspace, or all cached entries if omitted. */
+	clearCache(workspaceId?: string): void {
+		this.invalidationEpoch++;
+		if (workspaceId === undefined) {
+			this.cache.clear();
+			return;
+		}
+		this.invalidatePrefix(`ws:${workspaceId}:`);
+	}
+
+	private invalidatePrefix(prefix: string): void {
+		this.invalidationEpoch++;
+		for (const key of this.cache.keys()) {
+			if (key.startsWith(prefix)) {
+				this.cache.delete(key);
+			}
+		}
+	}
+
+	private async cached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
+		if (ttlMs > 0) {
+			const hit = this.cache.get(key);
+			if (hit && this.now() < hit.expiresAt) {
+				return hit.value as T;
+			}
+		}
+		const pending = this.inflight.get(key);
+		if (pending) {
+			return pending as Promise<T>;
+		}
+		const startEpoch = this.invalidationEpoch;
+		const promise = loader()
+			.then((value) => {
+				if (ttlMs > 0 && this.invalidationEpoch === startEpoch) {
+					this.cache.set(key, { value, expiresAt: this.now() + ttlMs });
+				}
+				return value;
+			})
+			.finally(() => {
+				if (this.inflight.get(key) === promise) {
+					this.inflight.delete(key);
+				}
+			});
+		this.inflight.set(key, promise);
+		return promise;
+	}
+
+	private async resolveWid(workspaceId?: string): Promise<string> {
+		return workspaceId ?? (await this.wid());
+	}
+
+	async wid(): Promise<string> {
+		return this.cached('app:wid', this.ttlMs, () => this.inner.wid());
+	}
+
+	async ensureWorkspace(): Promise<void> {
+		return this.inner.ensureWorkspace();
+	}
+
+	async getAppConfig(): Promise<AppConfig | null> {
+		return this.cached('app:config', this.ttlMs, () => this.inner.getAppConfig());
+	}
+
+	async saveAppConfig(next: AppConfig): Promise<void> {
+		await this.inner.saveAppConfig(next);
+		this.invalidatePrefix('app:');
+	}
+
+	async provisionWorkspace(workspaceId: string): Promise<void> {
+		await this.inner.provisionWorkspace(workspaceId);
+		this.invalidatePrefix(`ws:${workspaceId}:`);
+	}
+
+	async listCategories(workspaceId?: string): Promise<CategoryMetadata[]> {
+		const wid = await this.resolveWid(workspaceId);
+		return this.cached(`ws:${wid}:categories`, this.ttlMs, () => this.inner.listCategories(wid));
+	}
+
+	async addCategory(
+		cid: string,
+		documents?: Partial<CategoryDocuments>,
+		workspaceId?: string,
+	): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.addCategory(cid, documents, wid);
+		this.invalidatePrefix(`ws:${wid}:categories`);
+		this.invalidatePrefix(`ws:${wid}:cat:${cid}:`);
+	}
+
+	async createCategory(
+		name: string,
+		title: string,
+		template?: string,
+		options?: { stages?: Stage[]; transitions?: Record<string, Stage[]>; workspaceId?: string },
+	): Promise<CategoryMetadata> {
+		const wid = await this.resolveWid(options?.workspaceId);
+		const created = await this.inner.createCategory(name, title, template, {
+			...options,
+			workspaceId: wid,
+		});
+		this.invalidatePrefix(`ws:${wid}:categories`);
+		this.invalidatePrefix(`ws:${wid}:cat:${created.name ?? name.trim()}:`);
+		return created;
+	}
+
+	async getCategoryMetadata(name: string, workspaceId?: string): Promise<CategoryMetadata | null> {
+		const wid = await this.resolveWid(workspaceId);
+		return this.cached(`ws:${wid}:cat:${name}:meta`, this.ttlMs, () =>
+			this.inner.getCategoryMetadata(name, wid),
+		);
+	}
+
+	async updateCategoryMetadata(
+		name: string,
+		patch: Partial<CategoryMetadata>,
+		workspaceId?: string,
+	): Promise<CategoryMetadata> {
+		const wid = await this.resolveWid(workspaceId);
+		const updated = await this.inner.updateCategoryMetadata(name, patch, wid);
+		this.invalidatePrefix(`ws:${wid}:categories`);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:meta`);
+		return updated;
+	}
+
+	async removeCategory(name: string, workspaceId?: string): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.removeCategory(name, wid);
+		this.invalidatePrefix(`ws:${wid}:categories`);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:`);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+	}
+
+	async getCategoryTemplate(name: string, workspaceId?: string): Promise<string> {
+		const wid = await this.resolveWid(workspaceId);
+		return this.cached(`ws:${wid}:cat:${name}:template`, this.ttlMs, () =>
+			this.inner.getCategoryTemplate(name, wid),
+		);
+	}
+
+	async updateCategoryTemplate(
+		name: string,
+		template: string,
+		workspaceId?: string,
+	): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.updateCategoryTemplate(name, template, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:template`);
+	}
+
+	async removeCategoryTemplate(name: string, workspaceId?: string): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.removeCategoryTemplate(name, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:template`);
+	}
+
+	async getCategoryData(name: string, workspaceId?: string): Promise<Record<string, unknown>> {
+		const wid = await this.resolveWid(workspaceId);
+		return this.cached(`ws:${wid}:cat:${name}:data`, this.ttlMs, () =>
+			this.inner.getCategoryData(name, wid),
+		);
+	}
+
+	async setCategoryDataEntry(
+		name: string,
+		key: string,
+		value: string,
+		workspaceId?: string,
+	): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.setCategoryDataEntry(name, key, value, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:data`);
+	}
+
+	async removeCategoryDataKey(name: string, key: string, workspaceId?: string): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.removeCategoryDataKey(name, key, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:data`);
+	}
+
+	async clearCategoryData(name: string, workspaceId?: string): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.clearCategoryData(name, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:data`);
+	}
+
+	async listCategoryAgents(name: string, workspaceId?: string): Promise<CategoryAgentEntry[]> {
+		const wid = await this.resolveWid(workspaceId);
+		return this.cached(`ws:${wid}:cat:${name}:agents`, this.ttlMs, () =>
+			this.inner.listCategoryAgents(name, wid),
+		);
+	}
+
+	async saveCategoryAgent(
+		name: string,
+		target: string,
+		agent: StageAgent,
+		workspaceId?: string,
+	): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.saveCategoryAgent(name, target, agent, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:agents`);
+	}
+
+	async removeCategoryAgent(
+		name: string,
+		agentName: string,
+		workspaceId?: string,
+	): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.removeCategoryAgent(name, agentName, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:agents`);
+	}
+
+	async listCategoryReminders(name: string, workspaceId?: string): Promise<Reminder[]> {
+		const wid = await this.resolveWid(workspaceId);
+		return this.cached(`ws:${wid}:cat:${name}:reminders`, this.ttlMs, () =>
+			this.inner.listCategoryReminders(name, wid),
+		);
+	}
+
+	async clearCategoryReminders(name: string, workspaceId?: string): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.clearCategoryReminders(name, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:reminders`);
+	}
+
+	async createInstance(category: string): Promise<InstanceFile> {
+		const wid = await this.wid();
+		const created = await this.inner.createInstance(category);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+		return created;
+	}
+
+	async createNote(input: { category: string; text: string }): Promise<InstanceFile> {
+		const wid = await this.wid();
+		const created = await this.inner.createNote(input);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+		return created;
+	}
+
+	async appendToInstance(input: { category: string; id: string; text: string }): Promise<void> {
+		const wid = await this.wid();
+		await this.inner.appendToInstance(input);
+		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+	}
+
+	async addInstanceNote(input: {
+		workspaceId?: string;
+		category?: string;
+		stage?: Stage;
+		id: string;
+		text: string;
+	}): Promise<NoteEntry> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const note = await this.inner.addInstanceNote({ ...input, workspaceId: wid });
+		this.invalidatePrefix(
+			input.category
+				? `ws:${wid}:inst:${input.category}:${input.id}:`
+				: `ws:${wid}:inst:`,
+		);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+		return note;
+	}
+
+	async updateInstanceNote(input: {
+		workspaceId?: string;
+		category?: string;
+		stage?: Stage;
+		id: string;
+		noteId: number;
+		text: string;
+	}): Promise<NoteEntry> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const note = await this.inner.updateInstanceNote({ ...input, workspaceId: wid });
+		this.invalidatePrefix(
+			input.category
+				? `ws:${wid}:inst:${input.category}:${input.id}:`
+				: `ws:${wid}:inst:`,
+		);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+		return note;
+	}
+
+	async listInstances(options: ListOptions = {}): Promise<InstanceListing[]> {
+		const wid = await this.resolveWid(options.workspaceId);
+		const key = `ws:${wid}:instances:${options.category ?? '*'}:${options.stage ?? '*'}`;
+		return this.cached(key, this.instancesTtlMs, () =>
+			this.inner.listInstances({ ...options, workspaceId: wid }),
+		);
+	}
+
+	async listAiQueue(category: string): Promise<AiQueueJob[]> {
+		return this.inner.listAiQueue(category);
+	}
+
+	async listAllAiQueues(): Promise<AiQueueEntry[]> {
+		return this.inner.listAllAiQueues();
+	}
+
+	async waitForAiQueue(): Promise<AiQueueFailure[]> {
+		return this.inner.waitForAiQueue();
+	}
+
+	async getInstanceFile(input: {
+		workspaceId?: string;
+		category: string;
+		stage?: Stage;
+		id: string;
+	}): Promise<{ stage: Stage; text: string }> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const key = `ws:${wid}:inst:${input.category}:${input.id}:file:${input.stage ?? '*'}`;
+		return this.cached(key, this.ttlMs, () =>
+			this.inner.getInstanceFile({ ...input, workspaceId: wid }),
+		);
+	}
+
+	async getInstanceDetail(input: {
+		workspaceId?: string;
+		category: string;
+		stage?: Stage;
+		id: string;
+	}): Promise<InstanceDetail> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const key = `ws:${wid}:inst:${input.category}:${input.id}:detail:${input.stage ?? '*'}`;
+		return this.cached(key, this.ttlMs, () =>
+			this.inner.getInstanceDetail({ ...input, workspaceId: wid }),
+		);
+	}
+
+	async updateInstanceChecklist(input: {
+		workspaceId?: string;
+		category: string;
+		stage: Stage;
+		id: string;
+		action: ChecklistAction;
+	}): Promise<InstanceDetail> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const detail = await this.inner.updateInstanceChecklist({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+		return detail;
+	}
+
+	async removeInstance(input: {
+		workspaceId?: string;
+		category: string;
+		stage: Stage;
+		id: string;
+	}): Promise<void> {
+		const wid = await this.resolveWid(input.workspaceId);
+		await this.inner.removeInstance({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+	}
+
+	async transitionInstance(
+		id: string,
+		target: Stage,
+		options?: { category?: string },
+	): Promise<TransitionResult> {
+		const wid = await this.wid();
+		const result = await this.inner.transitionInstance(id, target, options);
+		this.invalidatePrefix(`ws:${wid}:inst:`);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+		return result;
+	}
+
+	async chatWithInstance(input: {
+		workspaceId?: string;
+		category: string;
+		id: string;
+		message: string;
+		thinking?: Parameters<PipelineService['chatWithInstance']>[0]['thinking'];
+	}): Promise<ChatReply> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const reply = await this.inner.chatWithInstance({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+		return reply;
+	}
+
+	async getChatHistory(input: {
+		workspaceId?: string;
+		category: string;
+		id: string;
+	}): Promise<ChatHistoryTurn[]> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const key = `ws:${wid}:inst:${input.category}:${input.id}:chat`;
+		return this.cached(key, this.ttlMs, () =>
+			this.inner.getChatHistory({ ...input, workspaceId: wid }),
+		);
+	}
+
+	async clearChatHistory(input: {
+		workspaceId?: string;
+		category: string;
+		id: string;
+	}): Promise<void> {
+		const wid = await this.resolveWid(input.workspaceId);
+		await this.inner.clearChatHistory({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:chat`);
+	}
+
+	async getSettings(): Promise<SettingsSummary> {
+		return this.cached('app:settings', this.ttlMs, () => this.inner.getSettings());
+	}
+
+	async setProvider(name: string): Promise<void> {
+		await this.inner.setProvider(name);
+		this.invalidatePrefix('app:');
+	}
+
+	async setModel(model: string): Promise<void> {
+		await this.inner.setModel(model);
+		this.invalidatePrefix('app:');
+	}
+
+	async setVoiceSpeaker(speaker: string): Promise<void> {
+		await this.inner.setVoiceSpeaker(speaker);
+		this.invalidatePrefix('app:');
+	}
+
+	async setVoiceSpeed(speed: number): Promise<void> {
+		await this.inner.setVoiceSpeed(speed);
+		this.invalidatePrefix('app:');
+	}
+
+	async setSpeechEnabled(enabled: boolean): Promise<void> {
+		await this.inner.setSpeechEnabled(enabled);
+		this.invalidatePrefix('app:');
+	}
+
+	async setSttModel(model: string): Promise<void> {
+		await this.inner.setSttModel(model);
+		this.invalidatePrefix('app:');
+	}
+
+	async listSttModels(): Promise<SttModelInfo[]> {
+		return this.inner.listSttModels();
+	}
+
+	async transcribeAudio(samples: Float32Array, options?: SttTranscribeOptions): Promise<string> {
+		return this.inner.transcribeAudio(samples, options);
+	}
+
+	async setThinkingLevel(level: unknown): Promise<void> {
+		await this.inner.setThinkingLevel(level);
+		this.invalidatePrefix('app:');
+	}
+
+	async listModels(): Promise<string[]> {
+		return this.inner.listModels();
+	}
+
+	async modelChoices(): Promise<ModelChoices> {
+		return this.inner.modelChoices();
+	}
+
+	async listProviders(): Promise<ProviderChoices> {
+		return this.cached('app:providers', this.ttlMs, () => this.inner.listProviders());
+	}
+
+	async listWorkspaces(): Promise<WorkspaceList> {
+		return this.cached('app:workspaces', this.ttlMs, () => this.inner.listWorkspaces());
+	}
+
+	async addWorkspace(input: { name: string; path: string; description?: string }): Promise<void> {
+		await this.inner.addWorkspace(input);
+		this.invalidatePrefix('app:');
+	}
+
+	async selectWorkspace(name: string): Promise<void> {
+		await this.inner.selectWorkspace(name);
+		this.invalidatePrefix('app:');
+	}
+
+	async exportWorkspaceBundle(workspaceId: string): Promise<WorkspaceBundle> {
+		return this.inner.exportWorkspaceBundle(workspaceId);
+	}
+
+	async importWorkspaceBundle(
+		workspaceId: string,
+		bundle: WorkspaceBundle,
+		conflictStrategy: ConflictStrategy,
+	): Promise<ImportBundleResult> {
+		const result = await this.inner.importWorkspaceBundle(workspaceId, bundle, conflictStrategy);
+		this.invalidatePrefix(`ws:${workspaceId}:`);
+		return result;
+	}
+}
