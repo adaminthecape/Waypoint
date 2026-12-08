@@ -1,4 +1,5 @@
 import type { AppConfig } from '../config/app-config.js';
+import type { CategoryOverviewData, WorkspaceDashboardData } from '../../types.js';
 import type { Reminder } from '../domain/ReminderService.js';
 import type { CategoryMetadata } from '../file-api/CategoryFileApi.js';
 import type { StageAgent } from '../llm/agent-document.js';
@@ -77,6 +78,22 @@ export class CachedPipelineService implements PipelineService {
 		}
 	}
 
+	private setCached(key: string, ttlMs: number, value: unknown): void {
+		if (ttlMs > 0) {
+			this.cache.set(key, { value, expiresAt: this.now() + ttlMs });
+		}
+	}
+
+	private invalidateInstances(wid: string, category?: string): void {
+		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidatePrefix(`ws:${wid}:dashboard`);
+		if (category) {
+			this.invalidatePrefix(`ws:${wid}:overview:${category}`);
+		} else {
+			this.invalidatePrefix(`ws:${wid}:overview:`);
+		}
+	}
+
 	private async cached<T>(key: string, ttlMs: number, loader: () => Promise<T>): Promise<T> {
 		if (ttlMs > 0) {
 			const hit = this.cache.get(key);
@@ -145,6 +162,8 @@ export class CachedPipelineService implements PipelineService {
 		await this.inner.addCategory(cid, documents, wid);
 		this.invalidatePrefix(`ws:${wid}:categories`);
 		this.invalidatePrefix(`ws:${wid}:cat:${cid}:`);
+		this.invalidatePrefix(`ws:${wid}:dashboard`);
+		this.invalidatePrefix(`ws:${wid}:overview:${cid}`);
 	}
 
 	async createCategory(
@@ -158,8 +177,11 @@ export class CachedPipelineService implements PipelineService {
 			...options,
 			workspaceId: wid,
 		});
+		const cid = created.name ?? name.trim();
 		this.invalidatePrefix(`ws:${wid}:categories`);
-		this.invalidatePrefix(`ws:${wid}:cat:${created.name ?? name.trim()}:`);
+		this.invalidatePrefix(`ws:${wid}:cat:${cid}:`);
+		this.invalidatePrefix(`ws:${wid}:dashboard`);
+		this.invalidatePrefix(`ws:${wid}:overview:${cid}`);
 		return created;
 	}
 
@@ -179,6 +201,8 @@ export class CachedPipelineService implements PipelineService {
 		const updated = await this.inner.updateCategoryMetadata(name, patch, wid);
 		this.invalidatePrefix(`ws:${wid}:categories`);
 		this.invalidatePrefix(`ws:${wid}:cat:${name}:meta`);
+		this.invalidatePrefix(`ws:${wid}:dashboard`);
+		this.invalidatePrefix(`ws:${wid}:overview:${name}`);
 		return updated;
 	}
 
@@ -187,7 +211,7 @@ export class CachedPipelineService implements PipelineService {
 		await this.inner.removeCategory(name, wid);
 		this.invalidatePrefix(`ws:${wid}:categories`);
 		this.invalidatePrefix(`ws:${wid}:cat:${name}:`);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, name);
 	}
 
 	async getCategoryTemplate(name: string, workspaceId?: string): Promise<string> {
@@ -287,14 +311,14 @@ export class CachedPipelineService implements PipelineService {
 	async createInstance(category: string): Promise<InstanceFile> {
 		const wid = await this.wid();
 		const created = await this.inner.createInstance(category);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, category);
 		return created;
 	}
 
 	async createNote(input: { category: string; text: string }): Promise<InstanceFile> {
 		const wid = await this.wid();
 		const created = await this.inner.createNote(input);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, input.category);
 		return created;
 	}
 
@@ -302,7 +326,7 @@ export class CachedPipelineService implements PipelineService {
 		const wid = await this.wid();
 		await this.inner.appendToInstance(input);
 		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, input.category);
 	}
 
 	async addInstanceNote(input: {
@@ -319,7 +343,7 @@ export class CachedPipelineService implements PipelineService {
 				? `ws:${wid}:inst:${input.category}:${input.id}:`
 				: `ws:${wid}:inst:`,
 		);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, input.category);
 		return note;
 	}
 
@@ -338,7 +362,7 @@ export class CachedPipelineService implements PipelineService {
 				? `ws:${wid}:inst:${input.category}:${input.id}:`
 				: `ws:${wid}:inst:`,
 		);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, input.category);
 		return note;
 	}
 
@@ -348,6 +372,39 @@ export class CachedPipelineService implements PipelineService {
 		return this.cached(key, this.instancesTtlMs, () =>
 			this.inner.listInstances({ ...options, workspaceId: wid }),
 		);
+	}
+
+	async getWorkspaceDashboard(workspaceId?: string): Promise<WorkspaceDashboardData> {
+		const wid = await this.resolveWid(workspaceId);
+		return this.cached(`ws:${wid}:dashboard`, this.instancesTtlMs, async () => {
+			const data = await this.inner.getWorkspaceDashboard(wid);
+			this.setCached(`ws:${wid}:categories`, this.ttlMs, data.categories);
+			this.setCached(`ws:${wid}:instances:*:*`, this.instancesTtlMs, data.instances);
+			for (const cat of data.categories) {
+				if (cat.name) {
+					this.setCached(`ws:${wid}:cat:${cat.name}:meta`, this.ttlMs, cat);
+					this.setCached(
+						`ws:${wid}:instances:${cat.name}:*`,
+						this.instancesTtlMs,
+						data.instances.filter((item) => item.category === cat.name),
+					);
+				}
+			}
+			return data;
+		});
+	}
+
+	async getCategoryOverview(
+		category: string,
+		workspaceId?: string,
+	): Promise<CategoryOverviewData> {
+		const wid = await this.resolveWid(workspaceId);
+		return this.cached(`ws:${wid}:overview:${category}`, this.instancesTtlMs, async () => {
+			const data = await this.inner.getCategoryOverview(category, wid);
+			this.setCached(`ws:${wid}:cat:${category}:meta`, this.ttlMs, data.metadata);
+			this.setCached(`ws:${wid}:instances:${category}:*`, this.instancesTtlMs, data.instances);
+			return data;
+		});
 	}
 
 	async listAiQueue(category: string): Promise<AiQueueJob[]> {
@@ -398,7 +455,7 @@ export class CachedPipelineService implements PipelineService {
 		const wid = await this.resolveWid(input.workspaceId);
 		const detail = await this.inner.updateInstanceChecklist({ ...input, workspaceId: wid });
 		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, input.category);
 		return detail;
 	}
 
@@ -411,7 +468,7 @@ export class CachedPipelineService implements PipelineService {
 		const wid = await this.resolveWid(input.workspaceId);
 		await this.inner.removeInstance({ ...input, workspaceId: wid });
 		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, input.category);
 	}
 
 	async transitionInstance(
@@ -422,7 +479,7 @@ export class CachedPipelineService implements PipelineService {
 		const wid = await this.wid();
 		const result = await this.inner.transitionInstance(id, target, options);
 		this.invalidatePrefix(`ws:${wid}:inst:`);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, options?.category);
 		return result;
 	}
 
@@ -436,7 +493,7 @@ export class CachedPipelineService implements PipelineService {
 		const wid = await this.resolveWid(input.workspaceId);
 		const reply = await this.inner.chatWithInstance({ ...input, workspaceId: wid });
 		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
-		this.invalidatePrefix(`ws:${wid}:instances:`);
+		this.invalidateInstances(wid, input.category);
 		return reply;
 	}
 

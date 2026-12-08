@@ -1,4 +1,17 @@
 
+import type { CategoryMetadata } from './core/file-api/CategoryFileApi.js';
+import type { InstanceListing } from './core/pipeline/instances/types.js';
+
+export interface WorkspaceDashboardData {
+	categories: CategoryMetadata[];
+	instances: InstanceListing[];
+}
+
+export interface CategoryOverviewData {
+	metadata: CategoryMetadata | null;
+	instances: InstanceListing[];
+}
+
 export type FileSystemOperation = 'file-read' | 'file-write' | 'file-update' | 'file-delete' | 'dir-create' | 'dir-open' | 'dir-delete' | 'dir-list' | 'dir-nearest';
 
 export type KnownFileType = 'directory' | 'log' | 'json' | 'markdown' | 'agent';
@@ -76,6 +89,12 @@ export interface DataAccessLayer {
 	nearestExisting(path: string): Promise<{ exists: boolean; isDirectory: boolean; path: string; }>;
 	/** Checks if the specified path is writable. Returns true if it is writable, false otherwise. */
 	isWritable(path: string): Promise<boolean>;
+
+	// Optional batch read methods for remote/cloud DALs
+	/** Fetches all categories and instance summaries for a workspace in one request. */
+	getWorkspaceDashboard?(workspaceId: string): Promise<WorkspaceDashboardData | null>;
+	/** Fetches metadata and instance summaries for a single category in one request. */
+	getCategoryOverview?(workspaceId: string, category: string): Promise<CategoryOverviewData | null>;
 }
 
 /**

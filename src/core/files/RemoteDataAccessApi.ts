@@ -1,4 +1,9 @@
-import type { DataAccessLayer, FileSystemPath } from '../../types.js';
+import type {
+	CategoryOverviewData,
+	DataAccessLayer,
+	FileSystemPath,
+	WorkspaceDashboardData,
+} from '../../types.js';
 import type { DirEntry, FolderLocation } from '../ports.js';
 import { PipelineError, type ErrorKind } from '../utils/errors.js';
 
@@ -47,7 +52,10 @@ export class RemoteDataAccessApi implements DataAccessLayer {
 		return { ...key, workspace: this.remoteWorkspaceId };
 	}
 
-	private async callDal<T = void>(method: string, body: Record<string, unknown>): Promise<T> {
+	private async requestJson<T>(
+		path: string,
+		init?: { method?: string; body?: Record<string, unknown> },
+	): Promise<T> {
 		if (!this.isConnected()) {
 			throw new PipelineError(
 				`Cloud workspace "${this.remoteWorkspaceId}" is not connected.`,
@@ -62,16 +70,20 @@ export class RemoteDataAccessApi implements DataAccessLayer {
 			);
 		}
 
-		const url = `${this.baseUrl}/workspaces/${encodeURIComponent(this.remoteWorkspaceId)}/dal/${encodeURIComponent(method)}`;
+		const url = `${this.baseUrl}${path}`;
+		const headers: Record<string, string> = {
+			Authorization: `Bearer ${token}`,
+		};
+		if (init?.body !== undefined) {
+			headers['Content-Type'] = 'application/json';
+		}
+
 		let res: Response;
 		try {
 			res = await this.fetchFn(url, {
-				method: 'POST',
-				headers: {
-					'Content-Type': 'application/json',
-					Authorization: `Bearer ${token}`,
-				},
-				body: JSON.stringify(body),
+				method: init?.method ?? 'GET',
+				headers,
+				...(init?.body !== undefined ? { body: JSON.stringify(init.body) } : {}),
 			});
 		} catch (err) {
 			const detail = err instanceof Error ? err.message : String(err);
@@ -91,7 +103,12 @@ export class RemoteDataAccessApi implements DataAccessLayer {
 			throw new PipelineError(message, statusToErrorKind(res.status));
 		}
 
-		const json = (await res.json()) as { data?: T };
+		return (await res.json()) as T;
+	}
+
+	private async callDal<T = void>(method: string, body: Record<string, unknown>): Promise<T> {
+		const path = `/workspaces/${encodeURIComponent(this.remoteWorkspaceId)}/dal/${encodeURIComponent(method)}`;
+		const json = await this.requestJson<{ data?: T }>(path, { method: 'POST', body });
 		return json.data as T;
 	}
 
@@ -186,5 +203,15 @@ export class RemoteDataAccessApi implements DataAccessLayer {
 
 	async isWritable(_path: string): Promise<boolean> {
 		throw new PipelineError('isWritable is not supported for cloud workspaces.', 'invalid');
+	}
+
+	async getWorkspaceDashboard(_workspaceId: string): Promise<WorkspaceDashboardData> {
+		const path = `/workspaces/${encodeURIComponent(this.remoteWorkspaceId)}/dashboard`;
+		return this.requestJson<WorkspaceDashboardData>(path);
+	}
+
+	async getCategoryOverview(_workspaceId: string, category: string): Promise<CategoryOverviewData> {
+		const path = `/workspaces/${encodeURIComponent(this.remoteWorkspaceId)}/categories/${encodeURIComponent(category)}/overview`;
+		return this.requestJson<CategoryOverviewData>(path);
 	}
 }

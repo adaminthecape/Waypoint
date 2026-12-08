@@ -1,5 +1,8 @@
 import express, { type ErrorRequestHandler, type Express, type RequestHandler } from 'express';
 import { z } from 'zod';
+import { App } from '../core/domain/AppService.js';
+import { AppDataManager } from '../core/files/AppDataManager.js';
+import { buildCategoryOverview, buildWorkspaceDashboard } from '../core/service/dashboard-queries.js';
 import { PipelineError, formatZodIssues, type ErrorKind } from '../core/utils/errors.js';
 import type { FileSystemPath } from '../types.js';
 import { signJwt, verifyJwt, verifyServerKey } from './jwt.js';
@@ -169,6 +172,23 @@ export function createCloudApp(options: CloudAppOptions): Express {
 		const wid = String(req.params.wid);
 		const result = await store.provisionWorkspace(wid);
 		res.status(result.created ? 201 : 200).json(result);
+	});
+
+	app.get('/workspaces/:wid/dashboard', auth, async (req, res) => {
+		const wid = String(req.params.wid);
+		assertValidWorkspaceId(wid);
+		const dal = await store.getDal(wid);
+		const data = await buildWorkspaceDashboard(new App(new AppDataManager(dal)), wid);
+		res.json(data);
+	});
+
+	app.get('/workspaces/:wid/categories/:cid/overview', auth, async (req, res) => {
+		const wid = String(req.params.wid);
+		const cid = String(req.params.cid);
+		assertValidWorkspaceId(wid);
+		const dal = await store.getDal(wid);
+		const data = await buildCategoryOverview(new App(new AppDataManager(dal)), wid, cid);
+		res.json(data);
 	});
 
 	app.post('/workspaces/:wid/dal/:method', auth, async (req, res) => {

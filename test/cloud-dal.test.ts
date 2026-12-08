@@ -15,6 +15,7 @@ import { App } from '../src/core/domain/AppService.js';
 import { AppDataManager } from '../src/core/files/AppDataManager.js';
 import { DataAccessApi } from '../src/core/files/DataAccessApi.js';
 import { RoutingDataAccessLayer } from '../src/core/files/RoutingDataAccessLayer.js';
+import { createDefaultPipelineService } from '../src/core/service/default.js';
 import type { CredentialStore } from '../src/core/ports.js';
 import { FileSettingsStore } from '../src/node/fs/FileSettingsStore.js';
 import { NodeFileSystem } from '../src/node/fs/NodeFileSystem.js';
@@ -86,7 +87,13 @@ function createClientStack() {
 		cloudManager.provisionAndConnect(ws.name, ws),
 	);
 	const app = new App(new AppDataManager(routingDal));
-	return { config, routingDal, registry, app };
+	const service = createDefaultPipelineService({
+		dal: routingDal,
+		config,
+		workspaces: registry,
+		credentials,
+	});
+	return { config, routingDal, registry, app, service };
 }
 
 describe('Phase 2: RoutingDataAccessLayer & CloudConnectionManager', () => {
@@ -147,5 +154,49 @@ describe('Phase 2: RoutingDataAccessLayer & CloudConnectionManager', () => {
 
 		const saved = await config.get();
 		expect(saved.workspaces['broken-cloud']).toBeUndefined();
+	});
+
+	it('serves workspace dashboard and category overview in single batch requests for cloud workspaces', async () => {
+		const { config, registry, service } = createClientStack();
+
+		const token = await cloudManager.loginAndProvision(baseUrl, 'work', SERVER_KEY);
+		secrets.set('cloud_nas_work', token);
+
+		const cloudWs: CloudWorkspaceConfig = {
+			type: 'cloud',
+			name: 'nas-work',
+			cloudUrl: baseUrl,
+			remoteWorkspaceId: 'work',
+			credential_ref: 'cloud_nas_work',
+		};
+		await registry.add(cloudWs);
+		await service.selectWorkspace('nas-work');
+
+		await service.createCategory('projects', 'Cloud Projects', '', { workspaceId: 'nas-work' });
+		await service.createCategory('inbox', 'Cloud Inbox', '', { workspaceId: 'nas-work' });
+		const created = await service.createNote({ category: 'projects', text: 'Build batch endpoints' });
+		await service.waitForAiQueue();
+
+		const dashboard = await service.getWorkspaceDashboard('nas-work');
+		expect(dashboard.categories.map((c) => c.title).sort()).toEqual(['Cloud Inbox', 'Cloud Projects']);
+		expect(dashboard.instances).toHaveLength(1);
+		expect(dashboard.instances[0]).toMatchObject({
+			id: created.id,
+			category: 'projects',
+			stage: 'pending',
+			running: false,
+		});
+
+		const overview = await service.getCategoryOverview('projects', 'nas-work');
+		expect(overview.metadata).toMatchObject({ name: 'projects', title: 'Cloud Projects' });
+		expect(overview.instances).toHaveLength(1);
+		expect(overview.instances[0]?.id).toBe(created.id);
+
+		// listInstances also uses the batch endpoints when stage is omitted
+		const viaListAll = await service.listInstances({ workspaceId: 'nas-work' });
+		expect(viaListAll).toEqual(dashboard.instances);
+
+		const viaListCat = await service.listInstances({ workspaceId: 'nas-work', category: 'projects' });
+		expect(viaListCat).toEqual(overview.instances);
 	});
 });

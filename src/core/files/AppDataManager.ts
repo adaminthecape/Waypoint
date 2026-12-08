@@ -15,6 +15,10 @@ export class AppDataManager {
 		this.dal = dal;
 	}
 
+	getDal(): DataAccessLayer {
+		return this.dal;
+	}
+
 	app() {
 		return new AppFileApi(this.dal);
 	}

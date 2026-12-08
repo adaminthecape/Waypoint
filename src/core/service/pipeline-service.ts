@@ -31,6 +31,8 @@ import type { InstanceDocument } from '../pipeline/instances/instance-document.j
 import { App } from '../domain/AppService.js';
 import type { Reminder } from '../domain/ReminderService.js';
 import { CategoryMetadata, categoryMetadataSchema } from '../file-api/CategoryFileApi.js';
+import type { CategoryOverviewData, WorkspaceDashboardData } from '../../types.js';
+import { buildCategoryOverview, buildWorkspaceDashboard } from './dashboard-queries.js';
 
 export interface PipelineServiceDeps {
 	config: AppConfigStore;
@@ -166,6 +168,10 @@ export interface PipelineService {
 		text: string;
 	}): Promise<NoteEntry>;
 	listInstances(options?: ListOptions): Promise<InstanceListing[]>;
+	/** Fetches all categories and instance summaries for a workspace in one pass. */
+	getWorkspaceDashboard(workspaceId?: string): Promise<WorkspaceDashboardData>;
+	/** Fetches metadata and instance summaries for a single category in one pass. */
+	getCategoryOverview(category: string, workspaceId?: string): Promise<CategoryOverviewData>;
 	/** The stage agent jobs queued or running for a category, in the order they were enqueued. */
 	listAiQueue(category: string): Promise<AiQueueJob[]>;
 	/** The stage agent jobs queued or running in every category, oldest first. */
@@ -507,6 +513,19 @@ export function createPipelineService({
 				assertCategoryName(options.category);
 			}
 			const wid = options.workspaceId ?? (await this.wid());
+			if (options.stage === undefined) {
+				if (options.category !== undefined) {
+					const remote = await app.data().getDal().getCategoryOverview?.(wid, options.category);
+					if (remote) {
+						return remote.instances;
+					}
+				} else {
+					const remote = await app.data().getDal().getWorkspaceDashboard?.(wid);
+					if (remote) {
+						return remote.instances;
+					}
+				}
+			}
 			if (options.stage !== undefined) {
 				let validStages: readonly Stage[];
 				if (options.category !== undefined) {
@@ -538,6 +557,25 @@ export function createPipelineService({
 				...instance,
 				running: activeByCategory.get(instance.category)?.has(instance.id) ?? false,
 			}));
+		},
+
+		async getWorkspaceDashboard(workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			const remote = await app.data().getDal().getWorkspaceDashboard?.(wid);
+			if (remote) {
+				return remote;
+			}
+			return buildWorkspaceDashboard(app, wid);
+		},
+
+		async getCategoryOverview(category, workspaceId) {
+			assertCategoryName(category);
+			const wid = workspaceId ?? (await this.wid());
+			const remote = await app.data().getDal().getCategoryOverview?.(wid, category);
+			if (remote) {
+				return remote;
+			}
+			return buildCategoryOverview(app, wid, category);
 		},
 
 		async listAiQueue(category) {

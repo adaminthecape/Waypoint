@@ -122,13 +122,13 @@ export async function loadCategoryOverview(workspaceId: string, categoryId: stri
 
 	await runner.run(async () => {
 		const service = await getPipelineService();
-		const [meta, items] = await Promise.all([
-			service.getCategoryMetadata(categoryId, workspaceId),
-			fetchBoardInstances(categoryId, workspaceId),
-		]);
-		metadata.value = meta;
-		instances.value = items;
-		if (focusedTaskId.value && !items.some((item) => item.id === focusedTaskId.value)) {
+		const overview = await service.getCategoryOverview(categoryId, workspaceId);
+		metadata.value = overview.metadata;
+		instances.value = overview.instances;
+		if (
+			focusedTaskId.value &&
+			!overview.instances.some((item) => item.id === focusedTaskId.value)
+		) {
 			focusedTaskId.value = null;
 		}
 	});

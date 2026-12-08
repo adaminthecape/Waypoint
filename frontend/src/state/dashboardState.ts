@@ -1,4 +1,5 @@
 import { computed, reactive, readonly } from 'vue';
+import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceFile, InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { WorkspaceCategoryItem } from '@/types/dashboard.js';
 import { getPipelineService } from '@/services/tauriApp.js';
@@ -15,12 +16,14 @@ export interface NewDashboardTaskInput {
 
 interface DashboardInternalState {
 	loadedWorkspaceId: string | null;
+	categories: CategoryMetadata[];
 	tasks: InstanceSummary[];
 	selectedTaskDocumentText: string;
 }
 
 const state = reactive<DashboardInternalState>({
 	loadedWorkspaceId: null,
+	categories: [],
 	tasks: [],
 	selectedTaskDocumentText: '',
 });
@@ -39,7 +42,11 @@ const categories = computed<WorkspaceCategoryItem[]>(() => {
 	for (const task of state.tasks) {
 		countsByCategory.set(task.category, (countsByCategory.get(task.category) ?? 0) + 1);
 	}
-	return appState.categories.map((cat) => {
+	const sourceCategories =
+		state.loadedWorkspaceId && state.loadedWorkspaceId === appState.activeWorkspaceId
+			? state.categories
+			: appState.categories;
+	return sourceCategories.map((cat) => {
 		const id = cat.name ?? cat.title;
 		return {
 			id,
@@ -72,20 +79,23 @@ export async function loadDashboard(): Promise<void> {
 		const wid = appState.activeWorkspaceId;
 		if (!wid) {
 			state.loadedWorkspaceId = null;
+			state.categories = [];
 			state.tasks = [];
 			return;
 		}
 		if (state.loadedWorkspaceId !== wid) {
+			state.categories = [];
 			state.tasks = [];
 			state.loadedWorkspaceId = wid;
 		}
 		const service = await getPipelineService();
-		const instances = await service.listInstances({ workspaceId: wid });
+		const dashboard = await service.getWorkspaceDashboard(wid);
 		if (generation !== loadGeneration) {
 			return;
 		}
 		state.loadedWorkspaceId = wid;
-		state.tasks = instances;
+		state.categories = dashboard.categories;
+		state.tasks = dashboard.instances;
 	}).then(() => {});
 	inflightLoad = { wid: targetWid, promise };
 	try {
@@ -111,6 +121,10 @@ export async function createDashboardCategory(input: NewCategoryInput): Promise<
 			workspaceId: wid,
 		});
 		await refreshCategories();
+		const dashboard = await service.getWorkspaceDashboard(wid);
+		state.loadedWorkspaceId = wid;
+		state.categories = dashboard.categories;
+		state.tasks = dashboard.instances;
 		await loadWorkspaceCategories(wid);
 		return true;
 	});
@@ -136,7 +150,9 @@ export async function createDashboardTask(input: NewDashboardTaskInput): Promise
 		const instance = trimmed
 			? await service.createNote({ category: cid, text: input.content! })
 			: await service.createInstance(cid);
-		state.tasks = await service.listInstances({ workspaceId: wid });
+		const dashboard = await service.getWorkspaceDashboard(wid);
+		state.categories = dashboard.categories;
+		state.tasks = dashboard.instances;
 		state.loadedWorkspaceId = wid;
 		void loadCategoryInstances(wid, cid);
 		return instance;

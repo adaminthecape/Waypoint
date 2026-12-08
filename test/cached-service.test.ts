@@ -38,6 +38,14 @@ function makeStubService(overrides: Partial<PipelineService> = {}): PipelineServ
 		addInstanceNote: vi.fn(async () => ({ id: 1, text: 'note', createdAt: '' }) as never),
 		updateInstanceNote: vi.fn(async () => ({ id: 1, text: 'updated', createdAt: '' }) as never),
 		listInstances: vi.fn(async () => [] as InstanceListing[]),
+		getWorkspaceDashboard: vi.fn(async () => ({
+			categories: [{ name: 'tasks', title: 'Tasks' }] as CategoryMetadata[],
+			instances: [] as InstanceListing[],
+		})),
+		getCategoryOverview: vi.fn(async (category: string) => ({
+			metadata: { name: category, title: category } as CategoryMetadata,
+			instances: [] as InstanceListing[],
+		})),
 		listAiQueue: vi.fn(async () => []),
 		listAllAiQueues: vi.fn(async () => []),
 		waitForAiQueue: vi.fn(async () => []),
@@ -242,5 +250,54 @@ describe('CachedPipelineService', () => {
 		await cached.listModels();
 		await cached.listModels();
 		expect(inner.listModels).toHaveBeenCalledTimes(2);
+	});
+
+	it('caches getWorkspaceDashboard and getCategoryOverview, warms related caches, and invalidates on writes', async () => {
+		const item: InstanceListing = {
+			id: '2026-01-01_100000',
+			category: 'tasks',
+			stage: 'pending',
+			title: 'Test task',
+			intent: '',
+			content: '',
+			running: false,
+		};
+		const inner = makeStubService({
+			getWorkspaceDashboard: vi.fn(async () => ({
+				categories: [{ name: 'tasks', title: 'Tasks' }] as CategoryMetadata[],
+				instances: [item],
+			})),
+			getCategoryOverview: vi.fn(async () => ({
+				metadata: { name: 'tasks', title: 'Tasks' } as CategoryMetadata,
+				instances: [item],
+			})),
+		});
+		const cached = new CachedPipelineService(inner, { ttlMs: 30_000, instancesTtlMs: 2_000 });
+
+		const dash = await cached.getWorkspaceDashboard('ws-1');
+		expect(dash.categories).toHaveLength(1);
+		expect(dash.instances).toHaveLength(1);
+
+		// Warmed caches should serve listCategories, getCategoryMetadata, and listInstances without calling inner
+		expect(await cached.listCategories('ws-1')).toHaveLength(1);
+		expect(await cached.getCategoryMetadata('tasks', 'ws-1')).toMatchObject({ title: 'Tasks' });
+		expect(await cached.listInstances({ workspaceId: 'ws-1' })).toHaveLength(1);
+		expect(await cached.listInstances({ workspaceId: 'ws-1', category: 'tasks' })).toHaveLength(1);
+		expect(inner.listCategories).not.toHaveBeenCalled();
+		expect(inner.getCategoryMetadata).not.toHaveBeenCalled();
+		expect(inner.listInstances).not.toHaveBeenCalled();
+
+		// Instance mutation invalidates dashboard and overview caches
+		await cached.createInstance('tasks');
+		await cached.getWorkspaceDashboard('ws-1');
+		expect(inner.getWorkspaceDashboard).toHaveBeenCalledTimes(2);
+
+		await cached.getCategoryOverview('tasks', 'ws-1');
+		await cached.getCategoryOverview('tasks', 'ws-1');
+		expect(inner.getCategoryOverview).toHaveBeenCalledTimes(1);
+
+		await cached.updateCategoryMetadata('tasks', { title: 'Updated' }, 'ws-1');
+		await cached.getCategoryOverview('tasks', 'ws-1');
+		expect(inner.getCategoryOverview).toHaveBeenCalledTimes(2);
 	});
 });

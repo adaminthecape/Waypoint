@@ -1,4 +1,9 @@
-import type { DataAccessLayer, FileSystemPath } from '../../types.js';
+import type {
+	CategoryOverviewData,
+	DataAccessLayer,
+	FileSystemPath,
+	WorkspaceDashboardData,
+} from '../../types.js';
 import { isCloudWorkspace, type AppConfig, type CloudWorkspaceConfig } from '../config/app-config.js';
 import type { DirEntry, FolderLocation } from '../ports.js';
 import { PipelineError } from '../utils/errors.js';
@@ -111,5 +116,27 @@ export class RoutingDataAccessLayer implements DataAccessLayer {
 
 	async isWritable(path: string): Promise<boolean> {
 		return this.localDal.isWritable(path);
+	}
+
+	async getWorkspaceDashboard(workspaceId: string): Promise<WorkspaceDashboardData | null> {
+		const dal = await this.resolveDal({
+			scope: 'workspace',
+			type: 'directory',
+			workspace: workspaceId,
+		});
+		return dal.getWorkspaceDashboard ? dal.getWorkspaceDashboard(workspaceId) : null;
+	}
+
+	async getCategoryOverview(
+		workspaceId: string,
+		category: string,
+	): Promise<CategoryOverviewData | null> {
+		const dal = await this.resolveDal({
+			scope: 'category',
+			type: 'directory',
+			workspace: workspaceId,
+			category,
+		});
+		return dal.getCategoryOverview ? dal.getCategoryOverview(workspaceId, category) : null;
 	}
 }
