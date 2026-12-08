@@ -2,6 +2,7 @@
 	"name": "waypoint",
 	"version": "0.2.2",
 	"private": true,
+	"license": "UNLICENSED",
 	"workspaces": [
 		"frontend",
 		"src"
