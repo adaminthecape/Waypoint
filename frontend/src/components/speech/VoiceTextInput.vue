@@ -140,19 +140,20 @@ onUnmounted(() => {
 				@input="onInput"
 				@keydown="emit('keydown', $event)"
 			/>
-			<UiButton
-				v-if="showVoiceButton"
-				variant="ghost"
-				size="xs"
-				icon="mic"
-				class="mic-btn"
-				:class="{ recording: isRecording, transcribing: isTranscribing }"
-				:disabled="disabled || isTranscribing || isBusyElsewhere"
-				:aria-label="micButtonLabel"
-				:aria-pressed="isRecording"
-				:tooltip="micButtonLabel"
-				@click="handleToggleRecord"
-			/>
+			<div v-if="showVoiceButton" class="mic-btn-wrap">
+				<UiButton
+					variant="ghost"
+					size="xs"
+					icon="mic"
+					class="mic-btn"
+					:class="{ recording: isRecording, transcribing: isTranscribing }"
+					:disabled="disabled || isTranscribing || isBusyElsewhere"
+					:aria-label="micButtonLabel"
+					:aria-pressed="isRecording"
+					:tooltip="micButtonLabel"
+					@click="handleToggleRecord"
+				/>
+			</div>
 		</div>
 	</div>
 </template>
@@ -207,10 +208,15 @@ onUnmounted(() => {
 	cursor: default;
 }
 
-.mic-btn {
+.mic-btn-wrap {
 	position: absolute;
-	right: 0.4rem;
-	bottom: 0.4rem;
+	right: 0.5rem;
+	bottom: 0.5rem;
+	display: inline-flex;
+	z-index: 1;
+}
+
+.mic-btn-wrap :deep(.ui-btn.mic-btn) {
 	width: 1.75rem;
 	height: 1.75rem;
 	display: inline-flex;
@@ -230,24 +236,24 @@ onUnmounted(() => {
 		box-shadow 0.15s ease;
 }
 
-.mic-btn:hover:not(:disabled) {
+.mic-btn-wrap :deep(.ui-btn.mic-btn:hover:not(:disabled)) {
 	color: var(--text-h);
 	border-color: var(--text);
 }
 
-.mic-btn.recording {
+.mic-btn-wrap :deep(.ui-btn.mic-btn.recording) {
 	border-color: #ef4444;
 	background: #ef4444;
 	color: #ffffff;
 	animation: mic-pulse 1.25s ease-in-out infinite;
 }
 
-.mic-btn.transcribing {
+.mic-btn-wrap :deep(.ui-btn.mic-btn.transcribing) {
 	opacity: 0.7;
 	cursor: wait;
 }
 
-.mic-btn:disabled:not(.transcribing) {
+.mic-btn-wrap :deep(.ui-btn.mic-btn:disabled:not(.transcribing)) {
 	opacity: 0.45;
 	cursor: not-allowed;
 }
