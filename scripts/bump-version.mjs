@@ -105,10 +105,47 @@ function resolveMsiPath(rootDir) {
 	return path.join(msiDir, msiName);
 }
 
+/**
+ * Resolve an artifact file path. If targetPath is a directory, find the matching
+ * file by extension (picking the most recently modified if multiple exist).
+ * @param {string} targetPath
+ * @param {string} extension
+ * @returns {string}
+ */
+function resolveArtifactFile(targetPath, extension) {
+	if (!fs.existsSync(targetPath)) {
+		throw new Error(`Build artifact not found: ${targetPath}`);
+	}
+
+	const stat = fs.statSync(targetPath);
+	if (stat.isFile()) {
+		return targetPath;
+	}
+	if (!stat.isDirectory()) {
+		throw new Error(`Build artifact path is neither a file nor a directory: ${targetPath}`);
+	}
+
+	const matches = fs
+		.readdirSync(targetPath, { withFileTypes: true })
+		.filter((entry) => entry.isFile() && entry.name.toLowerCase().endsWith(extension.toLowerCase()))
+		.map((entry) => {
+			const fullPath = path.join(targetPath, entry.name);
+			return { fullPath, mtimeMs: fs.statSync(fullPath).mtimeMs };
+		})
+		.sort((a, b) => b.mtimeMs - a.mtimeMs);
+
+	if (matches.length === 0) {
+		throw new Error(`No ${extension} file found in directory: ${targetPath}`);
+	}
+
+	return matches[0].fullPath;
+}
+
 function main() {
 	const rawArgs = process.argv.slice(2);
 	const dryRun = rawArgs.includes('--dry-run');
-	const positionalArgs = rawArgs.filter((arg) => arg !== '--dry-run');
+	const skipBuild = rawArgs.includes('--skip-build');
+	const positionalArgs = rawArgs.filter((arg) => arg !== '--dry-run' && arg !== '--skip-build');
 	const bumpArg = positionalArgs[0] ?? 'patch';
 
 	const rootDir = process.cwd();
@@ -137,8 +174,12 @@ function main() {
 	}
 
 	runCommand('npm', ['install'], dryRun);
-	runCommand('npm', ['run', 'gui:build'], dryRun);
-	runCommand('npm', ['run', 'android:build:debug'], dryRun);
+	if (skipBuild) {
+		console.log('\nSkipping builds (--skip-build).');
+	} else {
+		runCommand('npm', ['run', 'gui:build'], dryRun);
+		runCommand('npm', ['run', 'android:build:debug'], dryRun);
+	}
 
 	const destDir = path.join(destBaseDir, nextVersion);
 
@@ -147,14 +188,32 @@ function main() {
 		fs.mkdirSync(destDir, { recursive: true });
 	}
 
-	for (const src of [apkSrc, msiSrc]) {
+	const artifacts = [
+		{ target: apkSrc, ext: '.apk' },
+		{ target: msiSrc, ext: '.msi' },
+	];
+
+	for (const { target, ext } of artifacts) {
+		if (dryRun) {
+			let previewSrc = target;
+			try {
+				if (fs.existsSync(target) && fs.statSync(target).isDirectory()) {
+					previewSrc = resolveArtifactFile(target, ext);
+				}
+			} catch {
+				// Keep raw target in dry-run if directory is inaccessible or not yet built
+			}
+			const dest = path.join(destDir, path.basename(previewSrc));
+			console.log(`Copying ${previewSrc} -> ${dest}`);
+			continue;
+		}
+
+		const src = resolveArtifactFile(target, ext);
 		const dest = path.join(destDir, path.basename(src));
 		console.log(`Copying ${src} -> ${dest}`);
-		if (!dryRun) {
-			if (!fs.existsSync(src)) {
-				throw new Error(`Build artifact not found: ${src}`);
-			}
-			fs.copyFileSync(src, dest);
+		fs.copyFileSync(src, dest);
+		if (!fs.existsSync(dest)) {
+			throw new Error(`Copy completed but destination file was not found: ${dest}`);
 		}
 	}
 
