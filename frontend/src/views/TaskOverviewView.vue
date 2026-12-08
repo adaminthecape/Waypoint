@@ -13,7 +13,9 @@ import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiPageHeader from '@/components/ui/UiPageHeader.vue';
 import UiTabs, { type UiTabItem } from '@/components/ui/UiTabs.vue';
+import type { PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import { splitTaskDocument } from '@/utils/taskDocument.js';
+import { useFocusState } from '@/state/focusState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useTaskChatState } from '@/state/taskChatState.js';
 import { useTaskState } from '@/state/taskState.js';
@@ -25,7 +27,8 @@ const emit = defineEmits<{
 	backToWorkspace: [];
 }>();
 
-const { activeTaskTarget } = useNavigationState();
+const { activeTaskTarget, openFocusMode } = useNavigationState();
+const { startFocusSession } = useFocusState();
 const {
 	task,
 	loading,
@@ -158,6 +161,32 @@ async function handleConfirmDelete(): Promise<void> {
 		handleBack();
 	}
 }
+
+const headerActions = computed<PageHeaderAction[]>(() => {
+	if (!task.value || !workspaceId.value || !categoryId.value || !taskId.value) {
+		return [];
+	}
+	return [
+		{
+			id: 'start-focus-task',
+			label: 'Focus',
+			icon: 'bullseye',
+			variant: 'secondary',
+			onClick: () => {
+				openFocusMode();
+				void startFocusSession({
+					task: {
+						workspaceId: workspaceId.value,
+						categoryId: categoryId.value,
+						taskId: taskId.value,
+						stage: task.value!.stage,
+						title: task.value!.title || taskId.value,
+					},
+				});
+			},
+		},
+	];
+});
 </script>
 
 <template>
@@ -165,6 +194,7 @@ async function handleConfirmDelete(): Promise<void> {
 		<UiPageHeader
 			:title="task?.title || taskId || 'Task'"
 			:badge="task?.stage"
+			:actions="headerActions"
 		/>
 
 		<ErrorBanner :message="displayError" />

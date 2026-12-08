@@ -60,6 +60,19 @@ function resolveTaskLabel(
 export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[] {
 	const { activeView } = input;
 
+	if (activeView === 'focus') {
+		return [
+			{
+				id: 'focus',
+				label: 'Focus Mode',
+				icon: 'bullseye',
+				kind: 'settings',
+				clickable: false,
+				active: true,
+			},
+		];
+	}
+
 	if (activeView === 'settings') {
 		return [
 			{

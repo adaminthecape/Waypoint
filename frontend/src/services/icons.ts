@@ -6,9 +6,11 @@ import {
 	faArrowUpRightFromSquare,
 	faBars,
 	faBoltLightning,
+	faBullseye,
 	faCheck,
 	faChevronDown,
 	faChevronRight,
+	faClock,
 	faCloud,
 	faCog,
 	faFileLines,
@@ -21,6 +23,7 @@ import {
 	faMicrophone,
 	faPalette,
 	faPaperPlane,
+	faPause,
 	faPen,
 	faPlay,
 	faPlug,
@@ -28,6 +31,8 @@ import {
 	faRotateLeft,
 	faStop,
 	faTrash,
+	faVolumeHigh,
+	faVolumeXmark,
 	faWifi,
 	faXmark,
 } from '@fortawesome/free-solid-svg-icons';
@@ -41,9 +46,11 @@ library.add(
 	faArrowUp,
 	faArrowUpRightFromSquare,
 	faBars,
+	faBullseye,
 	faCheck,
 	faChevronDown,
 	faChevronRight,
+	faClock,
 	faCloud,
 	faCog,
 	faFileLines,
@@ -56,6 +63,7 @@ library.add(
 	faMicrophone,
 	faPalette,
 	faPaperPlane,
+	faPause,
 	faPen,
 	faPlay,
 	faPlug,
@@ -63,6 +71,8 @@ library.add(
 	faRotateLeft,
 	faStop,
 	faTrash,
+	faVolumeHigh,
+	faVolumeXmark,
 	faWifi,
 	faBoltLightning,
 	faXmark,
@@ -73,9 +83,11 @@ export type AppIconName =
 	| 'arrow-left'
 	| 'arrow-up'
 	| 'bars'
+	| 'bullseye'
 	| 'check'
 	| 'chevron-down'
 	| 'chevron-right'
+	| 'clock'
 	| 'cloud'
 	| 'cog'
 	| 'edit'
@@ -87,6 +99,7 @@ export type AppIconName =
 	| 'task'
 	| 'mic'
 	| 'palette'
+	| 'pause'
 	| 'play'
 	| 'plug'
 	| 'plus'
@@ -96,6 +109,8 @@ export type AppIconName =
 	| 'send'
 	| 'stop'
 	| 'trash'
+	| 'volume-high'
+	| 'volume-mute'
 	| 'wifi'
 	| 'assistant'
 	| 'close';
@@ -105,9 +120,11 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	'arrow-left': ['fas', 'arrow-left'],
 	'arrow-up': ['fas', 'arrow-up'],
 	bars: ['fas', 'bars'],
+	bullseye: ['fas', 'bullseye'],
 	check: ['fas', 'check'],
 	'chevron-down': ['fas', 'chevron-down'],
 	'chevron-right': ['fas', 'chevron-right'],
+	clock: ['fas', 'clock'],
 	cloud: ['fas', 'cloud'],
 	cog: ['fas', 'cog'],
 	edit: ['fas', 'pen'],
@@ -119,6 +136,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	task: ['fas', 'list-check'],
 	mic: ['fas', 'microphone'],
 	palette: ['fas', 'palette'],
+	pause: ['fas', 'pause'],
 	play: ['fas', 'play'],
 	plug: ['fas', 'plug'],
 	plus: ['fas', 'plus'],
@@ -128,6 +146,8 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	send: ['fas', 'paper-plane'],
 	stop: ['fas', 'stop'],
 	trash: ['fas', 'trash'],
+	'volume-high': ['fas', 'volume-high'],
+	'volume-mute': ['fas', 'volume-xmark'],
 	wifi: ['fas', 'wifi'],
 	assistant: ['fas', 'bolt-lightning'],
 	close: ['fas', 'xmark'],

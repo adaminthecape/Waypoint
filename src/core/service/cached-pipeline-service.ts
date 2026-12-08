@@ -519,6 +519,33 @@ export class CachedPipelineService implements PipelineService {
 		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:chat`);
 	}
 
+	async runFocusTurn(
+		input: Parameters<PipelineService['runFocusTurn']>[0],
+	): ReturnType<PipelineService['runFocusTurn']> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const result = await this.inner.runFocusTurn({ ...input, workspaceId: wid });
+		if (result.toolEvents.length > 0) {
+			this.invalidatePrefix(`ws:${wid}:`);
+		}
+		return result;
+	}
+
+	async summarizeFocusSession(
+		input: Parameters<PipelineService['summarizeFocusSession']>[0],
+	): ReturnType<PipelineService['summarizeFocusSession']> {
+		const wid = await this.resolveWid(input.workspaceId);
+		return this.inner.summarizeFocusSession({ ...input, workspaceId: wid });
+	}
+
+	async saveFocusSummary(
+		input: Parameters<PipelineService['saveFocusSummary']>[0],
+	): ReturnType<PipelineService['saveFocusSummary']> {
+		const wid = await this.resolveWid(input.workspaceId);
+		const saved = await this.inner.saveFocusSummary({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:`);
+		return saved;
+	}
+
 	async getSettings(): Promise<SettingsSummary> {
 		return this.cached('app:settings', this.ttlMs, () => this.inner.getSettings());
 	}

@@ -5,6 +5,7 @@ export type ActiveView =
 	| 'dashboard'
 	| 'category-overview'
 	| 'task-overview'
+	| 'focus'
 	| 'settings'
 	| 'workspace-settings'
 	| 'category-settings'
@@ -57,6 +58,10 @@ export function openCategorySettings(workspaceId: string, categoryId: string): v
 	activeView.value = 'category-settings';
 }
 
+export function openFocusMode(): void {
+	activeView.value = 'focus';
+}
+
 export function useNavigationState() {
 	return {
 		activeView: readonly(activeView),
@@ -69,5 +74,6 @@ export function useNavigationState() {
 		openTaskOverview,
 		openWorkspaceSettings,
 		openCategorySettings,
+		openFocusMode,
 	};
 }

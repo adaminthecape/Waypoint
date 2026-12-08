@@ -1,6 +1,7 @@
 import { z } from 'zod';
 import { PipelineError, formatZodIssues } from '../../utils/errors.js';
 import type { Stage } from '../../pipeline/utils.js';
+import { transitionInstance } from '../../pipeline/transitions.js';
 import type { ToolDefinition } from '../openai.js';
 import {
 	appendLinesToSection,
@@ -16,9 +17,9 @@ import type { App } from '../../domain/AppService.js';
 export interface ToolContext {
 	app: App;
 	wid: string;
-	category: string;
-	id: string;
-	stage: Stage;
+	category?: string;
+	id?: string;
+	stage?: Stage;
 }
 
 export interface Tool {
@@ -76,17 +77,26 @@ function withTimelineNotes(text: string, notes: string[]): string {
 	);
 }
 
+function requireTaskContext(ctx: ToolContext): { category: string; id: string; stage: Stage } {
+	if (!ctx.category || !ctx.id || !ctx.stage) {
+		throw new PipelineError('No task is currently attached to this session.');
+	}
+	return { category: ctx.category, id: ctx.id, stage: ctx.stage };
+}
+
 async function readCurrentText(ctx: ToolContext): Promise<string> {
-	return (await ctx.app.instances().getInstanceDocument(ctx.wid, ctx.category, ctx.stage, ctx.id)).getText();
+	const task = requireTaskContext(ctx);
+	return (await ctx.app.instances().getInstanceDocument(ctx.wid, task.category, task.stage, task.id)).getText();
 }
 
 async function writeCurrentText(ctx: ToolContext, text: string): Promise<void> {
+	const task = requireTaskContext(ctx);
 	await ctx.app.instances().updateInstance(
 		ctx.wid,
-		ctx.category,
-		ctx.stage,
-		ctx.id,
-		new InstanceDocument({ id: ctx.id, category: ctx.category, stage: ctx.stage }, text),
+		task.category,
+		task.stage,
+		task.id,
+		new InstanceDocument({ id: task.id, category: task.category, stage: task.stage }, text),
 	);
 }
 
@@ -200,12 +210,13 @@ const addToTemplateChecklist = defineTool({
 		items: z.array(singleLineText).min(1).max(MAX_CHECKLIST_ITEMS),
 	}),
 	run: async ({ items }, ctx) => {
-		const template = await ctx.app.categories().loadCategoryTemplate(ctx.wid, ctx.category);
+		const task = requireTaskContext(ctx);
+		const template = await ctx.app.categories().loadCategoryTemplate(ctx.wid, task.category);
 		const updated = items.reduce(
 			(current, item) => appendLinesToSection(current, 'Checklist', [`- [ ] ${item}`]),
 			template,
 		);
-		await ctx.app.categories().saveCategoryTemplate(ctx.wid, ctx.category, updated);
+		await ctx.app.categories().saveCategoryTemplate(ctx.wid, task.category, updated);
 		return { added: items.length };
 	},
 });
@@ -236,9 +247,10 @@ const addToTemplate = defineTool({
 			.describe('Markdown to add. May span several lines.'),
 	}),
 	run: async ({ section, text }, ctx) => {
-		const template = await ctx.app.categories().loadCategoryTemplate(ctx.wid, ctx.category);
+		const task = requireTaskContext(ctx);
+		const template = await ctx.app.categories().loadCategoryTemplate(ctx.wid, task.category);
 		const updated = appendLinesToSection(template, section, text.split(/\r?\n/));
-		await ctx.app.categories().saveCategoryTemplate(ctx.wid, ctx.category, updated);
+		await ctx.app.categories().saveCategoryTemplate(ctx.wid, task.category, updated);
 		return { section };
 	},
 });
@@ -267,7 +279,8 @@ const setCategoryData = defineTool({
 			),
 	}),
 	run: async ({ key, value }, ctx) => {
-		await ctx.app.categories().saveCategoryData(ctx.wid, ctx.category, key, value);
+		const task = requireTaskContext(ctx);
+		await ctx.app.categories().saveCategoryData(ctx.wid, task.category, key, value);
 		return { key };
 	},
 });
@@ -283,7 +296,8 @@ const setReminder = defineTool({
 		),
 	}),
 	run: async (args, ctx) => {
-		const reminder = await ctx.app.reminders().addCategoryReminder(ctx.wid, ctx.category, ctx.id, args);
+		const task = requireTaskContext(ctx);
+		const reminder = await ctx.app.reminders().addCategoryReminder(ctx.wid, task.category, task.id, args);
 		return { reminder_id: reminder.id };
 	},
 });
@@ -297,7 +311,8 @@ const snoozeCategoryReminderTool = defineTool({
 		until: isoDateTime.describe('ISO 8601 date and time with an offset.'),
 	}),
 	run: async (args, ctx) => {
-		const reminder = await ctx.app.reminders().snoozeCategoryReminder(ctx.wid, ctx.category, ctx.id, args);
+		const task = requireTaskContext(ctx);
+		const reminder = await ctx.app.reminders().snoozeCategoryReminder(ctx.wid, task.category, task.id, args);
 		return { reminder_id: reminder.id, snoozed_until: reminder.snoozed_until };
 	},
 });
@@ -333,6 +348,161 @@ const addTags = defineTool({
 	},
 });
 
+const listCategories = defineTool({
+	name: 'list_categories',
+	description:
+		'Lists all existing categories in the current workspace with their IDs, titles, descriptions, and stages. Call this before creating a task so items are routed to an existing category.',
+	schema: z.object({}),
+	run: async (_args, ctx) => {
+		const categories = await ctx.app.listCategories(ctx.wid);
+		return {
+			categories: categories.map((cat) => ({
+				id: cat.name ?? cat.title,
+				title: cat.title,
+				description: cat.description,
+				stages: cat.stages,
+			})),
+		};
+	},
+});
+
+const createTask = defineTool({
+	name: 'create_task',
+	description:
+		'Creates a new task instance in an existing category to capture a side-quest, follow-up, or standalone item. Call list_categories first if unsure which category ID to use.',
+	schema: z.object({
+		category: z.string().trim().min(1).describe('Existing category ID.'),
+		title: singleLineText.describe('Short, clear task title.'),
+		notes: z
+			.string()
+			.trim()
+			.max(MAX_TEMPLATE_TEXT_LENGTH)
+			.optional()
+			.describe('Optional details or context for the task.'),
+		stage: z
+			.string()
+			.trim()
+			.min(1)
+			.optional()
+			.describe('Optional target stage (defaults to the category initial stage).'),
+	}),
+	run: async ({ category, title, notes, stage }, ctx) => {
+		const body = notes ? `# ${title}\n\n${notes}` : `# ${title}`;
+		const created = await ctx.app.categories().createNote(ctx.wid, category, body);
+		if (stage && stage !== created.stage) {
+			const moved = await transitionInstance(ctx.app, ctx.wid, created.id, stage, {
+				category: created.category,
+			});
+			return { id: moved.id, category: moved.category, stage: moved.to, title };
+		}
+		return { id: created.id, category: created.category, stage: created.stage, title };
+	},
+});
+
+const appendNotes = defineTool({
+	name: 'append_notes',
+	description:
+		'Appends a progress note to the Notes section of the currently attached task (or a specified task) and records it in the Timeline.',
+	schema: z.object({
+		text: singleLineText,
+		category: z.string().trim().min(1).optional(),
+		id: z.string().trim().min(1).optional(),
+	}),
+	run: async ({ text, category, id }, ctx) => {
+		const targetId = id ?? ctx.id;
+		if (!targetId) {
+			throw new PipelineError('No task is currently attached to append notes to.');
+		}
+		const ref = await ctx.app.instances().findInstanceRef(ctx.wid, category ?? ctx.category, targetId);
+		const result = await ctx.app.instances().addNote(ctx.wid, ref.category, ref.stage, ref.id, text);
+		return { id: ref.id, category: ref.category, note: result };
+	},
+});
+
+const updateChecklist = defineTool({
+	name: 'update_checklist',
+	description:
+		'Adds, checks off, or unchecks items in the Checklist section of the currently attached task.',
+	schema: z.object({
+		action: z.enum(['add', 'check', 'uncheck']),
+		items: z.array(singleLineText).min(1).max(MAX_CHECKLIST_ITEMS),
+	}),
+	run: async ({ action, items }, ctx) => {
+		let current = await readCurrentText(ctx);
+		const timelineNotes: string[] = [];
+		for (const item of items) {
+			if (action === 'add') {
+				current = appendLinesToSection(current, 'Checklist', [`- [ ] ${item}`]);
+				timelineNotes.push(`checklist: added "${item}"`);
+			} else if (action === 'check') {
+				current = markChecklistItemDone(current, item);
+				timelineNotes.push(`checklist: checked "${item}"`);
+			} else {
+				current = unmarkChecklistItemDone(current, item);
+				timelineNotes.push(`checklist: unchecked "${item}"`);
+			}
+		}
+		await writeCurrentText(ctx, withTimelineNotes(current, timelineNotes));
+		return { action, count: items.length };
+	},
+});
+
+const moveTaskStage = defineTool({
+	name: 'move_task_stage',
+	description:
+		'Moves the currently attached task (or a specified task) to another lifecycle stage (e.g., active, paused, completed).',
+	schema: z.object({
+		stage: z.string().trim().min(1),
+		category: z.string().trim().min(1).optional(),
+		id: z.string().trim().min(1).optional(),
+	}),
+	run: async ({ stage, category, id }, ctx) => {
+		const targetId = id ?? ctx.id;
+		if (!targetId) {
+			throw new PipelineError('No task is currently attached to move.');
+		}
+		const moved = await transitionInstance(ctx.app, ctx.wid, targetId, stage, {
+			category: category ?? ctx.category,
+		});
+		return moved;
+	},
+});
+
+const addReminder = defineTool({
+	name: 'add_reminder',
+	description:
+		'Attaches a reminder to the currently attached task (or a specified task) from a spoken thought.',
+	schema: z.object({
+		text: singleLineText,
+		due_at: isoDateTime.describe(
+			'ISO 8601 date and time with an offset, such as 2026-11-17T15:00:00+02:00.',
+		),
+		category: z.string().trim().min(1).optional(),
+		id: z.string().trim().min(1).optional(),
+	}),
+	run: async ({ text, due_at, category, id }, ctx) => {
+		const targetId = id ?? ctx.id;
+		if (!targetId) {
+			throw new PipelineError('No task is currently attached to add a reminder to.');
+		}
+		const ref = await ctx.app.instances().findInstanceRef(ctx.wid, category ?? ctx.category, targetId);
+		const reminder = await ctx.app.reminders().addCategoryReminder(ctx.wid, ref.category, ref.id, {
+			text,
+			due_at,
+		});
+		return { reminder_id: reminder.id, category: ref.category, id: ref.id };
+	},
+});
+
+export const FOCUS_TOOL_NAMES: readonly string[] = [
+	'list_categories',
+	'create_task',
+	'append_notes',
+	'update_checklist',
+	'move_task_stage',
+	'add_reminder',
+];
+
 /** Tools available to stage agents. An agent may use only the tools it lists in its front matter. */
 export const TOOL_REGISTRY: ToolRegistry = createRegistry([
 	addToChecklist,
@@ -347,4 +517,10 @@ export const TOOL_REGISTRY: ToolRegistry = createRegistry([
 	setCategoryData,
 	setReminder,
 	snoozeCategoryReminderTool,
+	listCategories,
+	createTask,
+	appendNotes,
+	updateChecklist,
+	moveTaskStage,
+	addReminder,
 ]);

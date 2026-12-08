@@ -19,6 +19,14 @@ import {
 } from '../llm/runner.js';
 import { assertThinkingLevel, type ThinkingLevel } from '../llm/thinking.js';
 import type { ChatHistoryTurn } from '../pipeline/chat-history.js';
+import type { ChatTurn } from '../llm/chat.js';
+import {
+	FocusAgent,
+	type FocusAttachedTask,
+	type FocusSummaryResult,
+	type FocusTurnResult,
+	type FocusUtteranceRecord,
+} from '../llm/focus.js';
 import { openAiLlmClient, type LlmClient } from '../llm/openai.js';
 import type { CredentialStore, SttClient, SttModelInfo, SttTranscribeOptions } from '../ports.js';
 import { choiceList, DEFAULT_PROVIDERS, FALLBACK_MODELS } from './catalog.js';
@@ -230,6 +238,35 @@ export interface PipelineService {
 		category: string;
 		id: string;
 	}): Promise<void>;
+	/** Runs one Focus Mode turn (silent logging/tool capture or brief spoken reply). */
+	runFocusTurn(input: {
+		workspaceId?: string;
+		utterance: string;
+		addressed: boolean;
+		elapsedSeconds: number;
+		attachedTask?: FocusAttachedTask;
+		history?: ChatTurn[];
+	}): Promise<FocusTurnResult>;
+	/** Generates a concrete Focus Mode summary grounded in session utterances and deterministic duration. */
+	summarizeFocusSession(input: {
+		workspaceId?: string;
+		startedAt: string;
+		endedAt: string;
+		elapsedSeconds: number;
+		utterances: FocusUtteranceRecord[];
+		attachedTask?: FocusAttachedTask;
+	}): Promise<FocusSummaryResult>;
+	/** Persists a Focus Mode summary to the attached task or as a new completed Kanban item. */
+	saveFocusSummary(input: {
+		workspaceId?: string;
+		summary: string;
+		startedAt: string;
+		endedAt: string;
+		elapsedSeconds: number;
+		attachedTask?: FocusAttachedTask;
+		targetCategory?: string;
+		title?: string;
+	}): Promise<{ category: string; id: string; stage: Stage }>;
 	getSettings(): Promise<SettingsSummary>;
 	setProvider(name: string): Promise<void>;
 	setModel(model: string): Promise<void>;
@@ -684,6 +721,82 @@ export function createPipelineService({
 			assertCategoryName(input.category);
 			const wid = input.workspaceId ?? (await this.wid());
 			await new AgentOrchestrator(app, wid).clearChatHistory(input.category, input.id);
+		},
+
+		async runFocusTurn(input) {
+			const utterance = requireText(input.utterance, 'Utterance');
+			if (input.attachedTask) {
+				assertCategoryName(input.attachedTask.category);
+			}
+			const wid = input.workspaceId ?? (await this.wid());
+			const runtime = await loadAgents();
+			const agent = new FocusAgent(app, wid, runtime);
+			return agent.runTurn({
+				utterance,
+				addressed: input.addressed,
+				elapsedSeconds: input.elapsedSeconds,
+				...(input.attachedTask ? { attachedTask: input.attachedTask } : {}),
+				...(input.history ? { history: input.history } : {}),
+			});
+		},
+
+		async summarizeFocusSession(input) {
+			if (input.attachedTask) {
+				assertCategoryName(input.attachedTask.category);
+			}
+			const wid = input.workspaceId ?? (await this.wid());
+			let runtime: AgentRuntime;
+			try {
+				runtime = await loadAgents();
+			} catch {
+				runtime = {
+					provider: '',
+					baseUrl: '',
+					apiKey: '',
+					model: '',
+					maxIterations: 1,
+					timeoutMs: 10000,
+					tools: {},
+				};
+			}
+			const agent = new FocusAgent(app, wid, runtime);
+			return agent.summarizeSession({
+				startedAt: input.startedAt,
+				endedAt: input.endedAt,
+				elapsedSeconds: input.elapsedSeconds,
+				utterances: input.utterances,
+				...(input.attachedTask ? { attachedTask: input.attachedTask } : {}),
+			});
+		},
+
+		async saveFocusSummary(input) {
+			const summary = requireText(input.summary, 'Summary');
+			if (input.attachedTask) {
+				assertCategoryName(input.attachedTask.category);
+			}
+			if (input.targetCategory) {
+				assertCategoryName(input.targetCategory);
+			}
+			const wid = input.workspaceId ?? (await this.wid());
+			const dummyRuntime: AgentRuntime = {
+				provider: '',
+				baseUrl: '',
+				apiKey: '',
+				model: '',
+				maxIterations: 1,
+				timeoutMs: 10000,
+				tools: {},
+			};
+			const agent = new FocusAgent(app, wid, dummyRuntime);
+			return agent.saveSummary({
+				summary,
+				startedAt: input.startedAt,
+				endedAt: input.endedAt,
+				elapsedSeconds: input.elapsedSeconds,
+				...(input.attachedTask ? { attachedTask: input.attachedTask } : {}),
+				...(input.targetCategory ? { targetCategory: input.targetCategory } : {}),
+				...(input.title ? { title: input.title } : {}),
+			});
 		},
 
 		async getSettings() {

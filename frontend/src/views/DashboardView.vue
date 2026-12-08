@@ -11,6 +11,7 @@ import TaskDetailModal from '@/components/dashboard/TaskDetailModal.vue';
 import WorkspaceTaskTable from '@/components/dashboard/WorkspaceTaskTable.vue';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useAppState } from '@/state/appState.js';
+import { useFocusState } from '@/state/focusState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 
 const emit = defineEmits<{
@@ -22,7 +23,9 @@ const {
 	openCategoryOverview,
 	openTaskOverview,
 	openWorkspaceSettings,
+	openFocusMode,
 } = useNavigationState();
+const { startFocusSession } = useFocusState();
 const {
 	state,
 	categories,
@@ -75,6 +78,16 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 			icon: 'plus',
 			variant: 'secondary',
 			onClick: openAddCategoryDialog,
+		},
+		{
+			id: 'start-focus',
+			label: 'Focus',
+			icon: 'bullseye',
+			variant: 'secondary',
+			onClick: () => {
+				openFocusMode();
+				void startFocusSession({ targetCategory: categories.value[0]?.id });
+			},
 		},
 		{
 			id: 'workspace-settings',

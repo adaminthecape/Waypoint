@@ -13,6 +13,7 @@ import SettingsView from '@/views/SettingsView.vue';
 import WorkspaceSettingsView from '@/views/WorkspaceSettingsView.vue';
 import CategorySettingsView from '@/views/CategorySettingsView.vue';
 import AiQueueView from '@/views/AiQueueView.vue';
+import FocusModeView from '@/views/FocusModeView.vue';
 import { useAppState } from '@/state/appState.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useNavigationState } from '@/state/navigationState.js';
@@ -260,6 +261,10 @@ onMounted(async () => {
 				<AiQueueView
 					v-else-if="activeView === 'ai-queue'"
 					@back="navigateTo('settings')"
+				/>
+				<FocusModeView
+					v-else-if="activeView === 'focus'"
+					@exit="navigateTo('dashboard')"
 				/>
 				<SettingsView
 					v-else
