@@ -192,6 +192,7 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 <template>
 	<main class="task-overview-page" :class="{ 'fill-viewport': activeTab === 'chat' && !loading && !!task }">
 		<UiPageHeader
+			icon="task"
 			:title="task?.title || taskId || 'Task'"
 			:badge="task?.stage"
 			:actions="headerActions"

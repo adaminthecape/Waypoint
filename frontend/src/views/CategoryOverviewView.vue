@@ -88,7 +88,7 @@ function handleOpenSettings(): void {
 const headerActions = computed<PageHeaderAction[]>(() => [
 	{
 		id: 'add-task',
-		label: 'Task',
+		label: 'Add Task',
 		icon: 'plus',
 		variant: 'primary',
 		disabled: loading.value || !workspaceId.value || !categoryId.value,
@@ -96,7 +96,7 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 	},
 	{
 		id: 'category-settings',
-		label: 'Category Settings',
+		label: 'Settings',
 		icon: 'cog',
 		variant: 'secondary',
 		onClick: handleOpenSettings,
@@ -154,6 +154,7 @@ async function handleCreateTask(payload: {
 <template>
 	<main class="overview-page" @click="handleClearFocus">
 		<UiPageHeader
+			icon="category"
 			:title="metadata?.title ?? categoryId"
 			:actions="headerActions"
 		/>

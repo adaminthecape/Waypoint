@@ -16,7 +16,7 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 		id: 'workspaces',
 		label: 'Workspaces',
 		description: 'Manage registered local workspace folders and active workspace selection.',
-		icon: 'folder',
+		icon: 'workspace',
 		keywords: ['workspace', 'folder', 'directory', 'project', 'path'],
 	},
 	{

@@ -145,6 +145,7 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 <template>
 	<div class="workspace-settings">
 		<UiPageHeader
+			icon="cog"
 			:title="workspace?.name ?? workspaceId"
 			:code-badge="workspaceId"
 			:badge="isActive ? 'Active' : undefined"

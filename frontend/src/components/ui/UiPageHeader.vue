@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppIconName } from '@/services/icons.js';
+import AppIcon from '@/components/common/AppIcon.vue';
 import UiActionMenu from '@/components/ui/UiActionMenu.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
@@ -17,6 +18,7 @@ export interface PageHeaderAction {
 withDefaults(
 	defineProps<{
 		title: string;
+		icon?: AppIconName;
 		codeBadge?: string;
 		badge?: string;
 		badgeVariant?: 'default' | 'accent';
@@ -24,6 +26,7 @@ withDefaults(
 		collapseActionsOnMobile?: boolean;
 	}>(),
 	{
+		icon: undefined,
 		codeBadge: undefined,
 		badge: undefined,
 		badgeVariant: 'accent',
@@ -36,6 +39,7 @@ withDefaults(
 <template>
 	<header class="ui-page-header">
 		<div class="title-row">
+			<AppIcon v-if="icon" :name="icon" class="page-icon" />
 			<h1 class="page-title">{{ title }}</h1>
 			<code v-if="codeBadge" class="code-badge">{{ codeBadge }}</code>
 			<UiBadge v-if="badge" :variant="badgeVariant">{{ badge }}</UiBadge>
@@ -93,6 +97,12 @@ withDefaults(
 	gap: var(--space-sm);
 	min-width: 0;
 	flex: 1 1 auto;
+}
+
+.page-icon {
+	font-size: 1.15rem;
+	color: var(--accent);
+	flex-shrink: 0;
 }
 
 .page-title {

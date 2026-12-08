@@ -54,7 +54,7 @@ function statusLabel(state?: CloudConnectionState): string {
 					<div class="workspace-info">
 						<div class="workspace-title">
 							<AppIcon
-								:name="isCloudWorkspace(ws) ? 'cloud' : 'folder'"
+								:name="isCloudWorkspace(ws) ? 'cloud' : 'workspace'"
 								class="source-icon"
 								:title="isCloudWorkspace(ws) ? 'Cloud workspace' : 'Local workspace'"
 							/>

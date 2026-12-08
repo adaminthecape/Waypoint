@@ -202,8 +202,8 @@ function handleConfirmClearReminders(): void {
 <template>
 	<div class="category-settings">
 		<UiPageHeader
+			icon="cog"
 			:title="metadata?.title ?? categoryId"
-			:code-badge="`${workspaceId} / ${categoryId}`"
 			:actions="headerActions"
 		/>
 

@@ -66,7 +66,7 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 	return [
 		{
 			id: 'add-task',
-			label: 'Task',
+			label: 'Add Task',
 			icon: 'plus',
 			variant: 'primary',
 			disabled: categories.value.length === 0,
@@ -74,7 +74,7 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 		},
 		{
 			id: 'add-category',
-			label: 'Category',
+			label: 'Add Category',
 			icon: 'plus',
 			variant: 'secondary',
 			onClick: openAddCategoryDialog,
@@ -190,6 +190,7 @@ watch(
 	<main class="dashboard">
 		<UiPageHeader
 			v-if="appState.activeWorkspaceId"
+			:icon="appState.activeWorkspace?.type === 'cloud' ? 'cloud' : 'workspace'"
 			:title="appState.activeWorkspace?.name ?? appState.activeWorkspaceId"
 			:actions="headerActions"
 		/>

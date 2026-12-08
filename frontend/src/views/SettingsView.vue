@@ -183,6 +183,7 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 <template>
 	<main class="settings-view">
 		<UiPageHeader
+			icon="cog"
 			title="App Settings"
 			:actions="headerActions"
 		/>

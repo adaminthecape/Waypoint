@@ -29,6 +29,7 @@ onUnmounted(stopPolling);
 <template>
 	<main class="mx-auto flex w-full max-w-5xl flex-col gap-5 p-6 text-left">
 		<UiPageHeader
+			icon="plug"
 			title="AI Queue"
 			:actions="headerActions"
 		/>

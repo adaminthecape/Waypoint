@@ -97,6 +97,7 @@ export type AppIconName =
 	| 'folder-open'
 	| 'category'
 	| 'task'
+	| 'workspace'
 	| 'mic'
 	| 'palette'
 	| 'pause'
@@ -134,6 +135,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	'folder-open': ['fas', 'folder-open'],
 	category: ['fas', 'layer-group'],
 	task: ['fas', 'list-check'],
+	workspace: ['fas', 'folder'],
 	mic: ['fas', 'microphone'],
 	palette: ['fas', 'palette'],
 	pause: ['fas', 'pause'],

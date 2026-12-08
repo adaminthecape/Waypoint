@@ -76,7 +76,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 			{
 				id: 'focus-context',
 				label: focusContextLabel,
-				icon: input.focusTaskTarget ? 'task' : 'folder',
+				icon: input.focusTaskTarget ? 'task' : 'workspace',
 				kind: 'task',
 				clickable: false,
 				active: false,
@@ -133,7 +133,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 			items.push({
 				id: `ws:${wid}`,
 				label: resolveWorkspaceLabel(input.workspaces, wid),
-				icon: 'folder',
+				icon: 'workspace',
 				kind: 'workspace',
 				clickable: true,
 				active: false,
@@ -156,7 +156,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 			{
 				id: `ws:${workspaceId}`,
 				label: resolveWorkspaceLabel(input.workspaces, workspaceId),
-				icon: 'folder',
+				icon: 'workspace',
 				kind: 'workspace',
 				clickable: true,
 				active: false,
@@ -186,7 +186,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 			{
 				id: `ws:${workspaceId}`,
 				label: resolveWorkspaceLabel(input.workspaces, workspaceId),
-				icon: 'folder',
+				icon: 'workspace',
 				kind: 'workspace',
 				clickable: true,
 				active: false,
@@ -208,7 +208,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 			{
 				id: `ws:${workspaceId}`,
 				label: resolveWorkspaceLabel(input.workspaces, workspaceId),
-				icon: 'folder',
+				icon: 'workspace',
 				kind: 'workspace',
 				clickable: true,
 				active: false,
@@ -237,7 +237,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 		{
 			id: wid ? `ws:${wid}` : 'dashboard',
 			label: wid ? resolveWorkspaceLabel(input.workspaces, wid) : 'Workspaces',
-			icon: 'folder',
+			icon: 'workspace',
 			kind: 'workspace',
 			clickable: false,
 			active: true,
