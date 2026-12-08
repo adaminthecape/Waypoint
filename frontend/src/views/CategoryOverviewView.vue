@@ -233,7 +233,7 @@ async function handleCreateTask(payload: {
 .overview-page {
 	max-width: 1280px;
 	width: 100%;
-	height: calc(100svh - 44px - env(safe-area-inset-bottom, 0px));
+	height: calc(100svh - 44px);
 	margin: 0 auto;
 	padding: 1.25rem;
 	display: flex;

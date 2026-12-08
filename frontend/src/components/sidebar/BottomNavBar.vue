@@ -212,9 +212,9 @@ onBeforeUnmount(() => {
 	display: flex;
 	align-items: center;
 	gap: 8px;
-	height: calc(44px + env(safe-area-inset-bottom, 0px));
+	height: 44px;
 	min-height: 44px;
-	padding: 0 10px env(safe-area-inset-bottom, 0px);
+	padding: 0 10px;
 	background: var(--bg);
 	border-top: 1px solid var(--border);
 	box-sizing: border-box;

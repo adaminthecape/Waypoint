@@ -273,7 +273,7 @@ function formatDate(dateString: string): string {
 }
 
 .task-overview-page.fill-viewport {
-	height: calc(100svh - 44px - env(safe-area-inset-bottom, 0px));
+	height: calc(100svh - 44px);
 	padding-bottom: var(--space-md);
 	overflow: hidden;
 }
