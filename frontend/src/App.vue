@@ -2,7 +2,8 @@
 import { computed, onMounted } from 'vue';
 import { isCloudWorkspace } from '@core/config/app-config.js';
 import AppSidebar from '@/components/sidebar/AppSidebar.vue';
-import SidebarTrigger from '@/components/sidebar/SidebarTrigger.vue';
+import BottomNavBar from '@/components/sidebar/BottomNavBar.vue';
+import { buildBreadcrumbs } from '@/components/sidebar/breadcrumbs.js';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import DashboardView from '@/views/DashboardView.vue';
@@ -86,10 +87,48 @@ const highlightedTaskKey = computed<string | null>(() => {
 	return null;
 });
 
+const breadcrumbs = computed(() =>
+	buildBreadcrumbs({
+		activeView: activeView.value,
+		activeWorkspaceId: appState.activeWorkspaceId,
+		activeCategoryTarget: activeCategoryTarget.value,
+		activeTaskTarget: activeTaskTarget.value,
+		settingsWorkspaceId: settingsWorkspaceId.value,
+		settingsCategoryTarget: settingsCategoryTarget.value,
+		workspaces: appState.settings?.workspaces ?? {},
+		workspaceCategories: sidebar.workspaceCategories as Record<string, any>,
+		categoryInstances: sidebar.categoryInstances,
+	}),
+);
+
+function handleSelectBreadcrumb(id: string): void {
+	if (id === 'app-settings') {
+		navigateTo('settings');
+		return;
+	}
+	if (id.startsWith('ws:')) {
+		const wid = id.slice(3);
+		void handleSelectWorkspace(wid);
+		return;
+	}
+	if (id.startsWith('cat:')) {
+		const rest = id.slice(4);
+		const sep = rest.indexOf(':');
+		if (sep !== -1) {
+			const wid = rest.slice(0, sep);
+			const cid = rest.slice(sep + 1);
+			void handleSelectCategory(wid, cid);
+		}
+	}
+}
+
 async function handleSelectWorkspace(wid: string): Promise<void> {
 	await selectWorkspace(wid);
 	await loadDashboard();
 	navigateTo('dashboard');
+	if (!sidebar.isPersistentMode.value) {
+		sidebar.closeSidebar();
+	}
 }
 
 async function handleSelectCategory(wid: string, cid: string): Promise<void> {
@@ -98,6 +137,9 @@ async function handleSelectCategory(wid: string, cid: string): Promise<void> {
 		await loadDashboard();
 	}
 	openCategoryOverview(wid, cid);
+	if (!sidebar.isPersistentMode.value) {
+		sidebar.closeSidebar();
+	}
 }
 
 async function handleSelectTask(wid: string, cid: string, tid: string): Promise<void> {
@@ -106,10 +148,16 @@ async function handleSelectTask(wid: string, cid: string, tid: string): Promise<
 		await loadDashboard();
 	}
 	openTaskOverview(wid, cid, tid);
+	if (!sidebar.isPersistentMode.value) {
+		sidebar.closeSidebar();
+	}
 }
 
 function handleOpenSettings(): void {
 	navigateTo('settings');
+	if (!sidebar.isPersistentMode.value) {
+		sidebar.closeSidebar();
+	}
 }
 
 onMounted(async () => {
@@ -131,6 +179,7 @@ onMounted(async () => {
 	<div class="app-shell">
 		<AppSidebar
 			:open="sidebar.isOpen.value"
+			:persistent="sidebar.isPersistentMode.value"
 			:active-view="activeView"
 			:workspaces="appState.settings?.workspaces ?? {}"
 			:cloud-states="cloudStates"
@@ -164,59 +213,66 @@ onMounted(async () => {
 		/>
 
 		<div class="app-main">
-			<UiBanner
-				v-if="
-					activeWorkspaceDisconnected &&
-					activeView !== 'settings' &&
-					activeView !== 'workspace-settings'
-				"
-				variant="warning"
-				:message="`Cloud workspace &quot;${appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
-			>
-				<div class="cloud-offline-banner">
-					<UiButton
-						size="sm"
-						variant="secondary"
-						icon="reset"
-						:disabled="cloudStates[appState.activeWorkspaceId ?? '']?.status === 'connecting'"
-						@click="appState.activeWorkspaceId && reconnectCloudWorkspace(appState.activeWorkspaceId)"
-					>
-						Reconnect
-					</UiButton>
-				</div>
-			</UiBanner>
-			<DashboardView
-				v-if="activeView === 'dashboard'"
-				@open-settings="navigateTo('settings')"
-			/>
-			<CategoryOverviewView
-				v-else-if="activeView === 'category-overview'"
-				@back="navigateTo('dashboard')"
-			/>
-			<TaskOverviewView
-				v-else-if="activeView === 'task-overview'"
-				@back-to-category="openCategoryOverview"
-				@back-to-workspace="navigateTo('dashboard')"
-			/>
-			<WorkspaceSettingsView
-				v-else-if="activeView === 'workspace-settings'"
-				@back="navigateTo('dashboard')"
-			/>
-			<CategorySettingsView
-				v-else-if="activeView === 'category-settings'"
-				@back="navigateTo('dashboard')"
-			/>
-			<AiQueueView
-				v-else-if="activeView === 'ai-queue'"
-				@back="navigateTo('settings')"
-			/>
-			<SettingsView
-				v-else
-				@back="navigateTo('dashboard')"
+			<div class="app-main-content">
+				<UiBanner
+					v-if="
+						activeWorkspaceDisconnected &&
+						activeView !== 'settings' &&
+						activeView !== 'workspace-settings'
+					"
+					variant="warning"
+					:message="`Cloud workspace &quot;${appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
+				>
+					<div class="cloud-offline-banner">
+						<UiButton
+							size="sm"
+							variant="secondary"
+							icon="reset"
+							:disabled="cloudStates[appState.activeWorkspaceId ?? '']?.status === 'connecting'"
+							@click="appState.activeWorkspaceId && reconnectCloudWorkspace(appState.activeWorkspaceId)"
+						>
+							Reconnect
+						</UiButton>
+					</div>
+				</UiBanner>
+				<DashboardView
+					v-if="activeView === 'dashboard'"
+					@open-settings="navigateTo('settings')"
+				/>
+				<CategoryOverviewView
+					v-else-if="activeView === 'category-overview'"
+					@back="navigateTo('dashboard')"
+				/>
+				<TaskOverviewView
+					v-else-if="activeView === 'task-overview'"
+					@back-to-category="openCategoryOverview"
+					@back-to-workspace="navigateTo('dashboard')"
+				/>
+				<WorkspaceSettingsView
+					v-else-if="activeView === 'workspace-settings'"
+					@back="navigateTo('dashboard')"
+				/>
+				<CategorySettingsView
+					v-else-if="activeView === 'category-settings'"
+					@back="navigateTo('dashboard')"
+				/>
+				<AiQueueView
+					v-else-if="activeView === 'ai-queue'"
+					@back="navigateTo('settings')"
+				/>
+				<SettingsView
+					v-else
+					@back="navigateTo('dashboard')"
+				/>
+			</div>
+
+			<BottomNavBar
+				:show-menu-button="!sidebar.isOpen.value || !sidebar.isPersistentMode.value"
+				:breadcrumbs="breadcrumbs"
+				@open-menu="sidebar.openSidebar"
+				@select-crumb="handleSelectBreadcrumb"
 			/>
 		</div>
-
-		<SidebarTrigger v-if="!sidebar.isOpen.value" @open="sidebar.openSidebar" />
 	</div>
 </template>
 
@@ -229,6 +285,13 @@ onMounted(async () => {
 }
 
 .app-main {
+	flex: 1;
+	min-width: 0;
+	display: flex;
+	flex-direction: column;
+}
+
+.app-main-content {
 	flex: 1;
 	min-width: 0;
 	display: flex;

@@ -1,4 +1,5 @@
 <script setup lang="ts">
+import { onBeforeUnmount, watch } from 'vue';
 import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js';
 import type { Integration, WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
@@ -8,9 +9,10 @@ import AppIcon from '@/components/common/AppIcon.vue';
 import SidebarAiPicker from '@/components/sidebar/SidebarAiPicker.vue';
 import SidebarWorkspaceItem from '@/components/sidebar/SidebarWorkspaceItem.vue';
 
-withDefaults(
+const props = withDefaults(
 	defineProps<{
 		open: boolean;
+		persistent?: boolean;
 		activeView: ActiveView;
 		workspaces: Record<string, WorkspaceConfig>;
 		cloudStates?: Record<string, CloudConnectionState>;
@@ -32,6 +34,7 @@ withDefaults(
 		aiSelectionDisabled?: boolean;
 	}>(),
 	{
+		persistent: false,
 		integrations: () => ({}),
 		selectedIntegrationId: null,
 		selectedModel: '',
@@ -55,11 +58,51 @@ const emit = defineEmits<{
 	refreshModels: [];
 	openSettings: [];
 }>();
+
+function onKeydown(event: KeyboardEvent): void {
+	if (event.key === 'Escape' && props.open && !props.persistent) {
+		emit('close');
+	}
+}
+
+watch(
+	() => props.open && !props.persistent,
+	(active) => {
+		if (typeof document === 'undefined') {
+			return;
+		}
+		if (active) {
+			document.addEventListener('keydown', onKeydown);
+		} else {
+			document.removeEventListener('keydown', onKeydown);
+		}
+	},
+	{ immediate: true },
+);
+
+onBeforeUnmount(() => {
+	if (typeof document !== 'undefined') {
+		document.removeEventListener('keydown', onKeydown);
+	}
+});
 </script>
 
 <template>
-	<Transition name="sidebar-slide">
-		<aside v-if="open" class="app-sidebar" aria-label="Application sidebar">
+	<Transition name="sidebar-backdrop-fade">
+		<div
+			v-if="open && !persistent"
+			class="sidebar-backdrop"
+			aria-hidden="true"
+			@click="emit('close')"
+		/>
+	</Transition>
+	<Transition :name="persistent ? 'sidebar-slide' : 'sidebar-drawer'">
+		<aside
+			v-if="open"
+			class="app-sidebar"
+			:class="{ overlay: !persistent }"
+			aria-label="Application sidebar"
+		>
 			<header class="sidebar-header">
 				<div class="brand">
 					<img src="/favicon.svg" alt="Waypoint logo" class="brand-logo" />
@@ -150,6 +193,24 @@ const emit = defineEmits<{
 	box-sizing: border-box;
 	text-align: left;
 	overflow: hidden;
+}
+
+.app-sidebar.overlay {
+	position: fixed;
+	top: 0;
+	left: 0;
+	bottom: 0;
+	z-index: 50;
+	width: min(85vw, 300px);
+	height: 100dvh;
+	box-shadow: var(--shadow);
+}
+
+.sidebar-backdrop {
+	position: fixed;
+	inset: 0;
+	z-index: 45;
+	background: rgba(0, 0, 0, 0.45);
 }
 
 .sidebar-header {
@@ -281,6 +342,26 @@ const emit = defineEmits<{
 .sidebar-slide-enter-from,
 .sidebar-slide-leave-to {
 	margin-left: -280px;
+	opacity: 0;
+}
+
+.sidebar-drawer-enter-active,
+.sidebar-drawer-leave-active {
+	transition: transform 0.22s ease;
+}
+
+.sidebar-drawer-enter-from,
+.sidebar-drawer-leave-to {
+	transform: translateX(-100%);
+}
+
+.sidebar-backdrop-fade-enter-active,
+.sidebar-backdrop-fade-leave-active {
+	transition: opacity 0.22s ease;
+}
+
+.sidebar-backdrop-fade-enter-from,
+.sidebar-backdrop-fade-leave-to {
 	opacity: 0;
 }
 </style>

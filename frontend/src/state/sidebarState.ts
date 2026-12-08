@@ -1,9 +1,13 @@
-import { reactive, readonly, ref } from 'vue';
+import { computed, reactive, readonly, ref, watch } from 'vue';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import { getPipelineService } from '@/services/tauriApp.js';
+import { emptyAppConfig, saveAppSettings, useSettingsState } from '@/state/settingsState.js';
 
-const isOpen = ref(true);
+const DESKTOP_BREAKPOINT_QUERY = '(min-width: 768px)';
+
+const isOpen = ref(false);
+const isDesktopViewport = ref(getInitialDesktopViewport());
 const expandedWorkspaceIds = ref<string[]>([]);
 const expandedCategoryKeys = ref<string[]>([]);
 
@@ -11,6 +15,48 @@ const workspaceCategories = reactive<Record<string, CategoryMetadata[]>>({});
 const loadingWorkspaces = reactive<Record<string, boolean>>({});
 const categoryInstances = reactive<Record<string, InstanceSummary[]>>({});
 const loadingCategories = reactive<Record<string, boolean>>({});
+
+let listenersInitialized = false;
+
+function getInitialDesktopViewport(): boolean {
+	if (typeof window === 'undefined' || typeof window.matchMedia !== 'function') {
+		return true;
+	}
+	return window.matchMedia(DESKTOP_BREAKPOINT_QUERY).matches;
+}
+
+function ensureSidebarListeners(): void {
+	if (listenersInitialized) {
+		return;
+	}
+	listenersInitialized = true;
+
+	if (typeof window !== 'undefined' && typeof window.matchMedia === 'function') {
+		const mql = window.matchMedia(DESKTOP_BREAKPOINT_QUERY);
+		isDesktopViewport.value = mql.matches;
+		const onChange = (event: MediaQueryListEvent) => {
+			isDesktopViewport.value = event.matches;
+		};
+		mql.addEventListener('change', onChange);
+	}
+
+	const { settings } = useSettingsState();
+	const persistentMode = computed(
+		() => Boolean(settings.value?.persistent_sidebar) && isDesktopViewport.value,
+	);
+
+	watch(
+		persistentMode,
+		(nextPersistent, prevPersistent) => {
+			if (nextPersistent && !prevPersistent) {
+				isOpen.value = true;
+			} else if (!nextPersistent && prevPersistent) {
+				isOpen.value = false;
+			}
+		},
+		{ immediate: true },
+	);
+}
 
 export function categoryKey(workspaceId: string, categoryId: string): string {
 	return `${workspaceId}:${categoryId}`;
@@ -91,10 +137,30 @@ export async function toggleCategoryDropdown(
 	await loadCategoryInstances(workspaceId, categoryId);
 }
 
+/** Persists the top-level persistent_sidebar setting in AppConfig. */
+export async function setPersistentSidebar(enabled: boolean): Promise<boolean> {
+	const { settings } = useSettingsState();
+	const current = settings.value ?? emptyAppConfig();
+	return saveAppSettings({
+		...current,
+		persistent_sidebar: enabled,
+	});
+}
+
 /** Exposes reactive sidebar state and actions. */
 export function useSidebarState() {
+	ensureSidebarListeners();
+	const { settings } = useSettingsState();
+	const persistentSidebarSetting = computed(() => Boolean(settings.value?.persistent_sidebar));
+	const isPersistentMode = computed(
+		() => persistentSidebarSetting.value && isDesktopViewport.value,
+	);
+
 	return {
 		isOpen: readonly(isOpen),
+		isDesktopViewport: readonly(isDesktopViewport),
+		persistentSidebarSetting,
+		isPersistentMode,
 		expandedWorkspaceIds: readonly(expandedWorkspaceIds),
 		expandedCategoryKeys: readonly(expandedCategoryKeys),
 		workspaceCategories: readonly(workspaceCategories),
@@ -104,6 +170,7 @@ export function useSidebarState() {
 		openSidebar,
 		closeSidebar,
 		toggleSidebar,
+		setPersistentSidebar,
 		toggleWorkspaceDropdown,
 		toggleCategoryDropdown,
 		loadWorkspaceCategories,

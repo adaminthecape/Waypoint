@@ -87,6 +87,7 @@ const sharedFields = {
 	selected_workspace: z.string().trim().optional(),
 	lan_transfer_enabled: z.boolean().optional(),
 	speech_enabled: z.boolean().optional(),
+	persistent_sidebar: z.boolean().optional(),
 	stt_model: z.string().min(1).optional(),
 	thinking: z.union([z.enum(NAMED_THINKING_LEVELS)]).optional(),
 	voice: z

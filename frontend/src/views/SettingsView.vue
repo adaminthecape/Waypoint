@@ -23,6 +23,7 @@ import {
 	type NewWorkspaceInput,
 } from '@/state/appState.js';
 import { useNavigationState } from '@/state/navigationState.js';
+import { useSidebarState } from '@/state/sidebarState.js';
 import { useSttState } from '@/state/sttState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
@@ -48,6 +49,7 @@ const {
 } = useAppState();
 
 const { openWorkspaceSettings, navigateTo } = useNavigationState();
+const { persistentSidebarSetting, setPersistentSidebar } = useSidebarState();
 const { cloudStates, reconnectCloudWorkspace, testCloudConnection } = useCloudState();
 const testingCloud = ref(false);
 const cloudTestResult = ref<CloudTestStatus | null>(null);
@@ -266,6 +268,7 @@ function handleToggleSttRecord(): void {
 				:font-size="resolvedTheme.fontSizeKey"
 				:padding="resolvedTheme.paddingKey"
 				:saved-themes="savedThemes"
+				:persistent-sidebar="persistentSidebarSetting"
 				:disabled="themeSaving"
 				@select-preset="handleSelectPreset"
 				@change-color="handleChangeColor"
@@ -274,6 +277,7 @@ function handleToggleSttRecord(): void {
 				@change-font-family="(v) => void setFontFamily(v)"
 				@change-font-size="(v) => void setFontSize(v)"
 				@change-padding="(v) => void setPadding(v)"
+				@change-persistent-sidebar="(v) => void setPersistentSidebar(v)"
 				@save-theme="(label) => void saveCustomTheme(label)"
 				@apply-saved-theme="(id) => void applySavedTheme(id)"
 				@delete-saved-theme="(id) => void deleteSavedTheme(id)"

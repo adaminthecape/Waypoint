@@ -115,6 +115,13 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 		keywords: ['radius', 'font', 'size', 'typography', 'padding', 'spacing', 'density'],
 	},
 	{
+		id: 'persistent-sidebar',
+		categoryId: 'theme',
+		label: 'Persistent Desktop Sidebar',
+		description: 'Keep the navigation sidebar docked open on wide screens instead of using the overlay drawer.',
+		keywords: ['sidebar', 'drawer', 'navigation', 'persistent', 'desktop', 'mobile'],
+	},
+	{
 		id: 'saved-themes',
 		categoryId: 'theme',
 		label: 'Saved Custom Themes',
