@@ -1,6 +1,6 @@
 import { readonly, ref } from 'vue';
 import type { AiQueueEntry } from '@core/llm/ai-queue-schema.js';
-import { getTauriApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 
 /** How often the AI Queue page reloads while it is open. */
@@ -17,7 +17,7 @@ async function refreshAiQueue(): Promise<void> {
 		return;
 	}
 	const queued = await runner.run(async () => {
-		const { service } = await getTauriApp();
+		const service = await getPipelineService();
 		return service.listAllAiQueues();
 	});
 	if (queued) {

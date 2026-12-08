@@ -1,7 +1,7 @@
 import { reactive } from 'vue';
 import type { SttModelInfo } from '@core/ports.js';
 import { openWhisperModelsFolder } from '@tauri/platform.js';
-import { getTauriApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import { startAudioRecording, type AudioRecording } from '@/services/audioRecorder.js';
 import {
 	isAndroidPlatform,
@@ -43,7 +43,7 @@ export function useSttState() {
 		state.loading = true;
 		state.error = null;
 		try {
-			const { service } = await getTauriApp();
+			const service = await getPipelineService();
 			const [settings, models] = await Promise.all([
 				service.getSettings(),
 				isAndroidPlatform() ? Promise.resolve([]) : service.listSttModels(),
@@ -61,7 +61,7 @@ export function useSttState() {
 	async function setSpeechEnabled(enabled: boolean): Promise<void> {
 		state.error = null;
 		try {
-			const { service } = await getTauriApp();
+			const service = await getPipelineService();
 			await service.setSpeechEnabled(enabled);
 			state.speechEnabled = enabled;
 		} catch (err) {
@@ -72,7 +72,7 @@ export function useSttState() {
 	async function selectSttModel(modelId: string): Promise<void> {
 		state.error = null;
 		try {
-			const { service } = await getTauriApp();
+			const service = await getPipelineService();
 			await service.setSttModel(modelId);
 			state.selectedModel = modelId;
 		} catch (err) {
@@ -125,7 +125,7 @@ export function useSttState() {
 		state.error = null;
 		try {
 			const samples = await recording.stop();
-			const { service } = await getTauriApp();
+			const service = await getPipelineService();
 			const transcript = await service.transcribeAudio(
 				samples,
 				modelOverride ? { model: modelOverride } : undefined,

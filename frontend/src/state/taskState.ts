@@ -112,7 +112,18 @@ export async function transitionTask(targetStage: Stage): Promise<boolean> {
 			targetStage,
 			{ category: current.categoryId },
 		);
-		await loadTask(current.workspaceId, current.categoryId, current.id);
+		const detail = await service.getInstanceDetail({
+			workspaceId: current.workspaceId,
+			category: current.categoryId,
+			id: current.id,
+		});
+		const meta = await service.getCategoryMetadata(current.categoryId, current.workspaceId);
+		const stages = resolveCategoryStages(meta);
+		task.value = {
+			...applyInstanceDetail(current, detail),
+			stages,
+			allowedTransitions: resolveAllowedTransitions(stages, detail.stage, meta?.transitions),
+		};
 		return true;
 	} catch (err) {
 		const message = toErrorMessage(err);

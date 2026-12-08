@@ -47,6 +47,7 @@ const focusedAllowedTransitions = computed<readonly Stage[]>(() => {
 
 /** Clears all loaded category overview state. */
 export function clearCategoryOverview(): void {
+	stopRunningPoll();
 	activeWorkspaceId.value = '';
 	activeCategoryId.value = '';
 	metadata.value = null;
@@ -60,9 +61,12 @@ export function clearCategoryOverview(): void {
  * Lists the category's instances through the pipeline service, which includes the `running` flag
  * from the category's AI queue.
  */
-async function fetchBoardInstances(categoryId: string): Promise<InstanceListing[]> {
+async function fetchBoardInstances(categoryId: string, workspaceId?: string): Promise<InstanceListing[]> {
 	const service = await getPipelineService();
-	return service.listInstances({ category: categoryId });
+	return service.listInstances({
+		category: categoryId,
+		...(workspaceId ? { workspaceId } : {}),
+	});
 }
 
 function stopRunningPoll(): void {
@@ -90,7 +94,7 @@ async function pollRunningBoard(): Promise<void> {
 		return;
 	}
 	try {
-		const items = await fetchBoardInstances(cid);
+		const items = await fetchBoardInstances(cid, activeWorkspaceId.value || undefined);
 		if (activeCategoryId.value === cid) {
 			instances.value = items;
 		}
@@ -120,7 +124,7 @@ export async function loadCategoryOverview(workspaceId: string, categoryId: stri
 		const service = await getPipelineService();
 		const [meta, items] = await Promise.all([
 			service.getCategoryMetadata(categoryId, workspaceId),
-			fetchBoardInstances(categoryId),
+			fetchBoardInstances(categoryId, workspaceId),
 		]);
 		metadata.value = meta;
 		instances.value = items;
@@ -180,13 +184,13 @@ export async function transitionFocusedTask(targetStage: Stage): Promise<boolean
 	try {
 		const service = await getPipelineService();
 		await service.transitionInstance(current.id, targetStage, { category: cid });
-		instances.value = await fetchBoardInstances(cid);
+		instances.value = await fetchBoardInstances(cid, wid);
 		void loadCategoryInstances(wid, cid);
 		return true;
 	} catch (err) {
 		actionError.value = toErrorMessage(err);
 		try {
-			instances.value = await fetchBoardInstances(cid);
+			instances.value = await fetchBoardInstances(cid, wid);
 			void loadCategoryInstances(wid, cid);
 		} catch {
 			// Preserve the primary transition error.
@@ -211,7 +215,7 @@ export async function createTask(content?: string): Promise<InstanceFile | null>
 		const instance = trimmed
 			? await service.createNote({ category: cid, text: content! })
 			: await service.createInstance(cid);
-		instances.value = await fetchBoardInstances(cid);
+		instances.value = await fetchBoardInstances(cid, wid);
 		focusedTaskId.value = instance.id;
 		void loadCategoryInstances(wid, cid);
 		return instance;
@@ -238,7 +242,7 @@ export async function deleteFocusedTask(): Promise<boolean> {
 			id: current.id,
 		});
 		focusedTaskId.value = null;
-		instances.value = await fetchBoardInstances(cid);
+		instances.value = await fetchBoardInstances(cid, wid);
 		void loadCategoryInstances(wid, cid);
 		return true;
 	} catch (err) {

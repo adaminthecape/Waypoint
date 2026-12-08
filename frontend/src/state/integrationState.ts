@@ -1,7 +1,7 @@
 import { computed, readonly, ref, watch } from 'vue';
 import { AppSettings, type AppConfig, type Integration } from '@core/config/app-config.js';
 import { deleteSecret, hasSecret, setSecret } from '@tauri/env/env.js';
-import { getTauriApp } from '@/services/tauriApp.js';
+import { getPipelineService } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
 	saveAppSettings,
@@ -42,7 +42,7 @@ export async function refreshModels(): Promise<void> {
 	modelsLoading.value = true;
 	modelsFallbackReason.value = null;
 	try {
-		const { service } = await getTauriApp();
+		const service = await getPipelineService();
 		const choices = await service.modelChoices();
 		if (requestId !== modelsRequestId) {
 			return;
