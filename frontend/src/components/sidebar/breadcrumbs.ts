@@ -7,6 +7,7 @@ import type {
 	CategoryTarget,
 	TaskTarget,
 } from '@/state/navigationState.js';
+import type { FocusTaskTarget } from '@/state/focusState.js';
 import { categoryKey } from '@/state/sidebarState.js';
 
 export interface BreadcrumbItem {
@@ -25,6 +26,7 @@ export interface BuildBreadcrumbsInput {
 	activeTaskTarget: TaskTarget | null;
 	settingsWorkspaceId: string | null;
 	settingsCategoryTarget: CategoryTarget | null;
+	focusTaskTarget?: FocusTaskTarget | null;
 	workspaces: Record<string, WorkspaceConfig>;
 	workspaceCategories: Record<string, readonly CategoryMetadata[]>;
 	categoryInstances: Record<string, readonly InstanceSummary[]>;
@@ -61,7 +63,24 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 	const { activeView } = input;
 
 	if (activeView === 'focus') {
+		const focusContextLabel = input.focusTaskTarget
+			? input.focusTaskTarget.title ||
+				resolveTaskLabel(
+					input.categoryInstances,
+					input.focusTaskTarget.workspaceId,
+					input.focusTaskTarget.categoryId,
+					input.focusTaskTarget.taskId,
+				)
+			: 'Standalone';
 		return [
+			{
+				id: 'focus-context',
+				label: focusContextLabel,
+				icon: input.focusTaskTarget ? 'task' : 'folder',
+				kind: 'task',
+				clickable: false,
+				active: false,
+			},
 			{
 				id: 'focus',
 				label: 'Focus Mode',

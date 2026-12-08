@@ -546,6 +546,14 @@ export class CachedPipelineService implements PipelineService {
 		return saved;
 	}
 
+	async recordFocusEvent(
+		input: Parameters<PipelineService['recordFocusEvent']>[0],
+	): Promise<void> {
+		const wid = await this.resolveWid(input.workspaceId);
+		await this.inner.recordFocusEvent({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:`);
+	}
+
 	async getSettings(): Promise<SettingsSummary> {
 		return this.cached('app:settings', this.ttlMs, () => this.inner.getSettings());
 	}

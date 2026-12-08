@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, onMounted, onUnmounted, ref } from 'vue';
+import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import type { ToolEvent } from '@core/llm/runner.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
@@ -39,6 +40,7 @@ const typedNote = ref('');
 const customTitle = ref('');
 const selectedCategory = ref(state.targetCategory || '');
 const showLog = ref(true);
+const logListRef = ref<HTMLUListElement | null>(null);
 
 const timerText = computed(() => formatTimerDisplay(state.elapsedSeconds));
 
@@ -47,6 +49,21 @@ const categoryOptions = computed(() =>
 		value: c.id,
 		label: c.title || c.id,
 	})),
+);
+
+const isListeningQuietly = computed(
+	() =>
+		state.status === 'active' &&
+		state.listeningMode === 'vad' &&
+		!state.isSpeakingUser &&
+		!state.isManualRecording &&
+		!state.isTtsSpeaking &&
+		!state.isThinking &&
+		!state.isTranscribing,
+);
+
+const isLiveRecording = computed(
+	() => state.isManualRecording || state.isSpeakingUser,
 );
 
 const statusHeadline = computed(() => {
@@ -58,22 +75,69 @@ const statusHeadline = computed(() => {
 	if (state.isSpeakingUser) return 'Hearing you...';
 	if (state.listeningMode === 'paused') return 'Mic paused';
 	if (state.listeningMode === 'vad') return 'Listening quietly';
-	return 'Tap the surface to speak';
+	return 'Tap to speak';
 });
 
 const statusSubtext = computed(() => {
 	if (state.listeningMode === 'vad') {
-		return 'Speak freely to log progress • Say "Hey Waypoint..." for a reply • Say "Summarize" to finish';
+		return 'Speak freely to log • "Hey Waypoint..." to ask • "Summarize" to end';
 	}
-	return 'Tap to start/stop voice check-in • Say "Hey Waypoint..." for a reply • Say "Summarize" to finish';
+	return 'Tap to speak • "Hey Waypoint..." to ask • "Summarize" to end';
 });
 
 const pulseScale = computed(() => {
-	if (state.isManualRecording) return 1.08;
-	if (state.isSpeakingUser) return 1 + Math.min(0.16, state.audioLevel * 0.2);
-	if (state.isTtsSpeaking) return 1.05;
+	if (state.isManualRecording) return 1.06;
+	if (state.isSpeakingUser) return 1 + Math.min(0.18, state.audioLevel * 0.22);
+	if (state.isTtsSpeaking) return 1.04;
 	return 1;
 });
+
+function formatLogTime(iso: string): string {
+	const date = new Date(iso);
+	if (Number.isNaN(date.getTime())) return '';
+	return date.toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' });
+}
+
+const TOOL_LABELS: Record<string, string> = {
+	list_categories: 'Checked categories',
+	create_task: 'Created task',
+	append_notes: 'Added note',
+	update_checklist: 'Updated checklist',
+	move_task_stage: 'Moved stage',
+	add_reminder: 'Added reminder',
+};
+
+function formatToolBadge(tool: ToolEvent): string {
+	const label = TOOL_LABELS[tool.name] ?? tool.name;
+	if (!tool.ok) {
+		return `${label} (failed)`;
+	}
+	try {
+		const parsed = JSON.parse(tool.detail) as Record<string, unknown>;
+		if (tool.name === 'create_task' && typeof parsed.title === 'string') {
+			return `${label}: ${parsed.title}`;
+		}
+		if (tool.name === 'move_task_stage' && typeof parsed.to === 'string') {
+			return `Moved to ${parsed.to}`;
+		}
+		if (tool.name === 'update_checklist' && typeof parsed.action === 'string') {
+			return `Checklist: ${parsed.action} (${parsed.count ?? 1})`;
+		}
+	} catch {
+		// Fall back to clean label when detail is not JSON
+	}
+	return label;
+}
+
+watch(
+	() => [state.utterances.length, state.utterances.at(-1)?.reply] as const,
+	async () => {
+		await nextTick();
+		if (logListRef.value) {
+			logListRef.value.scrollTop = logListRef.value.scrollHeight;
+		}
+	},
+);
 
 onMounted(() => {
 	if (categories.value.length === 0) {
@@ -138,42 +202,29 @@ async function handleOpenSavedTask(): Promise<void> {
 <template>
 	<section class="focus-view" aria-label="Focus Mode">
 		<header class="focus-topbar">
-			<div class="focus-topbar-left">
-				<UiBadge variant="accent">
-					<AppIcon name="bullseye" />
-					<span>Focus Mode</span>
-				</UiBadge>
-				<span v-if="state.attachedTask" class="focus-task-label">
-					{{ state.attachedTask.title || state.attachedTask.taskId }}
-				</span>
-				<span v-else class="focus-task-label">Standalone Session</span>
-			</div>
+			<span class="focus-timer" aria-label="Elapsed session time">
+				<AppIcon name="clock" />
+				<span>{{ timerText }}</span>
+			</span>
 
-			<div class="focus-topbar-center">
-				<span class="focus-timer" aria-label="Elapsed session time">
-					<AppIcon name="clock" />
-					<span>{{ timerText }}</span>
-				</span>
-			</div>
-
-			<div class="focus-topbar-right">
+			<div class="focus-topbar-actions">
 				<UiButton
 					variant="ghost"
-					size="sm"
+					size="xs"
 					:icon="state.ttsEnabled ? 'volume-high' : 'volume-mute'"
 					:aria-label="state.ttsEnabled ? 'Mute spoken replies' : 'Enable spoken replies'"
 					@click="setTtsEnabled(!state.ttsEnabled)"
 				>
-					{{ state.ttsEnabled ? 'TTS On' : 'TTS Off' }}
+					{{ state.ttsEnabled ? 'TTS' : 'Muted' }}
 				</UiButton>
 				<UiButton
 					variant="ghost"
-					size="sm"
+					size="xs"
 					@click="setChimeEnabled(!state.chimeEnabled)"
 				>
 					{{ state.chimeEnabled ? 'Chime On' : 'Chime Off' }}
 				</UiButton>
-				<UiButton variant="ghost" size="sm" icon="close" @click="handleExit">
+				<UiButton variant="ghost" size="xs" icon="close" @click="handleExit">
 					Exit
 				</UiButton>
 			</div>
@@ -187,7 +238,8 @@ async function handleOpenSavedTask(): Promise<void> {
 				type="button"
 				class="focus-tap-surface"
 				:class="{
-					'is-recording': state.isManualRecording || state.isSpeakingUser,
+					'is-recording': isLiveRecording,
+					'is-listening-quiet': isListeningQuietly,
 					'is-speaking-tts': state.isTtsSpeaking,
 					'is-thinking': state.isThinking || state.isTranscribing || state.status === 'summarizing',
 					'is-paused': state.listeningMode === 'paused',
@@ -218,6 +270,7 @@ async function handleOpenSavedTask(): Promise<void> {
 				<UiButton
 					variant="secondary"
 					size="md"
+					class="focus-control-btn"
 					:icon="state.listeningMode === 'paused' ? 'play' : 'pause'"
 					:disabled="state.status === 'summarizing'"
 					@click="toggleListeningPaused"
@@ -227,6 +280,7 @@ async function handleOpenSavedTask(): Promise<void> {
 				<UiButton
 					variant="primary"
 					size="md"
+					class="focus-control-btn"
 					icon="check"
 					:loading="state.status === 'summarizing'"
 					@click="requestSummarize"
@@ -239,7 +293,7 @@ async function handleOpenSavedTask(): Promise<void> {
 				<div class="focus-quick-input-field">
 					<UiInput
 						v-model="typedNote"
-						placeholder="Type a quick update, side-task, or 'Hey Waypoint...' question"
+						placeholder="Type an update or 'Hey Waypoint...'"
 						aria-label="Quick focus update"
 						:disabled="state.status === 'summarizing'"
 					/>
@@ -255,18 +309,26 @@ async function handleOpenSavedTask(): Promise<void> {
 				</UiButton>
 			</form>
 
-			<UiCard v-if="state.utterances.length > 0" padding="md" class="focus-log-card">
+			<UiCard padding="md" class="focus-log-card">
 				<div class="focus-log-header">
 					<UiHeading :level="4">Session Log ({{ state.utterances.length }})</UiHeading>
-					<UiButton variant="ghost" size="sm" @click="showLog = !showLog">
+					<UiButton
+						v-if="state.utterances.length > 0"
+						variant="ghost"
+						size="xs"
+						@click="showLog = !showLog"
+					>
 						{{ showLog ? 'Hide' : 'Show' }}
 					</UiButton>
 				</div>
-				<ul v-if="showLog" class="focus-log-list">
+				<p v-if="state.utterances.length === 0" class="focus-log-empty">
+					Your updates, captured side-tasks, and Waypoint replies will appear here.
+				</p>
+				<ul v-else-if="showLog" ref="logListRef" class="focus-log-list">
 					<li v-for="item in state.utterances" :key="item.id" class="focus-log-item">
 						<div class="focus-log-utterance">
+							<span class="focus-log-time">{{ formatLogTime(item.timestamp) }}</span>
 							<UiBadge v-if="item.addressed" variant="accent">Asked</UiBadge>
-							<UiBadge v-else>Logged</UiBadge>
 							<span class="focus-log-text">{{ item.text }}</span>
 						</div>
 						<div v-if="item.toolEvents.length > 0" class="focus-log-tools">
@@ -275,7 +337,7 @@ async function handleOpenSavedTask(): Promise<void> {
 								:key="idx"
 								:variant="tool.ok ? 'accent' : 'default'"
 							>
-								{{ tool.name }}: {{ tool.detail }}
+								{{ formatToolBadge(tool) }}
 							</UiBadge>
 						</div>
 						<p v-if="item.reply" class="focus-log-reply">
@@ -290,7 +352,10 @@ async function handleOpenSavedTask(): Promise<void> {
 		<div v-else-if="state.status === 'summary'" class="focus-summary-wrap">
 			<UiCard padding="lg" class="focus-summary-card">
 				<div class="focus-summary-header">
-					<UiHeading :level="2" :subtitle="`Elapsed time: ${state.summaryResult?.elapsedFormatted ?? timerText}`">
+					<UiHeading
+						:level="2"
+						:subtitle="`Elapsed time: ${state.summaryResult?.elapsedFormatted ?? timerText}`"
+					>
 						Session Complete
 					</UiHeading>
 					<UiButton
@@ -368,35 +433,29 @@ async function handleOpenSavedTask(): Promise<void> {
 .focus-view {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-md);
-	min-height: calc(100vh - 110px);
+	gap: var(--space-sm);
+	height: calc(100vh - 64px);
 	max-width: 820px;
+	width: 100%;
+	box-sizing: border-box;
 	margin: 0 auto;
-	padding: var(--space-sm) 0;
+	padding: var(--space-sm) var(--space-md) var(--space-md);
 }
 
 .focus-topbar {
 	display: flex;
-	flex-wrap: wrap;
 	align-items: center;
 	justify-content: space-between;
-	gap: var(--space-sm);
-	padding-bottom: var(--space-sm);
+	gap: var(--space-xs);
+	padding-bottom: var(--space-xs);
 	border-bottom: 1px solid var(--border);
+	flex-shrink: 0;
 }
 
-.focus-topbar-left,
-.focus-topbar-right {
+.focus-topbar-actions {
 	display: flex;
 	align-items: center;
 	gap: var(--space-xs);
-	flex-wrap: wrap;
-}
-
-.focus-task-label {
-	font-size: 0.9rem;
-	font-weight: 600;
-	color: var(--text-h);
 }
 
 .focus-timer {
@@ -404,10 +463,11 @@ async function handleOpenSavedTask(): Promise<void> {
 	align-items: center;
 	gap: var(--space-xs);
 	font-family: var(--mono);
-	font-size: 1.35rem;
-	font-weight: 700;
-	color: var(--text-h);
-	padding: var(--space-xs) var(--space-sm);
+	font-variant-numeric: tabular-nums;
+	font-size: 0.85rem;
+	font-weight: 600;
+	color: var(--text);
+	padding: 0.2rem var(--space-sm);
 	background: var(--code-bg);
 	border: 1px solid var(--border);
 	border-radius: var(--radius-pill);
@@ -416,8 +476,9 @@ async function handleOpenSavedTask(): Promise<void> {
 .focus-main {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-md);
+	gap: var(--space-sm);
 	flex: 1;
+	min-height: 0;
 }
 
 .focus-tap-surface {
@@ -425,15 +486,16 @@ async function handleOpenSavedTask(): Promise<void> {
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: var(--space-md);
-	min-height: 280px;
+	gap: var(--space-xs);
+	min-height: 132px;
 	width: 100%;
-	padding: var(--space-xl);
+	padding: var(--space-md) var(--space-lg);
 	background: var(--code-bg);
-	border: 2px solid var(--border);
+	border: 1.5px solid var(--border);
 	border-radius: var(--radius-lg);
 	color: var(--text-h);
 	cursor: pointer;
+	flex-shrink: 0;
 	transition: border-color 0.2s ease, background-color 0.2s ease;
 }
 
@@ -451,74 +513,136 @@ async function handleOpenSavedTask(): Promise<void> {
 	border-color: var(--accent-border);
 }
 
-.focus-tap-surface.is-paused {
-	opacity: 0.72;
-}
-
 .focus-orb {
+	position: relative;
 	display: flex;
 	align-items: center;
 	justify-content: center;
-	width: 84px;
-	height: 84px;
+	width: 56px;
+	height: 56px;
 	border-radius: var(--radius-pill);
 	background: var(--accent);
 	color: var(--bg);
-	font-size: 1.75rem;
-	transition: transform 0.12s ease;
+	font-size: 1.25rem;
+	transition: transform 0.12s ease, background-color 0.2s ease, border-color 0.2s ease, color 0.2s ease;
+}
+
+/* Soft ambient breathing ring when listening quietly */
+.focus-tap-surface.is-listening-quiet .focus-orb {
+	animation: orb-breathe 3.2s ease-in-out infinite;
+}
+
+/* Live ripple ring when hearing user or recording */
+.focus-tap-surface.is-recording .focus-orb {
+	animation: orb-ripple 1.4s ease-out infinite;
+}
+
+/* Subtle glow when TTS is speaking */
+.focus-tap-surface.is-speaking-tts .focus-orb {
+	box-shadow: 0 0 0 6px var(--accent-bg);
+}
+
+/* Dimmed / hollow state when mic is paused */
+.focus-tap-surface.is-paused .focus-orb {
+	background: transparent;
+	border: 2px dashed var(--border);
+	color: var(--text);
+	opacity: 0.72;
+	box-shadow: none;
+	animation: none;
+}
+
+@keyframes orb-breathe {
+	0%,
+	100% {
+		box-shadow: 0 0 0 0 var(--accent-bg);
+	}
+	50% {
+		box-shadow: 0 0 0 10px var(--accent-bg);
+	}
+}
+
+@keyframes orb-ripple {
+	0% {
+		box-shadow: 0 0 0 0 var(--accent-border);
+	}
+	70% {
+		box-shadow: 0 0 0 16px transparent;
+	}
+	100% {
+		box-shadow: 0 0 0 0 transparent;
+	}
 }
 
 .focus-status-headline {
-	font-size: 1.2rem;
+	font-size: 1rem;
 	font-weight: 600;
 	color: var(--text-h);
 	text-align: center;
 }
 
 .focus-status-subtext {
-	font-size: 0.85rem;
+	font-size: 0.78rem;
 	color: var(--text);
 	text-align: center;
-	max-width: 520px;
+	max-width: 480px;
 }
 
 .focus-controls {
 	display: flex;
-	flex-wrap: wrap;
-	justify-content: center;
 	gap: var(--space-sm);
+	flex-shrink: 0;
+}
+
+.focus-control-btn {
+	flex: 1;
+	justify-content: center;
 }
 
 .focus-quick-input {
 	display: flex;
 	align-items: flex-end;
-	gap: var(--space-sm);
+	gap: var(--space-xs);
+	flex-shrink: 0;
 }
 
 .focus-quick-input-field {
 	flex: 1;
+	min-width: 0;
 }
 
 .focus-log-card {
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-sm);
+	gap: var(--space-xs);
+	flex: 1;
+	min-height: 180px;
+	overflow: hidden;
 }
 
 .focus-log-header {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
+	flex-shrink: 0;
+}
+
+.focus-log-empty {
+	margin: 0;
+	font-size: 0.85rem;
+	color: var(--text);
+	opacity: 0.8;
 }
 
 .focus-log-list {
 	list-style: none;
 	margin: 0;
-	padding: 0;
+	padding: 0 var(--space-xs) 0 0;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-sm);
-	max-height: 240px;
+	flex: 1;
+	min-height: 0;
 	overflow-y: auto;
 }
 
@@ -530,15 +654,30 @@ async function handleOpenSavedTask(): Promise<void> {
 	border-bottom: 1px solid var(--border);
 }
 
+.focus-log-item:last-child {
+	border-bottom: none;
+}
+
 .focus-log-utterance {
 	display: flex;
-	align-items: flex-start;
+	align-items: baseline;
 	gap: var(--space-xs);
+	flex-wrap: wrap;
+}
+
+.focus-log-time {
+	font-family: var(--mono);
+	font-variant-numeric: tabular-nums;
+	font-size: 0.75rem;
+	color: var(--text);
+	opacity: 0.75;
+	flex-shrink: 0;
 }
 
 .focus-log-text {
 	color: var(--text-h);
-	font-size: 0.92rem;
+	font-size: 0.9rem;
+	line-height: 1.4;
 }
 
 .focus-log-tools {
@@ -549,7 +688,10 @@ async function handleOpenSavedTask(): Promise<void> {
 
 .focus-log-reply {
 	margin: 0;
-	font-size: 0.9rem;
+	padding-left: var(--space-sm);
+	border-left: 2px solid var(--accent-border);
+	font-size: 0.88rem;
+	line-height: 1.45;
 	color: var(--text);
 }
 

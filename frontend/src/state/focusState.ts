@@ -1,6 +1,6 @@
 import { reactive, readonly } from 'vue';
 import type { Stage } from '@core/pipeline/utils.js';
-import type { FocusSummaryResult } from '@core/llm/focus.js';
+import { formatElapsedDuration, type FocusSummaryResult } from '@core/llm/focus.js';
 import type { ToolEvent } from '@core/llm/runner.js';
 import { getPipelineService } from '@/services/tauriApp.js';
 import { playChime, startVadListener, type VadListener } from '@/services/focusAudio.js';
@@ -44,10 +44,12 @@ const SUMMARIZE_PATTERN =
 const WAKE_PHRASE_PATTERN =
 	/^(?:hey\s+waypoint|ok(?:ay)?\s+waypoint|waypoint|hey\s+assistant)[,:\s]+([\s\S]+)$/i;
 
+const WHISPER_NOISE_PATTERN = /^(?:\[[^\]]+\]|\([^)]+\))(?:\s*(?:\[[^\]]+\]|\([^)]+\)))*$/;
+
 /** Classifies a transcribed utterance into summarize command, addressed trigger, or silent log. */
 export function classifyFocusUtterance(raw: string): ClassifiedUtterance {
 	const trimmed = raw.trim();
-	if (!trimmed) {
+	if (!trimmed || WHISPER_NOISE_PATTERN.test(trimmed)) {
 		return { kind: 'log', cleanedText: '' };
 	}
 	if (SUMMARIZE_PATTERN.test(trimmed)) {
@@ -130,6 +132,7 @@ let manualRecording: AudioRecording | null = null;
 let manualNativeStt: NativeSttSession | null = null;
 let voiceSpeed = 1;
 let sessionSeq = 0;
+let exitLogged = false;
 
 const TTS_TAIL_BUFFER_MS = 400;
 
@@ -333,6 +336,20 @@ async function startFocusSession(options: {
 	state.summaryResult = null;
 	state.savedTarget = null;
 	state.error = null;
+	exitLogged = false;
+
+	if (options.task) {
+		void getPipelineService()
+			.then((service) =>
+				service.recordFocusEvent({
+					workspaceId: options.task!.workspaceId,
+					category: options.task!.categoryId,
+					id: options.task!.taskId,
+					note: 'entered focus mode',
+				}),
+			)
+			.catch(() => {});
+	}
 
 	try {
 		const service = await getPipelineService();
@@ -465,6 +482,9 @@ async function requestSummarize(): Promise<void> {
 		});
 		state.summaryResult = result;
 		state.status = 'summary';
+		if (state.attachedTask && !state.savedTarget && result.summary.trim()) {
+			await saveSummary();
+		}
 		await speakWithEchoGuard(result.summary);
 	} catch (err) {
 		state.error = formatError(err);
@@ -517,6 +537,25 @@ async function speakSummaryAgain(): Promise<void> {
 }
 
 async function exitFocusSession(): Promise<void> {
+	if (state.status !== 'idle' && state.attachedTask && !exitLogged) {
+		exitLogged = true;
+		const task = state.attachedTask;
+		const finalElapsed =
+			state.status === 'active'
+				? Math.max(0, Math.floor((Date.now() - state.startedAtMs) / 1000))
+				: state.elapsedSeconds;
+		try {
+			const service = await getPipelineService();
+			await service.recordFocusEvent({
+				workspaceId: task.workspaceId,
+				category: task.categoryId,
+				id: task.taskId,
+				note: `exited focus mode (${formatElapsedDuration(finalElapsed)})`,
+			});
+		} catch {
+			// Do not block exiting Focus Mode if timeline recording fails
+		}
+	}
 	sessionSeq += 1;
 	stopTimer();
 	cancelManualCapture();

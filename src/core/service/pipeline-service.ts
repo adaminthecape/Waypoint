@@ -267,6 +267,13 @@ export interface PipelineService {
 		targetCategory?: string;
 		title?: string;
 	}): Promise<{ category: string; id: string; stage: Stage }>;
+	/** Records a Focus Mode lifecycle event (e.g. entered/exited) on an attached task's Timeline. */
+	recordFocusEvent(input: {
+		workspaceId?: string;
+		category: string;
+		id: string;
+		note: string;
+	}): Promise<void>;
 	getSettings(): Promise<SettingsSummary>;
 	setProvider(name: string): Promise<void>;
 	setModel(model: string): Promise<void>;
@@ -797,6 +804,14 @@ export function createPipelineService({
 				...(input.targetCategory ? { targetCategory: input.targetCategory } : {}),
 				...(input.title ? { title: input.title } : {}),
 			});
+		},
+
+		async recordFocusEvent(input) {
+			assertCategoryName(input.category);
+			const note = requireText(input.note, 'Note');
+			const wid = input.workspaceId ?? (await this.wid());
+			const ref = await app.instances().findInstanceRef(wid, input.category, input.id);
+			await app.instances().addTimelineEntryToInstance(wid, ref.category, ref.stage, ref.id, note);
 		},
 
 		async getSettings() {

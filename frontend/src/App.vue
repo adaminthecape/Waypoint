@@ -20,6 +20,7 @@ import { useNavigationState } from '@/state/navigationState.js';
 import { categoryKey, useSidebarState } from '@/state/sidebarState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
+import { useFocusState } from '@/state/focusState.js';
 
 const {
 	activeView,
@@ -44,6 +45,7 @@ const sidebar = useSidebarState();
 useThemeState();
 const { cloudStates, initCloudListeners, reconnectCloudWorkspace, isWorkspaceUsable } =
 	useCloudState();
+const { state: focusState } = useFocusState();
 
 const activeWorkspaceDisconnected = computed(() => {
 	const wid = appState.activeWorkspaceId;
@@ -96,6 +98,7 @@ const breadcrumbs = computed(() =>
 		activeTaskTarget: activeTaskTarget.value,
 		settingsWorkspaceId: settingsWorkspaceId.value,
 		settingsCategoryTarget: settingsCategoryTarget.value,
+		focusTaskTarget: focusState.attachedTask,
 		workspaces: appState.settings?.workspaces ?? {},
 		workspaceCategories: sidebar.workspaceCategories as Record<string, any>,
 		categoryInstances: sidebar.categoryInstances,

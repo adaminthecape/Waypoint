@@ -184,4 +184,16 @@ describe('FocusAgent', () => {
 		expect(standaloneSaved.category).toBe('errands');
 		expect(standaloneSaved.stage).toBe('completed');
 	});
+
+	it('records entered and exited focus mode timeline entries on an attached task', async () => {
+		await app.instances().addTimelineEntryToInstance('main', 'garden', 'pending', ID, 'entered focus mode');
+		await app
+			.instances()
+			.addTimelineEntryToInstance('main', 'garden', 'pending', ID, 'exited focus mode (18 minutes)');
+
+		const doc = await app.instances().getInstanceDocument('main', 'garden', 'pending', ID);
+		const text = doc.getText();
+		expect(text).toContain('entered focus mode');
+		expect(text).toContain('exited focus mode (18 minutes)');
+	});
 });
