@@ -1,5 +1,6 @@
 <script setup lang="ts">
 import type { AppIconName } from '@/services/icons.js';
+import UiActionMenu from '@/components/ui/UiActionMenu.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 
@@ -20,12 +21,14 @@ withDefaults(
 		badge?: string;
 		badgeVariant?: 'default' | 'accent';
 		actions?: readonly PageHeaderAction[];
+		collapseActionsOnMobile?: boolean;
 	}>(),
 	{
 		codeBadge: undefined,
 		badge: undefined,
 		badgeVariant: 'accent',
 		actions: () => [],
+		collapseActionsOnMobile: true,
 	},
 );
 </script>
@@ -41,17 +44,29 @@ withDefaults(
 
 		<div v-if="actions.length > 0 || $slots.actions" class="header-actions">
 			<slot name="actions">
-				<UiButton
-					v-for="(action, index) in actions"
-					:key="action.id ?? `${action.label}-${index}`"
-					:variant="action.variant ?? 'secondary'"
-					size="sm"
-					:icon="action.icon"
-					:label="action.label"
-					:disabled="action.disabled"
-					:loading="action.loading"
-					@click="action.onClick"
-				/>
+				<div
+					class="header-actions-inline"
+					:class="{ 'hide-on-mobile': collapseActionsOnMobile && actions.length > 1 }"
+				>
+					<UiButton
+						v-for="(action, index) in actions"
+						:key="action.id ?? `${action.label}-${index}`"
+						:variant="action.variant ?? 'secondary'"
+						size="sm"
+						:icon="action.icon"
+						:label="action.label"
+						:disabled="action.disabled"
+						:loading="action.loading"
+						@click="action.onClick"
+					/>
+				</div>
+
+				<div
+					v-if="collapseActionsOnMobile && actions.length > 1"
+					class="header-actions-menu"
+				>
+					<UiActionMenu :actions="actions" />
+				</div>
 			</slot>
 		</div>
 	</header>
@@ -82,6 +97,10 @@ withDefaults(
 
 .page-title {
 	margin: 0;
+	min-width: 0;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 	font-family: var(--heading);
 	font-size: 1.4rem;
 	font-weight: 600;
@@ -112,6 +131,18 @@ withDefaults(
 	flex-shrink: 0;
 }
 
+.header-actions-inline {
+	display: flex;
+	align-items: center;
+	justify-content: flex-end;
+	flex-wrap: wrap;
+	gap: var(--space-sm);
+}
+
+.header-actions-menu {
+	display: none;
+}
+
 @media (max-width: 640px) {
 	.ui-page-header {
 		gap: var(--space-sm);
@@ -119,6 +150,14 @@ withDefaults(
 
 	.header-actions {
 		gap: var(--space-xs);
+	}
+
+	.header-actions-inline.hide-on-mobile {
+		display: none;
+	}
+
+	.header-actions-menu {
+		display: inline-flex;
 	}
 }
 </style>
