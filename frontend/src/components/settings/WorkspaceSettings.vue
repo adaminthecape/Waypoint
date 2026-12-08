@@ -142,10 +142,6 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 				>
 					Set Active
 				</button>
-				<button type="button" class="btn-secondary" @click="emit('back')">
-					<AppIcon name="arrow-left" />
-					<span>Back</span>
-				</button>
 			</div>
 		</header>
 

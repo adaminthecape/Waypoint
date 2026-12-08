@@ -1,6 +1,5 @@
 <script setup lang="ts">
 import { onMounted, onUnmounted } from 'vue';
-import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import AiQueueTable from '@/components/ai-queue/AiQueueTable.vue';
 import { useAiQueueState } from '@/state/aiQueueState.js';
@@ -32,14 +31,6 @@ onUnmounted(stopPolling);
 					@click="refresh"
 				>
 					Refresh
-				</button>
-				<button
-					type="button"
-					class="inline-flex items-center gap-1.5 rounded-md border border-border bg-bg px-3 py-1.5 text-sm text-heading hover:border-accent-border cursor-pointer"
-					@click="emit('back')"
-				>
-					<AppIcon name="arrow-left" />
-					<span>Back to Settings</span>
 				</button>
 			</div>
 		</header>

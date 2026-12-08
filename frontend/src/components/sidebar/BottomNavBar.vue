@@ -1,9 +1,9 @@
 <script setup lang="ts">
-import { onBeforeUnmount, onMounted, ref } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import type { BreadcrumbItem } from '@/components/sidebar/breadcrumbs.js';
 
-defineProps<{
+const props = defineProps<{
 	showMenuButton: boolean;
 	breadcrumbs: readonly BreadcrumbItem[];
 }>();
@@ -14,6 +14,51 @@ const emit = defineEmits<{
 }>();
 
 const isKeyboardOpen = ref(false);
+const listRef = ref<HTMLOListElement | null>(null);
+const collapsedCount = ref(0);
+
+const collapsibleIndices = computed(() => {
+	const indices: number[] = [];
+	props.breadcrumbs.forEach((crumb, index) => {
+		if (!crumb.active && (crumb.kind === 'workspace' || crumb.kind === 'category')) {
+			indices.push(index);
+		}
+	});
+	return indices;
+});
+
+function isCrumbCollapsed(index: number): boolean {
+	const pos = collapsibleIndices.value.indexOf(index);
+	return pos !== -1 && pos < collapsedCount.value;
+}
+
+let fitRunId = 0;
+async function updateCrumbFit(): Promise<void> {
+	const runId = ++fitRunId;
+	collapsedCount.value = 0;
+	await nextTick();
+	if (runId !== fitRunId || !listRef.value) {
+		return;
+	}
+	const maxCollapses = collapsibleIndices.value.length;
+	while (
+		collapsedCount.value < maxCollapses &&
+		listRef.value.scrollWidth > listRef.value.clientWidth + 1
+	) {
+		collapsedCount.value += 1;
+		await nextTick();
+		if (runId !== fitRunId || !listRef.value) {
+			return;
+		}
+	}
+}
+
+function handleCrumbClick(crumb: BreadcrumbItem): void {
+	if (crumb.active || !crumb.clickable) {
+		return;
+	}
+	emit('selectCrumb', crumb.id);
+}
 
 function isEditableElement(el: Element | null): boolean {
 	if (!el || !(el instanceof HTMLElement)) {
@@ -35,28 +80,70 @@ function updateKeyboardState(): void {
 	isKeyboardOpen.value = shrunk && isEditableElement(document.activeElement);
 }
 
-onMounted(() => {
-	if (typeof window === 'undefined') {
+let resizeObserver: ResizeObserver | null = null;
+let lastMeasuredWidth = -1;
+let resizeRafId: number | null = null;
+
+function scheduleResizeFit(): void {
+	if (!listRef.value) {
 		return;
 	}
-	window.visualViewport?.addEventListener('resize', updateKeyboardState);
-	document.addEventListener('focusin', updateKeyboardState);
-	document.addEventListener('focusout', updateKeyboardState);
+	const width = listRef.value.clientWidth;
+	if (Math.abs(width - lastMeasuredWidth) < 1) {
+		return;
+	}
+	lastMeasuredWidth = width;
+	if (resizeRafId !== null) {
+		cancelAnimationFrame(resizeRafId);
+	}
+	resizeRafId = requestAnimationFrame(() => {
+		resizeRafId = null;
+		void updateCrumbFit();
+	});
+}
+
+watch(
+	() => props.breadcrumbs,
+	() => {
+		lastMeasuredWidth = listRef.value?.clientWidth ?? -1;
+		void updateCrumbFit();
+	},
+	{ deep: true },
+);
+
+onMounted(() => {
+	if (typeof window !== 'undefined') {
+		window.visualViewport?.addEventListener('resize', updateKeyboardState);
+		document.addEventListener('focusin', updateKeyboardState);
+		document.addEventListener('focusout', updateKeyboardState);
+	}
+	if (typeof ResizeObserver !== 'undefined' && listRef.value) {
+		lastMeasuredWidth = listRef.value.clientWidth;
+		resizeObserver = new ResizeObserver(() => {
+			scheduleResizeFit();
+		});
+		resizeObserver.observe(listRef.value);
+	}
+	void updateCrumbFit();
 });
 
 onBeforeUnmount(() => {
-	if (typeof window === 'undefined') {
-		return;
+	if (resizeRafId !== null) {
+		cancelAnimationFrame(resizeRafId);
+		resizeRafId = null;
 	}
-	window.visualViewport?.removeEventListener('resize', updateKeyboardState);
-	document.removeEventListener('focusin', updateKeyboardState);
-	document.removeEventListener('focusout', updateKeyboardState);
+	resizeObserver?.disconnect();
+	if (typeof window !== 'undefined') {
+		window.visualViewport?.removeEventListener('resize', updateKeyboardState);
+		document.removeEventListener('focusin', updateKeyboardState);
+		document.removeEventListener('focusout', updateKeyboardState);
+	}
 });
 </script>
 
 <template>
 	<nav
-		v-if="!isKeyboardOpen"
+		v-show="!isKeyboardOpen"
 		class="bottom-nav-bar"
 		aria-label="Bottom navigation"
 	>
@@ -71,12 +158,15 @@ onBeforeUnmount(() => {
 			<AppIcon name="bars" />
 		</button>
 
-		<ol class="breadcrumb-list">
+		<ol ref="listRef" class="breadcrumb-list">
 			<li
 				v-for="(crumb, index) in breadcrumbs"
 				:key="crumb.id"
 				class="breadcrumb-item"
-				:class="{ 'is-active': crumb.active, 'is-collapsible': !crumb.active && (crumb.kind === 'workspace' || crumb.kind === 'category') }"
+				:class="{
+					'is-active': crumb.active,
+					'is-collapsed': isCrumbCollapsed(index),
+				}"
 			>
 				<AppIcon
 					v-if="index > 0"
@@ -85,28 +175,17 @@ onBeforeUnmount(() => {
 					aria-hidden="true"
 				/>
 				<button
-					v-if="crumb.clickable"
 					type="button"
 					class="breadcrumb-btn"
 					:class="{ active: crumb.active }"
 					:aria-current="crumb.active ? 'page' : undefined"
 					:aria-label="crumb.label"
 					:title="crumb.label"
-					@click="emit('selectCrumb', crumb.id)"
+					@click="handleCrumbClick(crumb)"
 				>
 					<AppIcon :name="crumb.icon" class="crumb-icon" />
-					<span class="crumb-label">{{ crumb.label }}</span>
+					<span v-if="!isCrumbCollapsed(index)" class="crumb-label">{{ crumb.label }}</span>
 				</button>
-				<span
-					v-else
-					class="breadcrumb-static"
-					:class="{ active: crumb.active }"
-					:aria-current="crumb.active ? 'page' : undefined"
-					:title="crumb.label"
-				>
-					<AppIcon :name="crumb.icon" class="crumb-icon" />
-					<span class="crumb-label">{{ crumb.label }}</span>
-				</span>
 			</li>
 		</ol>
 	</nav>
@@ -127,6 +206,8 @@ onBeforeUnmount(() => {
 	border-top: 1px solid var(--border);
 	box-sizing: border-box;
 	flex-shrink: 0;
+	user-select: none;
+	-webkit-user-select: none;
 }
 
 .menu-btn {
@@ -142,6 +223,8 @@ onBeforeUnmount(() => {
 	color: var(--text-h);
 	cursor: pointer;
 	flex-shrink: 0;
+	user-select: none;
+	-webkit-user-select: none;
 	transition:
 		border-color 0.15s ease,
 		background-color 0.15s ease;
@@ -190,8 +273,7 @@ onBeforeUnmount(() => {
 	flex-shrink: 0;
 }
 
-.breadcrumb-btn,
-.breadcrumb-static {
+.breadcrumb-btn {
 	display: inline-flex;
 	align-items: center;
 	gap: 6px;
@@ -207,24 +289,26 @@ onBeforeUnmount(() => {
 	min-width: 0;
 	max-width: 100%;
 	box-sizing: border-box;
-}
-
-.breadcrumb-btn {
 	cursor: pointer;
+	user-select: none;
+	-webkit-user-select: none;
 	transition:
 		border-color 0.15s ease,
 		background-color 0.15s ease,
 		color 0.15s ease;
 }
 
-.breadcrumb-btn:hover {
+.breadcrumb-item.is-collapsed .breadcrumb-btn {
+	padding: 0 6px;
+}
+
+.breadcrumb-btn:not(.active):hover {
 	border-color: var(--accent-border);
 	background: var(--accent-bg);
 	color: var(--text-h);
 }
 
-.breadcrumb-btn.active,
-.breadcrumb-static.active {
+.breadcrumb-btn.active {
 	color: var(--text-h);
 	font-weight: 600;
 }
@@ -239,16 +323,5 @@ onBeforeUnmount(() => {
 	overflow: hidden;
 	text-overflow: ellipsis;
 	white-space: nowrap;
-}
-
-@media (max-width: 767px) {
-	.breadcrumb-item.is-collapsible .crumb-label {
-		display: none;
-	}
-
-	.breadcrumb-item.is-collapsible .breadcrumb-btn,
-	.breadcrumb-item.is-collapsible .breadcrumb-static {
-		padding: 0 6px;
-	}
 }
 </style>

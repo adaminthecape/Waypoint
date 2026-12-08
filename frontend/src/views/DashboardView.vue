@@ -158,7 +158,7 @@ watch(
 					@click="openAddTaskDialog"
 				>
 					<AppIcon name="plus" />
-					<span>Add Task</span>
+					<span>Task</span>
 				</button>
 				<button
 					type="button"
@@ -167,7 +167,7 @@ watch(
 					@click="openAddCategoryDialog"
 				>
 					<AppIcon name="plus" />
-					<span>Add Category</span>
+					<span>Category</span>
 				</button>
 				<button
 					type="button"

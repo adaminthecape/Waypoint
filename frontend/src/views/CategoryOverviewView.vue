@@ -160,10 +160,6 @@ async function handleCreateTask(payload: {
 			</div>
 
 			<div class="header-actions">
-				<button type="button" class="btn-secondary" @click="emit('back')">
-					<AppIcon name="arrow-left" />
-					<span>Workspace</span>
-				</button>
 				<button
 					type="button"
 					class="btn-add-task"
@@ -172,7 +168,7 @@ async function handleCreateTask(payload: {
 					@click="openAddTaskDialog"
 				>
 					<AppIcon name="plus" />
-					<span>Add Task</span>
+					<span>Task</span>
 				</button>
 				<button
 					type="button"

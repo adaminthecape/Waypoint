@@ -162,12 +162,6 @@ function formatDate(dateString: string): string {
 					</span>
 				</div>
 			</div>
-
-			<div class="header-actions">
-				<UiButton variant="secondary" size="sm" icon="arrow-left" @click="handleBack">
-					Back
-				</UiButton>
-			</div>
 		</header>
 
 		<ErrorBanner :message="displayError" />

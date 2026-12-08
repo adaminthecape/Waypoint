@@ -185,10 +185,6 @@ function handleConfirmClearReminders(): void {
 					<AppIcon name="external-link" />
 					<span>Open Folder</span>
 				</button>
-				<button type="button" class="btn-secondary" @click="emit('back')">
-					<AppIcon name="arrow-left" />
-					<span>Back</span>
-				</button>
 			</div>
 		</header>
 

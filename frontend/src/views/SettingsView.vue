@@ -189,13 +189,6 @@ function handleToggleSttRecord(): void {
 				>
 					Reload
 				</UiButton>
-				<UiButton
-					variant="primary"
-					icon="arrow-left"
-					@click="emit('back')"
-				>
-					Back to Dashboard
-				</UiButton>
 			</div>
 		</header>
 
