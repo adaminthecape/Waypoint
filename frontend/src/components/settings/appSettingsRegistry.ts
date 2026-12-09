@@ -7,6 +7,7 @@ export type AppSettingsCategoryId =
 	| 'workspaces'
 	| 'ai'
 	| 'speech'
+	| 'notifications'
 	| 'theme'
 	| 'config';
 
@@ -32,6 +33,13 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 		description: 'Enable voice dictation, select Whisper STT models, and test microphone input.',
 		icon: 'mic',
 		keywords: ['speech', 'voice', 'stt', 'dictation', 'whisper', 'microphone', 'audio'],
+	},
+	{
+		id: 'notifications',
+		label: 'Notifications',
+		description: 'Control global reminder notifications and background firing when the app is closed.',
+		icon: 'bell',
+		keywords: ['notifications', 'reminders', 'alerts', 'tray', 'background', 'closed'],
 	},
 	{
 		id: 'theme',
@@ -92,6 +100,20 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 		label: 'Voice Dictation (STT)',
 		description: 'Enable or disable speech-to-text dictation and manage Whisper models.',
 		keywords: ['speech', 'microphone', 'record', 'transcribe', 'model', 'folder'],
+	},
+	{
+		id: 'notifications-enabled',
+		categoryId: 'notifications',
+		label: 'Enable Notifications',
+		description: 'Globally turn reminder notifications on or off.',
+		keywords: ['notifications', 'reminders', 'mute', 'disable', 'global'],
+	},
+	{
+		id: 'notifications-fire-when-closed',
+		categoryId: 'notifications',
+		label: 'Fire Reminders When App Is Closed',
+		description: 'Keep running in the system tray when closed so reminders still fire.',
+		keywords: ['tray', 'background', 'closed', 'minimize', 'reminders'],
 	},
 	{
 		id: 'theme-presets',

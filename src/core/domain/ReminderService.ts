@@ -86,17 +86,37 @@ export class ReminderService {
 	}
 	/** Snoozes a reminder that belongs to instance `id`. Other instances' reminders are not found. */
 	async snoozeCategoryReminder(wid: string, cid: string, id: string, input: SnoozeRequest): Promise<Reminder> {
+		return this.updateInstanceReminder(wid, cid, id, input.reminder_id, (reminder) => ({
+			...reminder,
+			status: 'snoozed',
+			snoozed_until: input.until,
+		}));
+	}
+	/** Marks a reminder that belongs to instance `id` as dismissed. */
+	async dismissCategoryReminder(wid: string, cid: string, id: string, reminderId: string): Promise<Reminder> {
+		return this.updateInstanceReminder(wid, cid, id, reminderId, (reminder) => ({
+			...reminder,
+			status: 'dismissed',
+		}));
+	}
+	private async updateInstanceReminder(
+		wid: string,
+		cid: string,
+		id: string,
+		reminderId: string,
+		updater: (reminder: Reminder) => Reminder,
+	): Promise<Reminder> {
 		const reminders = await this.listCategoryReminders(wid, cid);
 		const index = reminders.findIndex(
-			(reminder) => reminder.id === input.reminder_id && reminder.instance_id === id,
+			(reminder) => reminder.id === reminderId && reminder.instance_id === id,
 		);
 		if (index === -1) {
 			throw new PipelineError(
-				`No reminder "${input.reminder_id}" for instance ${id} in category "${cid}".`,
+				`No reminder "${reminderId}" for instance ${id} in category "${cid}".`,
 				'not_found',
 			);
 		}
-		const updated: Reminder = { ...reminders[index], status: 'snoozed', snoozed_until: input.until };
+		const updated = updater(reminders[index]);
 		reminders[index] = updated;
 		// Writes the whole list, since appending would duplicate every reminder.
 		await this.adm.category(wid, cid).saveReminders(reminders, { overwriteExisting: true });

@@ -26,6 +26,7 @@ import { categoryKey, useSidebarState } from '@/state/sidebarState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
 import { useFocusState } from '@/state/focusState.js';
+import { useNotificationState } from '@/state/notificationState.js';
 
 const {
 	activeView,
@@ -59,6 +60,13 @@ useThemeState();
 const { cloudStates, initCloudListeners, reconnectCloudWorkspace, isWorkspaceUsable } =
 	useCloudState();
 const { state: focusState } = useFocusState();
+const {
+	state: notificationState,
+	initReminderListeners,
+	syncAllRemindersToBackend,
+	dismissFiredReminder,
+	snoozeFiredReminder,
+} = useNotificationState();
 
 const activeWorkspaceDisconnected = computed(() => {
 	const wid = appState.activeWorkspaceId;
@@ -269,6 +277,7 @@ onMounted(async () => {
 			void sidebar.loadWorkspaceCategories(event.workspaceId);
 		}
 	});
+	await initReminderListeners();
 });
 
 watch(
@@ -284,6 +293,7 @@ watch(
 			return;
 		}
 		if (wid === prevWid || prevWid === null) {
+			void syncAllRemindersToBackend();
 			void refreshCategories().then(() => {
 				if (activeView.value === 'dashboard') {
 					return loadDashboard();
@@ -348,6 +358,39 @@ watch(
 
 		<div class="app-main">
 			<div class="app-main-content">
+				<UiBanner
+					v-for="reminder in notificationState.firedReminders"
+					:key="`${reminder.workspaceId}:${reminder.categoryId}:${reminder.id}`"
+					variant="info"
+					:message="`Reminder (${reminder.categoryId}): ${reminder.text}`"
+				>
+					<div class="cloud-offline-banner">
+						<UiButton
+							size="sm"
+							variant="secondary"
+							icon="clock"
+							@click="void snoozeFiredReminder(reminder, 10)"
+						>
+							Snooze 10m
+						</UiButton>
+						<UiButton
+							size="sm"
+							variant="secondary"
+							icon="clock"
+							@click="void snoozeFiredReminder(reminder, 60)"
+						>
+							Snooze 1h
+						</UiButton>
+						<UiButton
+							size="sm"
+							variant="primary"
+							icon="check"
+							@click="void dismissFiredReminder(reminder)"
+						>
+							Dismiss
+						</UiButton>
+					</div>
+				</UiBanner>
 				<UiBanner
 					v-if="
 						activeWorkspaceDisconnected &&

@@ -16,7 +16,7 @@
 ## 2. Directory Structure
 
 ```text
-D:\Code\agent-pipeline/
+<app-root>/
 ├── package.json                          # Root workspaces & scripts (cli, tui, api, cloud-server, gui:dev/build, android:build:*)
 ├── AGENTS.md                             # Primary agent guidelines, data access rules, UI & theme conventions
 ├── README.md                             # User-facing product overview (Waypoint)

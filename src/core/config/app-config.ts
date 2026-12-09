@@ -83,6 +83,11 @@ const savedThemeSchema = z.strictObject({
 	theme: themeConfigSchema,
 });
 
+const notificationsConfigSchema = z.strictObject({
+	enabled: z.boolean().optional(),
+	fire_when_closed: z.boolean().optional(),
+});
+
 const sharedFields = {
 	workspaces: z.record(z.string(), workspaceConfigSchema),
 	selected_workspace: z.string().trim().optional(),
@@ -99,6 +104,7 @@ const sharedFields = {
 		.optional(),
 	theme: themeConfigSchema.optional(),
 	saved_themes: z.record(z.string(), savedThemeSchema).optional(),
+	notifications: notificationsConfigSchema.optional(),
 	// Reserved by the proposal for default times and sounds; unused in v1.
 	defaults: z.unknown().optional(),
 };
@@ -121,6 +127,10 @@ export type ThemeSettings = NonNullable<AppConfig['theme']>;
 export interface VoiceSettings {
 	speaker: VoiceName;
 	speed: number;
+}
+export interface NotificationSettings {
+	enabled: boolean;
+	fireWhenClosed: boolean;
 }
 export type LocalWorkspaceConfig = z.infer<typeof localWorkspaceConfigSchema>;
 export type CloudWorkspaceConfig = z.infer<typeof cloudWorkspaceConfigSchema>;
@@ -303,6 +313,29 @@ export class AppVoiceSettings {
 		return {
 			speaker: voice?.speaker && isVoiceName(voice.speaker) ? voice.speaker : DEFAULT_VOICE,
 			speed: voice?.speed ?? DEFAULT_VOICE_SPEED,
+		};
+	}
+}
+
+export class AppNotificationSettings {
+	static settingsOf(config: AppConfig): NotificationSettings {
+		return {
+			enabled: config.notifications?.enabled ?? true,
+			fireWhenClosed: config.notifications?.fire_when_closed ?? true,
+		};
+	}
+
+	static setEnabled(config: AppConfig, enabled: boolean): AppConfig {
+		return {
+			...config,
+			notifications: { ...config.notifications, enabled },
+		};
+	}
+
+	static setFireWhenClosed(config: AppConfig, fire_when_closed: boolean): AppConfig {
+		return {
+			...config,
+			notifications: { ...config.notifications, fire_when_closed },
 		};
 	}
 }

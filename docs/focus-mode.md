@@ -65,10 +65,10 @@ Say **"Summarize"** or **"End session"** (or click **End & Summarize**) to wrap 
 
 ## Architecture & Key Files
 
-- **Core Agent & Duration Formatting**: [src/core/llm/focus.ts](file:///d:/Code/agent-pipeline/src/core/llm/focus.ts)
-- **Focus Workspace Tools**: [src/core/llm/tools/index.ts](file:///d:/Code/agent-pipeline/src/core/llm/tools/index.ts)
-- **Service Layer**: [src/core/service/pipeline-service.ts](file:///d:/Code/agent-pipeline/src/core/service/pipeline-service.ts), [src/core/service/cached-pipeline-service.ts](file:///d:/Code/agent-pipeline/src/core/service/cached-pipeline-service.ts)
-- **Frontend State & Trigger Classification**: [frontend/src/state/focusState.ts](file:///d:/Code/agent-pipeline/frontend/src/state/focusState.ts)
-- **Audio, TTS, & Wake Lock Services**: [frontend/src/services/focusAudio.ts](file:///d:/Code/agent-pipeline/frontend/src/services/focusAudio.ts), [frontend/src/services/tts.ts](file:///d:/Code/agent-pipeline/frontend/src/services/tts.ts), [frontend/src/services/wakeLock.ts](file:///d:/Code/agent-pipeline/frontend/src/services/wakeLock.ts)
-- **UI View**: [frontend/src/views/FocusModeView.vue](file:///d:/Code/agent-pipeline/frontend/src/views/FocusModeView.vue)
-- **Tests**: [test/focus.test.ts](file:///d:/Code/agent-pipeline/test/focus.test.ts)
+- **Core Agent & Duration Formatting**: [src/core/llm/focus.ts](<app>/src/core/llm/focus.ts)
+- **Focus Workspace Tools**: [src/core/llm/tools/index.ts](<app>/src/core/llm/tools/index.ts)
+- **Service Layer**: [src/core/service/pipeline-service.ts](<app>/src/core/service/pipeline-service.ts), [src/core/service/cached-pipeline-service.ts](<app>/src/core/service/cached-pipeline-service.ts)
+- **Frontend State & Trigger Classification**: [frontend/src/state/focusState.ts](<app>/frontend/src/state/focusState.ts)
+- **Audio, TTS, & Wake Lock Services**: [frontend/src/services/focusAudio.ts](<app>/frontend/src/services/focusAudio.ts), [frontend/src/services/tts.ts](<app>/frontend/src/services/tts.ts), [frontend/src/services/wakeLock.ts](<app>/frontend/src/services/wakeLock.ts)
+- **UI View**: [frontend/src/views/FocusModeView.vue](<app>/frontend/src/views/FocusModeView.vue)
+- **Tests**: [test/focus.test.ts](<app>/test/focus.test.ts)

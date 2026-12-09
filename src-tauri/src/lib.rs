@@ -1,3 +1,4 @@
+mod reminders;
 mod secrets;
 mod stt;
 
@@ -312,10 +313,30 @@ pub fn run() {
                     .level(log::LevelFilter::Info)
                     .build(),
             )?;
+            #[cfg(not(target_os = "android"))]
+            reminders::setup_tray(app)?;
+            reminders::spawn_scheduler(app.handle().clone());
             Ok(())
         })
         .manage(stt::SttState::new())
-        .plugin(tauri_plugin_fs::init());
+        .manage(reminders::ReminderState::new())
+        .plugin(tauri_plugin_fs::init())
+        .plugin(tauri_plugin_notification::init());
+
+    #[cfg(not(target_os = "android"))]
+    let builder = builder.on_window_event(|window, event| {
+        if let tauri::WindowEvent::CloseRequested { api, .. } = event {
+            use tauri::Manager;
+            if window
+                .app_handle()
+                .state::<reminders::ReminderState>()
+                .should_fire_when_closed()
+            {
+                api.prevent_close();
+                let _ = window.hide();
+            }
+        }
+    });
 
     #[cfg(target_os = "android")]
     let builder = builder.plugin(tauri_plugin_stt::init());
@@ -330,7 +351,9 @@ pub fn run() {
             llm_list_models,
             open_in_file_explorer,
             stt::stt_list_models,
-            stt::stt_transcribe
+            stt::stt_transcribe,
+            reminders::sync_reminders,
+            reminders::set_notification_settings
         ])
         .run(tauri::generate_context!())
         .expect("error while building tauri application");

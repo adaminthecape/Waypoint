@@ -13,6 +13,7 @@ import type { CloudTestStatus } from '@/components/settings/AddWorkspaceForm.vue
 import WorkspacesSettingsSection from '@/components/settings/sections/WorkspacesSettingsSection.vue';
 import AiIntegrationsSettingsSection from '@/components/settings/sections/AiIntegrationsSettingsSection.vue';
 import SpeechSettingsSection from '@/components/settings/sections/SpeechSettingsSection.vue';
+import NotificationsSettingsSection from '@/components/settings/sections/NotificationsSettingsSection.vue';
 import ThemeSettingsSection from '@/components/settings/sections/ThemeSettingsSection.vue';
 import SettingsFileSection from '@/components/settings/sections/SettingsFileSection.vue';
 import {
@@ -24,6 +25,7 @@ import {
 import { useNavigationState } from '@/state/navigationState.js';
 import { useSidebarState } from '@/state/sidebarState.js';
 import { useSttState } from '@/state/sttState.js';
+import { useNotificationState } from '@/state/notificationState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
 
@@ -65,6 +67,13 @@ const {
 } = useSttState();
 
 const {
+	state: notificationState,
+	loadNotificationSettings,
+	setNotificationsEnabled,
+	setFireWhenClosed,
+} = useNotificationState();
+
+const {
 	presets,
 	resolvedTheme,
 	activePresetName,
@@ -90,6 +99,7 @@ onMounted(() => {
 	const load = !state.initialized ? initializeAppState() : loadAppSettings();
 	void load.then(() => refreshIntegrationSecrets());
 	void loadSttSettings();
+	void loadNotificationSettings();
 });
 
 function handleSelectCategory(categoryId: string): void {
@@ -243,6 +253,16 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				@reload="loadSttSettings"
 				@open-folder="openModelsFolder"
 				@toggle-test-record="handleToggleSttRecord"
+			/>
+
+			<NotificationsSettingsSection
+				v-else-if="activeCategory === 'notifications'"
+				:enabled="notificationState.enabled"
+				:fire-when-closed="notificationState.fireWhenClosed"
+				:loading="notificationState.loading"
+				:error="notificationState.error"
+				@toggle-enabled="setNotificationsEnabled"
+				@toggle-fire-when-closed="setFireWhenClosed"
 			/>
 
 			<ThemeSettingsSection

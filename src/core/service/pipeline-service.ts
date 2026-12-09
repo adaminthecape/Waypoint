@@ -1,8 +1,10 @@
 import {
 	AppConfigStore,
+	AppNotificationSettings,
 	AppSettings,
 	AppVoiceSettings,
 	type AppConfig,
+	type NotificationSettings,
 	type VoiceSettings,
 	type WorkspaceConfig,
 } from '../config/app-config.js';
@@ -157,6 +159,19 @@ export interface PipelineService {
 	removeCategoryAgent(name: string, agentName: string, workspaceId?: string): Promise<void>;
 	listCategoryReminders(name: string, workspaceId?: string): Promise<Reminder[]>;
 	clearCategoryReminders(name: string, workspaceId?: string): Promise<void>;
+	snoozeCategoryReminder(
+		name: string,
+		instanceId: string,
+		reminderId: string,
+		until: string,
+		workspaceId?: string,
+	): Promise<Reminder>;
+	dismissCategoryReminder(
+		name: string,
+		instanceId: string,
+		reminderId: string,
+		workspaceId?: string,
+	): Promise<Reminder>;
 	createInstance(category: string): Promise<InstanceFile>;
 	createNote(input: { category: string; text: string }): Promise<InstanceFile>;
 	appendToInstance(input: { category: string; id: string; text: string }): Promise<void>;
@@ -280,6 +295,9 @@ export interface PipelineService {
 	setVoiceSpeaker(speaker: string): Promise<void>;
 	setVoiceSpeed(speed: number): Promise<void>;
 	setSpeechEnabled(enabled: boolean): Promise<void>;
+	getNotificationSettings(): Promise<NotificationSettings>;
+	setNotificationsEnabled(enabled: boolean): Promise<void>;
+	setFireRemindersWhenClosed(fireWhenClosed: boolean): Promise<void>;
 	setSttModel(model: string): Promise<void>;
 	listSttModels(): Promise<SttModelInfo[]>;
 	transcribeAudio(samples: Float32Array, options?: SttTranscribeOptions): Promise<string>;
@@ -499,6 +517,19 @@ export function createPipelineService({
 		async clearCategoryReminders(name, workspaceId) {
 			const wid = workspaceId ?? (await this.wid());
 			await app.reminders().removeCategoryReminders(wid, name);
+		},
+
+		async snoozeCategoryReminder(name, instanceId, reminderId, until, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.reminders().snoozeCategoryReminder(wid, name, instanceId, {
+				reminder_id: reminderId,
+				until,
+			});
+		},
+
+		async dismissCategoryReminder(name, instanceId, reminderId, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.reminders().dismissCategoryReminder(wid, name, instanceId, reminderId);
 		},
 
 		async createInstance(category) {
@@ -850,6 +881,18 @@ export function createPipelineService({
 
 		async setSpeechEnabled(enabled) {
 			await config.update((app) => AppVoiceSettings.setSpeechEnabled(app, enabled));
+		},
+
+		async getNotificationSettings() {
+			return AppNotificationSettings.settingsOf(await config.get());
+		},
+
+		async setNotificationsEnabled(enabled) {
+			await config.update((app) => AppNotificationSettings.setEnabled(app, enabled));
+		},
+
+		async setFireRemindersWhenClosed(fireWhenClosed) {
+			await config.update((app) => AppNotificationSettings.setFireWhenClosed(app, fireWhenClosed));
 		},
 
 		async setSttModel(model) {

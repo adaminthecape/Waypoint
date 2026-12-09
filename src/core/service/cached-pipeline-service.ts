@@ -1,4 +1,4 @@
-import type { AppConfig } from '../config/app-config.js';
+import type { AppConfig, NotificationSettings } from '../config/app-config.js';
 import type { CategoryOverviewData, WorkspaceDashboardData } from '../../types.js';
 import type { Reminder } from '../domain/ReminderService.js';
 import type { CategoryMetadata } from '../file-api/CategoryFileApi.js';
@@ -308,6 +308,31 @@ export class CachedPipelineService implements PipelineService {
 		this.invalidatePrefix(`ws:${wid}:cat:${name}:reminders`);
 	}
 
+	async snoozeCategoryReminder(
+		name: string,
+		instanceId: string,
+		reminderId: string,
+		until: string,
+		workspaceId?: string,
+	): Promise<Reminder> {
+		const wid = await this.resolveWid(workspaceId);
+		const updated = await this.inner.snoozeCategoryReminder(name, instanceId, reminderId, until, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:reminders`);
+		return updated;
+	}
+
+	async dismissCategoryReminder(
+		name: string,
+		instanceId: string,
+		reminderId: string,
+		workspaceId?: string,
+	): Promise<Reminder> {
+		const wid = await this.resolveWid(workspaceId);
+		const updated = await this.inner.dismissCategoryReminder(name, instanceId, reminderId, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:reminders`);
+		return updated;
+	}
+
 	async createInstance(category: string): Promise<InstanceFile> {
 		const wid = await this.wid();
 		const created = await this.inner.createInstance(category);
@@ -580,6 +605,20 @@ export class CachedPipelineService implements PipelineService {
 
 	async setSpeechEnabled(enabled: boolean): Promise<void> {
 		await this.inner.setSpeechEnabled(enabled);
+		this.invalidatePrefix('app:');
+	}
+
+	async getNotificationSettings(): Promise<NotificationSettings> {
+		return this.inner.getNotificationSettings();
+	}
+
+	async setNotificationsEnabled(enabled: boolean): Promise<void> {
+		await this.inner.setNotificationsEnabled(enabled);
+		this.invalidatePrefix('app:');
+	}
+
+	async setFireRemindersWhenClosed(fireWhenClosed: boolean): Promise<void> {
+		await this.inner.setFireRemindersWhenClosed(fireWhenClosed);
 		this.invalidatePrefix('app:');
 	}
 
