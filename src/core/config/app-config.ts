@@ -13,6 +13,7 @@ import {
 	NAMED_THINKING_LEVELS,
 	type ThinkingLevel,
 } from '../llm/thinking.js';
+import { DEFAULT_LLM_BACKEND, LLM_BACKENDS, type LlmBackend } from '../llm/backend.js';
 import { PipelineError } from '../utils/errors.js';
 import type { CredentialStore, SettingsStore } from '../ports.js';
 import { THEME_FONT_FAMILIES } from './theme.js';
@@ -51,12 +52,24 @@ const runnerSchema = z
 	})
 	.partial();
 
-export const integrationSchema = z.strictObject({
-	base_url: z.string(),
-	api_key_ref: z.string().min(1),
-	model: z.string().min(1),
-	runner: runnerSchema.optional(),
-});
+export const integrationSchema = z
+	.strictObject({
+		base_url: z.string(),
+		api_key_ref: z.string(),
+		model: z.string().min(1),
+		runner: runnerSchema.optional(),
+		backend: z.enum(LLM_BACKENDS).optional(),
+	})
+	.superRefine((integration, ctx) => {
+		// An in-browser model needs no credential; HTTP providers do.
+		if (integration.backend !== 'in-browser' && integration.api_key_ref.length === 0) {
+			ctx.addIssue({
+				code: 'custom',
+				path: ['api_key_ref'],
+				message: 'api_key_ref is required unless the backend is in-browser.',
+			});
+		}
+	});
 
 const themeConfigSchema = z.strictObject({
 	name: z.string().min(1),
@@ -190,6 +203,7 @@ export interface AgentSettings {
 	maxIterations: number;
 	timeoutMs: number;
 	thinking: ThinkingLevel;
+	backend: LlmBackend;
 }
 
 /** Reads and writes the app config. The settings and credentials are injected. */
@@ -258,6 +272,7 @@ export class AppConfigStore {
 			maxIterations: integration?.runner?.max_iterations ?? DEFAULT_RUNNER.max_iterations,
 			timeoutMs: integration?.runner?.timeout_ms ?? DEFAULT_RUNNER.timeout_ms,
 			thinking: app.thinking ?? DEFAULT_THINKING,
+			backend: integration?.backend ?? DEFAULT_LLM_BACKEND,
 		};
 	}
 }

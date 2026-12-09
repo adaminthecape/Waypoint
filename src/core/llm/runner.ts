@@ -4,6 +4,7 @@ import { localTimestamp } from '../utils/time.js';
 import type { App } from '../domain/AppService.js';
 import { type StageAgent } from './types.js';
 import { openAiLlmClient, type ChatMessage, type ChatReply, type LlmClient, type ToolCall } from './openai.js';
+import type { LlmBackend } from './backend.js';
 import type { ThinkingLevel } from './thinking.js';
 import type { ToolContext, ToolRegistry } from './tools/index.js';
 import { InstanceFile } from '../pipeline/instances/types.js';
@@ -15,6 +16,8 @@ export const NO_REMARK = 'NO_REMARK';
 
 export interface AgentRuntime {
 	provider: string;
+	/** Which implementation answers. Omitted means `http`. */
+	backend?: LlmBackend;
 	baseUrl: string;
 	apiKey: string;
 	apiKeyRef?: string;
@@ -112,8 +115,9 @@ export class AgentConversationUtils {
 		}
 	}
 
-	/** Throws a configuration error before any file is read or any request is sent. */
+	/** Throws a configuration error before any file is read or any request is sent. In-browser models need no base URL or key. */
 	assertProviderConfigured(runtime: AgentRuntime): void {
+		if (runtime.backend === 'in-browser') return;
 		const missing: string[] = [];
 		if (runtime.baseUrl === '') missing.push('a base URL');
 		if (runtime.apiKey === '') missing.push('an API key');
@@ -147,6 +151,7 @@ export class AgentConversationUtils {
 		const client = runtime.llm ?? openAiLlmClient;
 		for (let iteration = 0; iteration < runtime.maxIterations; iteration++) {
 			const reply = await client.chat({
+				backend: runtime.backend,
 				baseUrl: runtime.baseUrl,
 				apiKey: runtime.apiKey,
 				apiKeyRef: runtime.apiKeyRef,

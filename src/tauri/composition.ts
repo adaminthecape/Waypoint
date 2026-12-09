@@ -12,6 +12,8 @@ import { TauriFileSystem } from './fs/file-system.js';
 import { TauriSettingsStore } from './fs/settings.js';
 import { TauriFolderInspector } from './fs/folders.js';
 import { TauriLlmClient } from './llm/client.js';
+import { RoutingLlmClient } from '../core/llm/router.js';
+import { createInBrowserLlmClient } from '../browser/llm/index.js';
 import { TauriNotificationAdapter } from './notifications.js';
 import { TauriSttClient } from './speech/client.js';
 import { TauriNativeSttAdapter } from './speech/nativeStt.js';
@@ -54,7 +56,10 @@ export async function createTauriApp(): Promise<TauriApp> {
 			config,
 			workspaces,
 			credentials,
-			llm: new TauriLlmClient(),
+			llm: new RoutingLlmClient({
+				http: new TauriLlmClient(),
+				'in-browser': createInBrowserLlmClient(),
+			}),
 			stt: new TauriSttClient(),
 		}),
 	);

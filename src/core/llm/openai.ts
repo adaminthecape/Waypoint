@@ -1,6 +1,7 @@
 import OpenAI, { APIConnectionError, APIConnectionTimeoutError, APIError } from 'openai';
 import { PipelineError, errorCode } from '../utils/errors.js';
 import type { ThinkingLevel } from './thinking.js';
+import type { LlmBackend } from './backend.js';
 
 /** The only module that imports `openai`. The rest of the app talks to the model through these types. */
 
@@ -23,6 +24,8 @@ export type ChatMessage =
 	| { role: 'tool'; toolCallId: string; content: string };
 
 export interface ChatRequest {
+	/** Which implementation answers. Omitted means `http`. */
+	backend?: LlmBackend;
 	/** OpenAI-compatible API root, including `/v1`, for example `http://localhost:11434/v1`. */
 	baseUrl: string;
 	apiKey: string;
@@ -52,6 +55,7 @@ type WireChunk = OpenAI.Chat.Completions.ChatCompletionChunk;
 type ReasoningEffort = OpenAI.ReasoningEffort;
 
 export interface ModelListRequest {
+	backend?: LlmBackend;
 	baseUrl: string;
 	apiKey: string;
 	apiKeyRef?: string;

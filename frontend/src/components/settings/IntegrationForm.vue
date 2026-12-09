@@ -1,8 +1,10 @@
 <script setup lang="ts">
 import { computed, ref, watch } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
+import { DEFAULT_LLM_BACKEND, LLM_BACKENDS, type LlmBackend } from '@core/llm/backend.js';
 import type { IntegrationPayload, NewIntegrationInput } from '@/state/integrationState.js';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiSelect from '@/components/ui/UiSelect.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -26,6 +28,7 @@ const emit = defineEmits<{
 }>();
 
 const id = ref('');
+const backend = ref<LlmBackend>(DEFAULT_LLM_BACKEND);
 const baseUrl = ref('');
 const apiKeyRef = ref('');
 const apiKey = ref('');
@@ -35,8 +38,20 @@ const timeoutMs = ref('');
 const selectAfterAdd = ref(true);
 const apiKeyRefTouched = ref(false);
 
+const BACKEND_LABELS: Record<LlmBackend, string> = {
+	http: 'Remote provider (HTTP API)',
+	'in-browser': 'In browser (WebGPU, no API key)',
+};
+
+const isInBrowser = computed(() => backend.value === 'in-browser');
+
+function setBackend(value: string): void {
+	backend.value = LLM_BACKENDS.find((option) => option === value) ?? DEFAULT_LLM_BACKEND;
+}
+
 function resetToAddDefaults(): void {
 	id.value = '';
+	backend.value = DEFAULT_LLM_BACKEND;
 	baseUrl.value = '';
 	apiKeyRef.value = '';
 	apiKey.value = '';
@@ -53,6 +68,7 @@ function syncFromInitial(value: Integration | null | undefined): void {
 		return;
 	}
 	id.value = props.integrationId;
+	backend.value = value?.backend ?? DEFAULT_LLM_BACKEND;
 	baseUrl.value = value?.base_url ?? '';
 	apiKeyRef.value = value?.api_key_ref ?? '';
 	apiKey.value = '';
@@ -95,7 +111,9 @@ function parseOptionalPositiveInt(raw: string): number | undefined {
 const isValid = computed(() => {
 	const hasId = props.mode === 'edit' || id.value.trim().length > 0;
 	const hasRequired =
-		hasId && apiKeyRef.value.trim().length > 0 && model.value.trim().length > 0;
+		hasId &&
+		(isInBrowser.value || apiKeyRef.value.trim().length > 0) &&
+		model.value.trim().length > 0;
 	if (!hasRequired) {
 		return false;
 	}
@@ -127,11 +145,13 @@ function buildIntegrationPayload(): IntegrationPayload {
 		runner.timeout_ms = parsedTimeout;
 	}
 	const trimmedApiKey = apiKey.value.trim();
+	// In-browser models have no endpoint or credential, so those fields are not stored.
 	return {
-		base_url: baseUrl.value.trim(),
-		api_key_ref: apiKeyRef.value.trim(),
+		backend: backend.value,
+		base_url: isInBrowser.value ? '' : baseUrl.value.trim(),
+		api_key_ref: isInBrowser.value ? '' : apiKeyRef.value.trim(),
 		model: model.value.trim(),
-		...(trimmedApiKey ? { apiKey: trimmedApiKey } : {}),
+		...(trimmedApiKey && !isInBrowser.value ? { apiKey: trimmedApiKey } : {}),
 		...(Object.keys(runner).length > 0 ? { runner } : {}),
 	};
 }
@@ -170,18 +190,30 @@ function handleSubmit(): void {
 			<input v-else :value="integrationId" type="text" disabled />
 		</label>
 
+		<UiSelect
+			id="integration-backend"
+			label="Backend"
+			:model-value="backend"
+			:disabled="loading"
+			@update:model-value="setBackend"
+		>
+			<option v-for="option in LLM_BACKENDS" :key="option" :value="option">
+				{{ BACKEND_LABELS[option] }}
+			</option>
+		</UiSelect>
+
 		<label class="field">
 			<span>Model</span>
 			<input
 				v-model="model"
 				type="text"
-				placeholder="e.g. gemma4:e2b"
+				:placeholder="isInBrowser ? 'e.g. onnx-community/Qwen3-0.6B-ONNX' : 'e.g. gemma4:e2b'"
 				required
 				:disabled="loading"
 			/>
 		</label>
 
-		<label class="field full-width">
+		<label v-if="!isInBrowser" class="field full-width">
 			<span>Base URL (optional)</span>
 			<input
 				v-model="baseUrl"
@@ -191,7 +223,7 @@ function handleSubmit(): void {
 			/>
 		</label>
 
-		<label class="field full-width">
+		<label v-if="!isInBrowser" class="field full-width">
 			<span>API Key Credential Ref</span>
 			<input
 				v-model="apiKeyRef"
@@ -206,7 +238,7 @@ function handleSubmit(): void {
 			</small>
 		</label>
 
-		<label class="field full-width">
+		<label v-if="!isInBrowser" class="field full-width">
 			<span>API Key (stored in system keychain)</span>
 			<input
 				v-model="apiKey"

@@ -117,8 +117,9 @@ function normalizeIntegration(
 	const base_url = input.base_url.trim();
 	const api_key_ref = input.api_key_ref.trim();
 	const model = input.model.trim();
+	const backend = input.backend;
 
-	if (!api_key_ref || !model) {
+	if (!model || (backend !== 'in-browser' && !api_key_ref)) {
 		return { error: 'API key reference and model are required.' };
 	}
 
@@ -132,6 +133,7 @@ function normalizeIntegration(
 			base_url,
 			api_key_ref,
 			model,
+			...(backend ? { backend } : {}),
 			...(normalizedRunner.value ? { runner: normalizedRunner.value } : {}),
 		},
 	};

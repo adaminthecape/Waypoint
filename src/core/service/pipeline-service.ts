@@ -30,6 +30,7 @@ import {
 	type FocusUtteranceRecord,
 } from '../llm/focus.js';
 import { openAiLlmClient, type LlmClient } from '../llm/openai.js';
+import { RoutingLlmClient } from '../llm/router.js';
 import type { CredentialStore, SttClient, SttModelInfo, SttTranscribeOptions } from '../ports.js';
 import { choiceList, DEFAULT_PROVIDERS, FALLBACK_MODELS } from './catalog.js';
 import { PipelineError, formatZodIssues } from '../utils/errors.js';
@@ -365,16 +366,16 @@ export function createPipelineService({
 	loadAgents,
 	app,
 	credentials,
-	llm = openAiLlmClient,
+	llm = new RoutingLlmClient({ http: openAiLlmClient }),
 	stt,
 }: PipelineServiceDeps): PipelineService {
 	// Resolved per operation so settings work without a selected workspace.
 	const workspace = () => workspaces.getWorkspaceFileApi();
 	const queue = new AiQueue(app, loadAgents);
-	// The selected provider's model ids. Throws if the provider has no base URL or cannot be reached.
+	// The selected provider's model ids. Throws if an HTTP provider has no base URL or cannot be reached.
 	const providerModels = async (): Promise<string[]> => {
 		const settings = await config.getAgentSettings();
-		if (settings.baseUrl === '') {
+		if (settings.backend !== 'in-browser' && settings.baseUrl === '') {
 			throw new PipelineError(
 				`Base URL is not set for AI integration "${settings.provider}". Set it in Settings.`,
 			);
