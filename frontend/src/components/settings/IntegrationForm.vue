@@ -3,6 +3,7 @@ import { computed, ref, watch } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
 import { DEFAULT_LLM_BACKEND, LLM_BACKENDS, type LlmBackend } from '@core/llm/backend.js';
 import { LOCAL_MODEL_PRESETS } from '@core/llm/local/client.js';
+import { supportsByokIntegrations } from '@/services/platform.js';
 import type { IntegrationPayload, NewIntegrationInput } from '@/state/integrationState.js';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiSelect from '@/components/ui/UiSelect.vue';
@@ -28,8 +29,14 @@ const emit = defineEmits<{
 	cancel: [];
 }>();
 
+const allowByok = supportsByokIntegrations();
+const availableBackends = computed<readonly LlmBackend[]>(() =>
+	allowByok ? LLM_BACKENDS : ['in-browser'],
+);
+const defaultBackend: LlmBackend = allowByok ? DEFAULT_LLM_BACKEND : 'in-browser';
+
 const id = ref('');
-const backend = ref<LlmBackend>(DEFAULT_LLM_BACKEND);
+const backend = ref<LlmBackend>(defaultBackend);
 const baseUrl = ref('');
 const apiKeyRef = ref('');
 const apiKey = ref('');
@@ -60,7 +67,8 @@ function setPresetModel(value: string): void {
 }
 
 function setBackend(value: string): void {
-	backend.value = LLM_BACKENDS.find((option) => option === value) ?? DEFAULT_LLM_BACKEND;
+	const allowed = availableBackends.value;
+	backend.value = allowed.find((option) => option === value) ?? defaultBackend;
 	if (isInBrowser.value && !model.value.trim()) {
 		model.value = LOCAL_MODEL_PRESETS[0]?.id ?? '';
 	}
@@ -69,11 +77,11 @@ function setBackend(value: string): void {
 
 function resetToAddDefaults(): void {
 	id.value = '';
-	backend.value = DEFAULT_LLM_BACKEND;
+	backend.value = defaultBackend;
 	baseUrl.value = '';
 	apiKeyRef.value = '';
 	apiKey.value = '';
-	model.value = '';
+	model.value = defaultBackend === 'in-browser' ? (LOCAL_MODEL_PRESETS[0]?.id ?? '') : '';
 	maxIterations.value = '';
 	timeoutMs.value = '';
 	selectAfterAdd.value = true;
@@ -212,13 +220,16 @@ function handleSubmit(): void {
 			id="integration-backend"
 			label="Backend"
 			:model-value="backend"
-			:disabled="loading"
+			:disabled="loading || !allowByok"
 			@update:model-value="setBackend"
 		>
-			<option v-for="option in LLM_BACKENDS" :key="option" :value="option">
+			<option v-for="option in availableBackends" :key="option" :value="option">
 				{{ BACKEND_LABELS[option] }}
 			</option>
 		</UiSelect>
+		<p v-if="!allowByok" class="field-hint">
+			Browser mode runs in-browser models only. Use the desktop app for BYOK API keys.
+		</p>
 
 		<UiSelect
 			v-if="isInBrowser"

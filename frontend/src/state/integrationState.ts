@@ -1,6 +1,7 @@
 import { computed, readonly, ref, watch } from 'vue';
 import { AppSettings, type AppConfig, type Integration } from '@core/config/app-config.js';
 import { getPipelineService } from '@/services/tauriApp.js';
+import { supportsByokIntegrations } from '@/services/platform.js';
 import {
 	emptyAppConfig,
 	saveAppSettings,
@@ -189,6 +190,10 @@ export async function addIntegration(input: NewIntegrationInput): Promise<boolea
 		runner.setError(normalized.error ?? 'Invalid integration settings.');
 		return false;
 	}
+	if (!supportsByokIntegrations() && (normalized.value.backend !== 'in-browser' || input.apiKey?.trim())) {
+		runner.setError('Remote HTTP/BYOK integrations are only supported in the desktop app.');
+		return false;
+	}
 
 	const { settings } = useSettingsState();
 	const current: AppConfig = settings.value ?? emptyAppConfig();
@@ -237,6 +242,10 @@ export async function updateIntegration(
 	const normalized = normalizeIntegration(next);
 	if (normalized.error || !normalized.value) {
 		runner.setError(normalized.error ?? 'Invalid integration settings.');
+		return false;
+	}
+	if (!supportsByokIntegrations() && (normalized.value.backend !== 'in-browser' || next.apiKey?.trim())) {
+		runner.setError('Remote HTTP/BYOK integrations are only supported in the desktop app.');
 		return false;
 	}
 

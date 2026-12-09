@@ -13,6 +13,11 @@ export function canOpenLocalFolder(): boolean {
 	return isTauriRuntime() && !isAndroidPlatform();
 }
 
+/** Returns true when secure BYOK / remote HTTP integrations are supported. */
+export function supportsByokIntegrations(): boolean {
+	return isTauriRuntime();
+}
+
 function assertDesktopTauri(): void {
 	if (!canOpenLocalFolder()) {
 		throw new Error('Opening local folders is only supported in the desktop app.');

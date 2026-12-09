@@ -6,6 +6,7 @@
     "allowArbitraryExtensions": true,
     "paths": {
       "@/*": ["./src/*"],
+      "@browser/*": ["../src/browser/*"],
       "@core/*": ["../src/core/*"],
       "@tauri/*": ["../src/tauri/*"]
     },

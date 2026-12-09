@@ -3,29 +3,39 @@ import type { TauriApp } from '@tauri/composition.js';
 import type { CloudService } from '@core/cloud/CloudConnectionManager.js';
 import type { PipelineService } from '@core/service/pipeline-service.js';
 import { getNativeSttRouter } from '@/services/nativeStt.js';
-import { getNotificationRouter } from '@/services/notifications.js';
+import { BrowserNotificationAdapter, getNotificationRouter } from '@/services/notifications.js';
 import { isTauriRuntime } from '@/services/platform.js';
 
-/** Injection key for the singleton TauriApp promise provided at app startup. */
-export const TAURI_APP_KEY: InjectionKey<Promise<TauriApp>> = Symbol('TauriApp');
+export type AppRuntime = TauriApp;
 
-let cachedInstancePromise: Promise<TauriApp> | null = null;
+/** Injection key for the singleton AppRuntime promise provided at app startup. */
+export const TAURI_APP_KEY: InjectionKey<Promise<AppRuntime>> = Symbol('TauriApp');
+
+let cachedInstancePromise: Promise<AppRuntime> | null = null;
 
 /**
- * Returns the singleton TauriApp container, initializing it once on first call.
+ * Returns the singleton AppRuntime container (Tauri or Browser), initializing it once on first call.
  * Resets the cached promise if initialization fails so callers can retry.
  */
-export function getTauriApp(): Promise<TauriApp> {
+export function getTauriApp(): Promise<AppRuntime> {
 	if (!cachedInstancePromise) {
-		cachedInstancePromise = (async () => {
-			if (!isTauriRuntime()) {
-				throw new Error('Browser runtime composition is not yet configured.');
+		cachedInstancePromise = (async (): Promise<AppRuntime> => {
+			if (isTauriRuntime()) {
+				const { createTauriApp } = await import('@tauri/composition.js');
+				const app = await createTauriApp();
+				getNativeSttRouter().useAdapter(app.nativeStt);
+				await getNotificationRouter().useAdapter(app.notifications);
+				return app;
 			}
-			const { createTauriApp } = await import('@tauri/composition.js');
-			const app = await createTauriApp();
-			getNativeSttRouter().useAdapter(app.nativeStt);
-			await getNotificationRouter().useAdapter(app.notifications);
-			return app;
+			const { createBrowserApp } = await import('@browser/composition.js');
+			const app = await createBrowserApp();
+			const notifications = new BrowserNotificationAdapter();
+			await getNotificationRouter().useAdapter(notifications);
+			return {
+				...app,
+				notifications,
+				nativeStt: getNativeSttRouter(),
+			};
 		})().catch((err) => {
 			cachedInstancePromise = null;
 			throw err;
