@@ -1,8 +1,15 @@
-import type { LogitsProcessor, Tensor, TextGenerationPipeline } from '@huggingface/transformers';
+import type {
+	LogitsProcessor,
+	LogitsProcessorList,
+	Tensor,
+	TextGenerationPipeline,
+	TextStreamer,
+} from '@huggingface/transformers';
 import type { LocalGenerateRequest, LocalModelRuntime } from '../../core/llm/local/client.js';
 import type { LocalMessage } from '../../core/llm/local/protocol.js';
 import type { ToolValueGate } from '../../core/llm/local/tool-value-gate.js';
 import type { ToolDefinition } from '../../core/llm/openai.js';
+import { PipelineError } from '../../core/utils/errors.js';
 
 type TransformersModule = typeof import('@huggingface/transformers');
 
@@ -14,6 +21,10 @@ interface LoadedModel {
 }
 
 const DTYPE = 'q4f16';
+// A full-sequence forward pass computes logits for every prompt token, at vocab × tokens × 4 bytes.
+// A 5K-token prompt needs about 3 GB in one buffer, which WebGPU cannot allocate, so prompts are
+// prefilled in chunks of this many tokens.
+const PREFILL_CHUNK_TOKENS = 128;
 // Qwen3 skips its thinking block when the prompt ends with these. The prefix is part of the input only,
 // so it never appears in the text the runtime returns.
 const QWEN3_NO_THINK_SUFFIX = ' /no_think';
@@ -44,6 +55,62 @@ function withNoThinkSuffix(messages: LocalMessage[]): LocalMessage[] {
 			? { ...message, content: `${message.content}${QWEN3_NO_THINK_SUFFIX}` }
 			: message,
 	);
+}
+
+/**
+ * Generates from `input`, first running all but its last token through the model in chunks to fill
+ * the KV cache. `generate` then processes only the final token, so no pass holds logits for the whole
+ * prompt. The cache is released afterwards because `generate` keeps any cache it was handed.
+ */
+export async function generateWithChunkedPrefill(
+	generator: TextGenerationPipeline,
+	lib: TransformersModule,
+	input: string,
+	options: {
+		maxNewTokens: number;
+		streamer?: TextStreamer;
+		logitsProcessor?: LogitsProcessorList;
+	},
+): Promise<void> {
+	const { model, tokenizer } = generator;
+	const ids = tokenizer.encode(input, { add_special_tokens: false }).map(BigInt);
+	const cache = new lib.DynamicCache();
+	try {
+		for (let start = 0; start < ids.length - 1; start += PREFILL_CHUNK_TOKENS) {
+			const end = Math.min(start + PREFILL_CHUNK_TOKENS, ids.length - 1);
+			const outputs = await model.forward({
+				input_ids: new lib.Tensor('int64', ids.slice(start, end), [1, end - start]),
+				attention_mask: new lib.Tensor('int64', new Array<bigint>(end).fill(1n), [1, end]),
+				past_key_values: cache,
+			});
+			// Standard-cache models name their outputs `present.*`, and the cache holds them as `past_key_values.*`.
+			const presents: Record<string, Tensor> = {};
+			for (const name in outputs) {
+				if (name.startsWith('present'))
+					presents[name.replace('present', 'past_key_values')] = outputs[name];
+			}
+			cache.update(presents);
+			const kept = new Set<unknown>(Object.values(presents));
+			for (const tensor of Object.values(outputs) as Tensor[]) {
+				if (tensor.location === 'gpu-buffer' && !kept.has(tensor)) tensor.dispose();
+			}
+		}
+
+		await model.generate({
+			input_ids: new lib.Tensor('int64', ids, [1, ids.length]),
+			attention_mask: new lib.Tensor('int64', new Array<bigint>(ids.length).fill(1n), [
+				1,
+				ids.length,
+			]),
+			past_key_values: cache,
+			max_new_tokens: options.maxNewTokens,
+			do_sample: false,
+			streamer: options.streamer,
+			logits_processor: options.logitsProcessor,
+		});
+	} finally {
+		await cache.dispose();
+	}
 }
 
 /**
@@ -83,13 +150,22 @@ function createToolValueProcessor(
 /** Runs a Transformers.js text-generation pipeline in the browser, using WebGPU. */
 export class TransformersLocalModelRuntime implements LocalModelRuntime {
 	private current: { modelId: string; ready: Promise<LoadedModel> } | null = null;
+	// Generations run one at a time, so a session never runs two forward passes at once.
+	private queue: Promise<unknown> = Promise.resolve();
 
 	generate(request: LocalGenerateRequest): Promise<string> {
-		return this.modelFor(request.modelId).then((loaded) => this.run(loaded, request));
+		const result = this.queue.then(() =>
+			this.modelFor(request.modelId).then((loaded) => this.run(loaded, request)),
+		);
+		this.queue = result.catch(() => undefined);
+		return result;
 	}
 
 	private modelFor(modelId: string): Promise<LoadedModel> {
 		if (this.current?.modelId === modelId) return this.current.ready;
+		const previous = this.current;
+		// Releasing the old pipeline frees its GPU buffers before the new model is loaded.
+		previous?.ready.then((loaded) => loaded.generator.dispose()).catch(() => undefined);
 		const ready = this.load(modelId);
 		this.current = { modelId, ready };
 		// A failed load must not be cached, so the next request retries it.
@@ -127,6 +203,7 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 			tokenize: false,
 		}) as string;
 		const input = `${template}${qwen3 ? QWEN3_NO_THINK_PREFIX : ''}${request.prefill}`;
+		const promptTokens = generator.tokenizer.encode(input).length;
 
 		let generated = '';
 		const streamer = new lib.TextStreamer(generator.tokenizer, {
@@ -141,13 +218,18 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 		const processors = new lib.LogitsProcessorList();
 		processors.push(createToolValueProcessor(lib, tokenStrings, request.gate));
 
-		await generator(input, {
-			max_new_tokens: request.maxNewTokens,
-			do_sample: false,
-			return_full_text: false,
-			streamer,
-			logits_processor: processors,
-		});
+		try {
+			await generateWithChunkedPrefill(generator, lib, input, {
+				maxNewTokens: request.maxNewTokens,
+				streamer,
+				logitsProcessor: processors,
+			});
+		} catch (error) {
+			const reason = error instanceof Error ? error.message : String(error);
+			throw new PipelineError(
+				`The in-browser model failed on a prompt of ${promptTokens} tokens: ${reason}`,
+			);
+		}
 		return generated;
 	}
 }
