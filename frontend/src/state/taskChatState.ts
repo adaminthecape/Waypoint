@@ -4,7 +4,7 @@ import { createChatController } from '@/state/chatState.js';
 import { loadTask } from '@/state/taskState.js';
 
 const activeTarget = ref<{ workspaceId: string; categoryId: string; taskId: string } | null>(null);
-const toolsEnabled = ref(true);
+const toolsEnabled = ref(false);
 
 export function setTaskChatToolsEnabled(enabled: boolean): void {
 	toolsEnabled.value = enabled;

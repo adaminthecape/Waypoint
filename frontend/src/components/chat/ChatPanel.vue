@@ -34,7 +34,7 @@ withDefaults(
 		voice: false,
 		fillHeight: false,
 		showToolsToggle: false,
-		toolsEnabled: true,
+		toolsEnabled: false,
 	},
 );
 

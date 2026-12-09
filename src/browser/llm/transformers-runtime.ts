@@ -18,14 +18,15 @@ interface LoadedModel {
 	modelId: string;
 	lib: TransformersModule;
 	generator: TextGenerationPipeline;
-	tokenStrings: string[];
+	vocabSize: number;
+	tokenStrings: string[] | null;
 }
 
 const DTYPE = 'q4f16';
 // A full-sequence forward pass computes logits for every prompt token, at vocab × tokens × 4 bytes.
 // A 5K-token prompt needs about 3 GB in one buffer, which WebGPU cannot allocate, so prompts are
-// prefilled in chunks of this many tokens.
-const PREFILL_CHUNK_TOKENS = 128;
+// prefilled in chunks of this many tokens (~311 MB max logits buffer at 151k vocab).
+const PREFILL_CHUNK_TOKENS = 512;
 // Qwen3 skips its thinking block when the prompt ends with these. The prefix is part of the input only,
 // so it never appears in the text the runtime returns.
 const QWEN3_NO_THINK_SUFFIX = ' /no_think';
@@ -166,15 +167,32 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 	private modelFor(modelId: string): Promise<LoadedModel> {
 		if (this.current?.modelId === modelId) return this.current.ready;
 		const previous = this.current;
-		// Releasing the old pipeline frees its GPU buffers before the new model is loaded.
-		previous?.ready.then((loaded) => loaded.generator.dispose()).catch(() => undefined);
-		const ready = this.load(modelId);
+		const ready = (async () => {
+			if (previous) {
+				try {
+					const loaded = await previous.ready;
+					await loaded.generator.dispose();
+				} catch {
+					// Ignore disposal errors from a failed or already-disposed model.
+				}
+			}
+			return this.load(modelId);
+		})();
 		this.current = { modelId, ready };
 		// A failed load must not be cached, so the next request retries it.
 		ready.catch(() => {
 			if (this.current?.ready === ready) this.current = null;
 		});
 		return ready;
+	}
+
+	private getTokenStrings(loaded: LoadedModel): string[] {
+		if (loaded.tokenStrings) return loaded.tokenStrings;
+		const decodeOptions = { clean_up_tokenization_spaces: false };
+		loaded.tokenStrings = Array.from({ length: loaded.vocabSize }, (_, id) =>
+			loaded.generator.tokenizer.decode([id], decodeOptions),
+		);
+		return loaded.tokenStrings;
 	}
 
 	private async load(modelId: string): Promise<LoadedModel> {
@@ -200,19 +218,14 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 					}
 				},
 			});
-			const { tokenizer, model } = generator;
+			const { model } = generator;
 			// Multimodal configs such as Qwen3.5 nest the text vocabulary under `text_config`.
 			const config = model.config as { vocab_size?: number; text_config?: { vocab_size?: number } };
 			const vocabSize = config.vocab_size ?? config.text_config?.vocab_size;
 			if (vocabSize === undefined)
 				throw new Error(`Model ${modelId} has no vocab_size in its config.`);
-			// Decoding every id once lets the processor test candidate tokens by their text.
-			const decodeOptions = { clean_up_tokenization_spaces: false };
-			const tokenStrings = Array.from({ length: vocabSize }, (_, id) =>
-				tokenizer.decode([id], decodeOptions),
-			);
 			tracker.update({ state: 'ready', modelId });
-			return { modelId, lib, generator, tokenStrings };
+			return { modelId, lib, generator, vocabSize, tokenStrings: null };
 		} catch (error) {
 			const message = error instanceof Error ? error.message : String(error);
 			tracker.update({ state: 'error', modelId, message });
@@ -221,7 +234,7 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 	}
 
 	private async run(loaded: LoadedModel, request: LocalGenerateRequest): Promise<string> {
-		const { lib, generator, tokenStrings } = loaded;
+		const { lib, generator } = loaded;
 		const messages = isQwen3(request.modelId)
 			? withNoThinkSuffix(request.messages)
 			: request.messages;
@@ -231,7 +244,7 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 		}) as string;
 		const noThink = hasThinkingBlock(request.modelId) ? NO_THINK_PREFIX : '';
 		const input = `${template}${noThink}${request.prefill}`;
-		const promptTokens = generator.tokenizer.encode(input).length;
+		const promptTokens = generator.tokenizer.encode(input, { add_special_tokens: false }).length;
 
 		let generated = '';
 		const streamer = new lib.TextStreamer(generator.tokenizer, {
@@ -246,7 +259,7 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 		let processors: LogitsProcessorList | undefined;
 		if (request.gate) {
 			processors = new lib.LogitsProcessorList();
-			processors.push(createToolValueProcessor(lib, tokenStrings, request.gate));
+			processors.push(createToolValueProcessor(lib, this.getTokenStrings(loaded), request.gate));
 		}
 
 		try {
