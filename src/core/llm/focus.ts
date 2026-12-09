@@ -28,6 +28,8 @@ export interface FocusTurnInput {
 	elapsedSeconds: number;
 	attachedTask?: FocusAttachedTask;
 	history?: ChatTurn[];
+	/** When true, runs Focus Mode turns without tools (conversational / silent logging only). */
+	disableTools?: boolean;
 }
 
 export interface FocusTurnResult {
@@ -85,13 +87,17 @@ export function formatElapsedDuration(totalSeconds: number): string {
 	return `${seconds} second${seconds === 1 ? '' : 's'}`;
 }
 
-function buildFocusSystemPrompt(addressed: boolean): string {
+function buildFocusSystemPrompt(addressed: boolean, disableTools = false): string {
 	const base = [
 		'You are Waypoint, a calm, encouraging focus companion — not a manager.',
 		'The user is in a hands-free Focus Mode work session.',
-		'You have workspace tools: list_categories, create_task, append_notes, update_checklist, move_task_stage, and add_reminder.',
-		'Always call list_categories before create_task so side-tasks are routed to an existing category.',
-		'Never invent or create a new category without asking the user for explicit confirmation first.',
+		...(disableTools
+			? []
+			: [
+					'You have workspace tools: list_categories, create_task, append_notes, update_checklist, move_task_stage, and add_reminder.',
+					'Always call list_categories before create_task so side-tasks are routed to an existing category.',
+					'Never invent or create a new category without asking the user for explicit confirmation first.',
+				]),
 		'Never use markdown formatting, bullet lists, or asterisks in spoken replies.',
 	];
 
@@ -99,6 +105,11 @@ function buildFocusSystemPrompt(addressed: boolean): string {
 		base.push(
 			'The user addressed you directly. Reply aloud in 1 to 2 ultra-brief, natural, encouraging sentences (under 35 words).',
 			'Reflect concrete progress when relevant and keep momentum without being directive.',
+		);
+	} else if (disableTools) {
+		base.push(
+			'The user did NOT address you directly; they are thinking aloud or logging progress.',
+			`Reply with the exact token "${FOCUS_SILENT_TOKEN}" and nothing else.`,
 		);
 	} else {
 		base.push(
@@ -163,9 +174,10 @@ export class FocusAgent {
 		const chat = new AgentConversationUtils();
 		chat.assertProviderConfigured(this.runtime);
 
+		const disableTools = Boolean(input.disableTools);
 		const contextMessage = await this.buildFocusContext(input.elapsedSeconds, input.attachedTask);
 		const messages: ChatMessage[] = [
-			{ role: 'system', content: buildFocusSystemPrompt(input.addressed) },
+			{ role: 'system', content: buildFocusSystemPrompt(input.addressed, disableTools) },
 			{ role: 'user', content: contextMessage },
 			...(input.history ?? []).map((turn) => ({ role: turn.role, content: turn.text })),
 			{ role: 'user', content: input.utterance },
@@ -173,7 +185,7 @@ export class FocusAgent {
 
 		const result = await chat.runConversation(
 			messages,
-			[...FOCUS_TOOL_NAMES],
+			disableTools ? [] : [...FOCUS_TOOL_NAMES],
 			this.runtime,
 			this.buildToolContext(input.attachedTask),
 		);

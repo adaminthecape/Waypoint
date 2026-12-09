@@ -94,6 +94,7 @@ interface FocusStateData {
 	audioLevel: number;
 	ttsEnabled: boolean;
 	chimeEnabled: boolean;
+	toolsEnabled: boolean;
 	utterances: FocusUtteranceItem[];
 	summaryResult: FocusSummaryResult | null;
 	savedTarget: { category: string; id: string; stage: Stage } | null;
@@ -119,6 +120,7 @@ const state = reactive<FocusStateData>({
 	audioLevel: 0,
 	ttsEnabled: isTtsSupported(),
 	chimeEnabled: true,
+	toolsEnabled: false,
 	utterances: [],
 	summaryResult: null,
 	savedTarget: null,
@@ -303,6 +305,7 @@ async function handleSpokenText(rawText: string, forceAddressed = false): Promis
 					}
 				: {}),
 			history,
+			disableTools: !state.toolsEnabled,
 		});
 
 		item.toolEvents = result.toolEvents;
@@ -577,6 +580,9 @@ export function useFocusState() {
 		},
 		setChimeEnabled: (enabled: boolean) => {
 			state.chimeEnabled = enabled;
+		},
+		setToolsEnabled: (enabled: boolean) => {
+			state.toolsEnabled = enabled;
 		},
 		setTargetCategory: (category: string) => {
 			state.targetCategory = category;

@@ -22,6 +22,7 @@ const {
 	state,
 	setTtsEnabled,
 	setChimeEnabled,
+	setToolsEnabled,
 	setTargetCategory,
 	handleSpokenText,
 	startManualRecording,
@@ -208,6 +209,17 @@ async function handleOpenSavedTask(): Promise<void> {
 			</span>
 
 			<div class="focus-topbar-actions">
+				<UiButton
+					:variant="state.toolsEnabled ? 'secondary' : 'ghost'"
+					size="xs"
+					icon="plug"
+					:active="state.toolsEnabled"
+					:aria-pressed="state.toolsEnabled"
+					tooltip="Allow Focus Mode to create tasks, checklists, and reminders with tools"
+					@click="setToolsEnabled(!state.toolsEnabled)"
+				>
+					{{ state.toolsEnabled ? 'Tools: On' : 'Tools: Off' }}
+				</UiButton>
 				<UiButton
 					variant="ghost"
 					size="xs"

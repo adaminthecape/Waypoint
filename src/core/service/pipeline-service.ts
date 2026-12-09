@@ -278,6 +278,7 @@ export interface PipelineService {
 		elapsedSeconds: number;
 		attachedTask?: FocusAttachedTask;
 		history?: ChatTurn[];
+		disableTools?: boolean;
 	}): Promise<FocusTurnResult>;
 	/** Generates a concrete Focus Mode summary grounded in session utterances and deterministic duration. */
 	summarizeFocusSession(input: {
@@ -803,6 +804,7 @@ export function createPipelineService({
 				elapsedSeconds: input.elapsedSeconds,
 				...(input.attachedTask ? { attachedTask: input.attachedTask } : {}),
 				...(input.history ? { history: input.history } : {}),
+				...(input.disableTools !== undefined ? { disableTools: input.disableTools } : {}),
 			});
 		},
 

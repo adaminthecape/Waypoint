@@ -102,7 +102,7 @@ export async function createBrowserApp(): Promise<BrowserApp> {
 			llm: new RoutingLlmClient({
 				'in-browser': createInBrowserLlmClient(modelLoad),
 			}),
-			stt: new BrowserSttClient(),
+			stt: new BrowserSttClient(modelLoad),
 		}),
 	);
 
