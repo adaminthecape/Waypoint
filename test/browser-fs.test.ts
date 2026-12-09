@@ -3,6 +3,8 @@ import { IndexedDbFileSystem } from '../src/browser/fs/file-system.js';
 import { IndexedDbFolderInspector } from '../src/browser/fs/folders.js';
 import { IndexedDbSettingsStore } from '../src/browser/fs/settings.js';
 import { BrowserCredentialStore } from '../src/browser/env/credentials.js';
+import { ensureDefaultBrowserIntegration } from '../src/browser/composition.js';
+import { AppConfigStore } from '../src/core/config/app-config.js';
 import { BrowserSttClient } from '../src/browser/speech/client.js';
 
 type KeyRangeLike = {
@@ -199,5 +201,37 @@ describe('BrowserCredentialStore & BrowserSttClient', () => {
 		const stt = new BrowserSttClient();
 		expect(await stt.listModels()).toEqual([]);
 		await expect(stt.transcribe(new Float32Array([0.1]))).rejects.toThrow(/not available/i);
+	});
+});
+
+describe('ensureDefaultBrowserIntegration', () => {
+	it('seeds and selects a default in-browser integration when none exists', async () => {
+		const fs = new IndexedDbFileSystem('waypoint', 'test-default-int-db', createFakeIdbFactory());
+		const settings = new IndexedDbSettingsStore(fs);
+		const config = new AppConfigStore(settings, new BrowserCredentialStore());
+
+		const seeded = await ensureDefaultBrowserIntegration(config);
+		expect(seeded.selected_integration).toBe('in-browser');
+		expect(seeded.integrations['in-browser']).toMatchObject({
+			backend: 'in-browser',
+			base_url: '',
+			api_key_ref: '',
+		});
+		expect(seeded.integrations['in-browser']?.model).toBeTruthy();
+
+		// Calling again preserves any custom model on the existing in-browser integration
+		await config.save({
+			...seeded,
+			integrations: {
+				'in-browser': {
+					...seeded.integrations['in-browser']!,
+					model: 'onnx-community/Qwen2.5-1.5B-Instruct',
+				},
+			},
+		});
+		const second = await ensureDefaultBrowserIntegration(config);
+		expect(second.integrations['in-browser']?.model).toBe(
+			'onnx-community/Qwen2.5-1.5B-Instruct',
+		);
 	});
 });

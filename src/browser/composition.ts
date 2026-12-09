@@ -1,4 +1,5 @@
-import { AppConfigStore, isCloudWorkspace } from '../core/config/app-config.js';
+import { AppConfigStore, isCloudWorkspace, type AppConfig } from '../core/config/app-config.js';
+import { LOCAL_MODEL_PRESETS } from '../core/llm/local/client.js';
 import { WorkspaceRegistry } from '../core/config/workspace-config.js';
 import { CloudConnectionManager, type CloudService } from '../core/cloud/CloudConnectionManager.js';
 import { DataAccessApi } from '../core/files/DataAccessApi.js';
@@ -24,6 +25,48 @@ export interface BrowserApp {
 }
 
 const BROWSER_APP_ROOT = 'waypoint';
+const DEFAULT_BROWSER_INTEGRATION_ID = 'in-browser';
+
+/**
+ * Ensures browser mode always has an `'in-browser'` AI integration configured and selected
+ * when no valid `'in-browser'` integration is currently active.
+ */
+export async function ensureDefaultBrowserIntegration(config: AppConfigStore): Promise<AppConfig> {
+	const current = await config.get();
+	const existingInBrowser = Object.entries(current.integrations).find(
+		([, item]) => item.backend === 'in-browser',
+	);
+
+	const selected = current.selected_integration
+		? current.integrations[current.selected_integration]
+		: undefined;
+
+	if (existingInBrowser && selected?.backend === 'in-browser') {
+		return current;
+	}
+
+	const defaultModel = LOCAL_MODEL_PRESETS[0]?.id ?? 'onnx-community/Qwen3-0.6B-ONNX';
+	const integrationId = existingInBrowser?.[0] ?? DEFAULT_BROWSER_INTEGRATION_ID;
+	const nextIntegrations = existingInBrowser
+		? current.integrations
+		: {
+				...current.integrations,
+				[integrationId]: {
+					backend: 'in-browser' as const,
+					base_url: '',
+					api_key_ref: '',
+					model: defaultModel,
+				},
+			};
+
+	const nextConfig: AppConfig = {
+		...current,
+		integrations: nextIntegrations,
+		selected_integration: integrationId,
+	};
+	await config.save(nextConfig);
+	return nextConfig;
+}
 
 export async function createBrowserApp(): Promise<BrowserApp> {
 	if (typeof navigator !== 'undefined' && navigator.storage?.persist) {
@@ -63,8 +106,8 @@ export async function createBrowserApp(): Promise<BrowserApp> {
 		}),
 	);
 
-	// Connect any configured cloud workspaces in the background without blocking startup
-	const currentConfig = await config.get();
+	// Ensure an in-browser integration is always available & selected, and connect cloud workspaces
+	const currentConfig = await ensureDefaultBrowserIntegration(config);
 	for (const [id, ws] of Object.entries(currentConfig.workspaces)) {
 		if (isCloudWorkspace(ws)) {
 			cloud.connect(id, ws).catch(() => {});
