@@ -19,6 +19,11 @@ const RESPONSE_CONTRACT = [
 	'If no tool is needed: {"tool": null, "reply": "<reply text>"}',
 ].join('\n');
 
+// Repeated at the end of the latest user turn, because small local models otherwise call a tool for
+// questions and greetings. Stating it only in the system text was not enough.
+const TOOL_USE_REMINDER =
+	'Reply with a tool only if I ask for a change to this task. Otherwise reply with {"tool": null, "reply": "..."}.';
+
 const PARTIAL_REPLY_START = /^\s*null\s*,\s*"reply"\s*:\s*"/;
 const STRING_ESCAPES: Record<string, string> = {
 	'"': '"',
@@ -85,6 +90,13 @@ export function toLocalMessages(messages: ChatMessage[]): LocalMessage[] {
 				role: 'assistant',
 				content: calls.length > 0 ? calls.map(toolCallJson).join('\n') : replyJson(message.content),
 			});
+		}
+	}
+	for (let i = local.length - 1; i >= 0; i--) {
+		const message = local[i]!;
+		if (message.role === 'user') {
+			local[i] = { role: 'user', content: `${message.content}\n\n${TOOL_USE_REMINDER}` };
+			break;
 		}
 	}
 	return local;

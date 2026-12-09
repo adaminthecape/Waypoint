@@ -108,7 +108,9 @@ describe('toLocalMessages', () => {
 			role: 'assistant',
 			content: '{"tool":"move_task","args":{"id":3}}',
 		});
-		expect(local[3]).toEqual({ role: 'user', content: 'Tool result: Moved.' });
+		expect(local[3]?.role).toBe('user');
+		expect(local[3]?.content).toMatch(/^Tool result: Moved\.\n\n/);
+		expect(local[3]?.content).toContain('{"tool": null, "reply": "..."}');
 	});
 });
 
