@@ -395,3 +395,18 @@ export function resolveTheme(config?: ThemeConfig): ResolvedTheme {
 		spacing: paddingOption.scale,
 	};
 }
+
+/**
+ * Convert the theme to its negative by inverting each color value.
+ */
+export function reverseThemeColors(colors: ThemeColors): ThemeConfig['colors'] {
+	return {
+		background: `#${(0xffffff ^ parseInt(colors.background.slice(1), 16)).toString(16).padStart(6, '0')}`,
+		surface: `#${(0xffffff ^ parseInt(colors.surface.slice(1), 16)).toString(16).padStart(6, '0')}`,
+		text: `#${(0xffffff ^ parseInt(colors.text.slice(1), 16)).toString(16).padStart(6, '0')}`,
+		heading: `#${(0xffffff ^ parseInt(colors.heading.slice(1), 16)).toString(16).padStart(6, '0')}`,
+		border: `#${(0xffffff ^ parseInt(colors.border.slice(1), 16)).toString(16).padStart(6, '0')}`,
+		accent: `#${(0xffffff ^ parseInt(colors.accent.slice(1), 16)).toString(16).padStart(6, '0')}`,
+		hover: `#${(0xffffff ^ parseInt(colors.hover.slice(1), 16)).toString(16).padStart(6, '0')}`,
+	};
+}
