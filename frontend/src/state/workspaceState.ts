@@ -6,7 +6,7 @@ import {
 	type LocalWorkspaceConfig,
 	type WorkspaceConfig,
 } from '@core/config/app-config.js';
-import { openWorkspaceFolder as openFolderInPlatformExplorer } from '@tauri/platform.js';
+import { openWorkspaceFolder as openFolderInPlatformExplorer } from '@/services/platform.js';
 import { getCloudService, getPipelineService } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,

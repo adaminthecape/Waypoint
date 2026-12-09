@@ -12,3 +12,30 @@ export function isTauriRuntime(): boolean {
 export function canOpenLocalFolder(): boolean {
 	return isTauriRuntime() && !isAndroidPlatform();
 }
+
+function assertDesktopTauri(): void {
+	if (!canOpenLocalFolder()) {
+		throw new Error('Opening local folders is only supported in the desktop app.');
+	}
+}
+
+/** Opens a workspace folder in the host file explorer (desktop Tauri only). */
+export async function openWorkspaceFolder(workspacePath: string): Promise<void> {
+	assertDesktopTauri();
+	const { openWorkspaceFolder: openInTauri } = await import('@tauri/platform.js');
+	await openInTauri(workspacePath);
+}
+
+/** Opens a category folder in the host file explorer (desktop Tauri only). */
+export async function openCategoryFolder(workspacePath: string, categoryId: string): Promise<void> {
+	assertDesktopTauri();
+	const { openCategoryFolder: openInTauri } = await import('@tauri/platform.js');
+	await openInTauri(workspacePath, categoryId);
+}
+
+/** Opens the Whisper models folder in the host file explorer (desktop Tauri only). */
+export async function openWhisperModelsFolder(): Promise<void> {
+	assertDesktopTauri();
+	const { openWhisperModelsFolder: openInTauri } = await import('@tauri/platform.js');
+	await openInTauri();
+}

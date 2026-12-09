@@ -1,6 +1,6 @@
 import { reactive } from 'vue';
 import type { SttModelInfo } from '@core/ports.js';
-import { openWhisperModelsFolder } from '@tauri/platform.js';
+import { openWhisperModelsFolder } from '@/services/platform.js';
 import { getPipelineService } from '@/services/tauriApp.js';
 import { startAudioRecording, type AudioRecording } from '@/services/audioRecorder.js';
 import {

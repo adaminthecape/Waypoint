@@ -3,7 +3,7 @@ import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { StageAgent } from '@core/llm/agent-document.js';
 import type { CategoryAgentEntry } from '@core/service/pipeline-service.js';
 import { getPipelineService } from '@/services/tauriApp.js';
-import { openCategoryFolder as openFolderInPlatformExplorer } from '@tauri/platform.js';
+import { openCategoryFolder as openFolderInPlatformExplorer } from '@/services/platform.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 import { refreshCategories } from '@/state/categoryState.js';
 import { loadWorkspaceCategories } from '@/state/sidebarState.js';

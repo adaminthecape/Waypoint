@@ -1,9 +1,10 @@
 import { inject, type App as VueApp, type InjectionKey } from 'vue';
-import { createTauriApp, type TauriApp } from '@tauri/composition.js';
+import type { TauriApp } from '@tauri/composition.js';
 import type { CloudService } from '@core/cloud/CloudConnectionManager.js';
 import type { PipelineService } from '@core/service/pipeline-service.js';
 import { getNativeSttRouter } from '@/services/nativeStt.js';
 import { getNotificationRouter } from '@/services/notifications.js';
+import { isTauriRuntime } from '@/services/platform.js';
 
 /** Injection key for the singleton TauriApp promise provided at app startup. */
 export const TAURI_APP_KEY: InjectionKey<Promise<TauriApp>> = Symbol('TauriApp');
@@ -16,16 +17,19 @@ let cachedInstancePromise: Promise<TauriApp> | null = null;
  */
 export function getTauriApp(): Promise<TauriApp> {
 	if (!cachedInstancePromise) {
-		cachedInstancePromise = createTauriApp()
-			.then(async (app) => {
-				getNativeSttRouter().useAdapter(app.nativeStt);
-				await getNotificationRouter().useAdapter(app.notifications);
-				return app;
-			})
-			.catch((err) => {
-				cachedInstancePromise = null;
-				throw err;
-			});
+		cachedInstancePromise = (async () => {
+			if (!isTauriRuntime()) {
+				throw new Error('Browser runtime composition is not yet configured.');
+			}
+			const { createTauriApp } = await import('@tauri/composition.js');
+			const app = await createTauriApp();
+			getNativeSttRouter().useAdapter(app.nativeStt);
+			await getNotificationRouter().useAdapter(app.notifications);
+			return app;
+		})().catch((err) => {
+			cachedInstancePromise = null;
+			throw err;
+		});
 	}
 	return cachedInstancePromise;
 }
