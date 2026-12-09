@@ -1,6 +1,7 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import { isCloudWorkspace } from '@core/config/app-config.js';
+import { hasWebGpuSupport, isTauriRuntime } from '@/services/platform.js';
 import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import BottomNavBar from '@/components/sidebar/BottomNavBar.vue';
 import { buildBreadcrumbs } from '@/components/sidebar/breadcrumbs.js';
@@ -281,6 +282,20 @@ onMounted(async () => {
 	await initReminderListeners();
 });
 
+const webGpuWarningDismissed = ref(false);
+const showWebGpuWarning = computed(
+	() => !webGpuWarningDismissed.value && !isTauriRuntime() && !hasWebGpuSupport(),
+);
+
+watch(
+	() => appState.modelLoad.state,
+	(next, prev) => {
+		if (next === 'loading' && prev !== 'loading') {
+			sidebar.openSidebar();
+		}
+	},
+);
+
 watch(
 	() => {
 		const wid = appState.activeWorkspaceId;
@@ -362,6 +377,7 @@ watch(
 			<div class="app-main-content">
 				<div
 					v-if="
+						showWebGpuWarning ||
 						notificationState.firedReminders.length > 0 ||
 						(activeWorkspaceDisconnected &&
 							activeView !== 'settings' &&
@@ -369,6 +385,15 @@ watch(
 					"
 					class="app-banners"
 				>
+					<UiBanner
+						v-if="showWebGpuWarning"
+						variant="warning"
+						icon="plug"
+						title="WebGPU unavailable"
+						message="Your browser does not support WebGPU, so in-browser AI models cannot run here. Use Chrome or Edge, or configure an HTTP AI integration."
+						dismissible
+						@dismiss="webGpuWarningDismissed = true"
+					/>
 					<FiredReminderBanner
 						v-for="reminder in notificationState.firedReminders"
 						:key="`${reminder.workspaceId}:${reminder.categoryId}:${reminder.id}`"

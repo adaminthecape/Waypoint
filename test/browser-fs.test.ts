@@ -27,10 +27,10 @@ function createFakeIdbFactory(): IDBFactory {
 		queueMicrotask(() => {
 			try {
 				(req as { result: T }).result = run();
-				req.onsuccess?.(new Event('success') as IDBRequestEventMap['success']);
+				req.onsuccess?.call(req as IDBRequest<T>, new Event('success') as IDBRequestEventMap['success']);
 			} catch (err) {
 				(req as { error: DOMException }).error = err as DOMException;
-				req.onerror?.(new Event('error') as IDBRequestEventMap['error']);
+				req.onerror?.call(req as IDBRequest<T>, new Event('error') as IDBRequestEventMap['error']);
 			}
 		});
 		return req as IDBRequest<T>;
@@ -105,7 +105,7 @@ function createFakeIdbFactory(): IDBFactory {
 						};
 						queueMicrotask(() => {
 							setTimeout(() => {
-								tx.oncomplete?.(new Event('complete'));
+								tx.oncomplete?.call(tx as IDBTransaction, new Event('complete'));
 							}, 0);
 						});
 						return tx as IDBTransaction;
@@ -113,9 +113,12 @@ function createFakeIdbFactory(): IDBFactory {
 				} as unknown as IDBDatabase;
 				(req as { result: IDBDatabase }).result = db;
 				if (isNew) {
-					req.onupgradeneeded?.(new Event('upgradeneeded') as IDBVersionChangeEvent);
+					req.onupgradeneeded?.call(
+						req as IDBOpenDBRequest,
+						new Event('upgradeneeded') as IDBVersionChangeEvent,
+					);
 				}
-				req.onsuccess?.(new Event('success') as IDBRequestEventMap['success']);
+				req.onsuccess?.call(req as IDBOpenDBRequest, new Event('success') as IDBRequestEventMap['success']);
 			});
 			return req as IDBOpenDBRequest;
 		},

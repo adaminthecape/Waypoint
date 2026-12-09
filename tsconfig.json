@@ -9,7 +9,13 @@
 		"types": ["node"],
 		"skipLibCheck": true,
 		"forceConsistentCasingInFileNames": true,
-		"noEmit": true
+		"noEmit": true,
+		"paths": {
+			"@/*": ["./frontend/src/*"],
+			"@core/*": ["./src/core/*"],
+			"@browser/*": ["./src/browser/*"],
+			"@tauri/*": ["./src/tauri/*"]
+		}
 	},
 	"include": ["src", "test"]
 }

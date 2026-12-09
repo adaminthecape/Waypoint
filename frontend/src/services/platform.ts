@@ -8,6 +8,11 @@ export function isTauriRuntime(): boolean {
 	return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
 }
 
+/** Returns true when the current browser exposes the WebGPU API (`navigator.gpu`). */
+export function hasWebGpuSupport(): boolean {
+	return typeof navigator !== 'undefined' && 'gpu' in navigator && Boolean(navigator.gpu);
+}
+
 /** Returns true when opening a local OS folder in File Explorer / Finder is supported. */
 export function canOpenLocalFolder(): boolean {
 	return isTauriRuntime() && !isAndroidPlatform();

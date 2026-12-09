@@ -197,6 +197,11 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 
 	private async load(modelId: string): Promise<LoadedModel> {
 		const tracker = this.loadTracker;
+		if (typeof navigator === 'undefined' || !('gpu' in navigator) || !navigator.gpu) {
+			const message = 'WebGPU is not supported in this browser. Use Chrome or Edge, or configure an HTTP AI integration.';
+			tracker.update({ state: 'error', modelId, message });
+			throw new PipelineError(message);
+		}
 		tracker.update({ state: 'loading', modelId, file: null, progress: null });
 		try {
 			const lib: TransformersModule = await import('@huggingface/transformers');

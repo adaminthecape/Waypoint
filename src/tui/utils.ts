@@ -43,7 +43,7 @@ export function cycleValue<T>(options: readonly T[], current: T | undefined): T 
 }
 
 // Short label for the thinking level. `false` is shown as "off".
-export function thinkingLabel(level: ThinkingLevel): string {
+export function thinkingLabel(level: ThinkingLevel | false): string {
 	return level === false ? 'off' : level;
 }
 
