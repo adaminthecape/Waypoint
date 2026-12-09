@@ -112,6 +112,42 @@ describe('toLocalMessages', () => {
 		expect(local[3]?.content).toMatch(/^Tool result: Moved\.\n\n/);
 		expect(local[3]?.content).toContain('{"tool": null, "reply": "..."}');
 	});
+
+	it('omits the JSON contract and reminder in no-tools mode and includes concise tool summaries when tools are given', () => {
+		const plain = toLocalMessages(
+			[
+				{ role: 'system', content: 'You manage tasks.' },
+				{ role: 'user', content: 'What is this task about?' },
+			],
+			[],
+		);
+		expect(plain).toEqual([
+			{ role: 'system', content: 'You manage tasks.' },
+			{ role: 'user', content: 'What is this task about?' },
+		]);
+
+		const withTools = toLocalMessages(
+			[
+				{ role: 'system', content: 'You manage tasks.' },
+				{ role: 'user', content: 'Tag it.' },
+			],
+			[
+				{
+					name: 'add_tags',
+					description: 'Adds metadata tags.',
+					parameters: {
+						type: 'object',
+						properties: { tags: { type: 'array' } },
+						required: ['tags'],
+					},
+				},
+			],
+		);
+		expect(withTools[0]?.content).toContain('Available tools (* = required):');
+		expect(withTools[0]?.content).toContain('- add_tags(tags*): Adds metadata tags.');
+		expect(withTools[0]?.content).toContain('Reply with ONLY one JSON object');
+		expect(withTools[1]?.content).toContain('Reply with a tool only if I ask for a change');
+	});
 });
 
 describe('LocalLlmClient', () => {
@@ -139,6 +175,33 @@ describe('LocalLlmClient', () => {
 
 		expect(reply.content).toBe('Berlin.');
 		expect(deltas.join('')).toBe('Berlin.');
+	});
+
+	it('runs plain-text chat without prefill or gate when tools is empty', async () => {
+		const deltas: string[] = [];
+		const runtime: LocalModelRuntime = {
+			generate: vi.fn(async (request) => {
+				expect(request.prefill).toBe('');
+				expect(request.gate).toBeNull();
+				request.onText('This task ');
+				request.onText('This task is a test.');
+				return 'This task is a test.';
+			}),
+		};
+		const client = new LocalLlmClient(runtime);
+
+		const reply = await client.chat({
+			baseUrl: 'ignored',
+			apiKey: '',
+			model: 'onnx-community/Qwen2.5-1.5B-Instruct',
+			messages: [{ role: 'user', content: 'What is this task about?' }],
+			tools: [],
+			timeoutMs: 1000,
+			onContentDelta: (text) => deltas.push(text),
+		});
+
+		expect(reply).toEqual({ content: 'This task is a test.', toolCalls: [] });
+		expect(deltas.join('')).toBe('This task is a test.');
 	});
 });
 

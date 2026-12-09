@@ -4,6 +4,11 @@ import { createChatController } from '@/state/chatState.js';
 import { loadTask } from '@/state/taskState.js';
 
 const activeTarget = ref<{ workspaceId: string; categoryId: string; taskId: string } | null>(null);
+const toolsEnabled = ref(true);
+
+export function setTaskChatToolsEnabled(enabled: boolean): void {
+	toolsEnabled.value = enabled;
+}
 
 const controller = createChatController({
 	async loadHistory() {
@@ -29,6 +34,7 @@ const controller = createChatController({
 			category: target.categoryId,
 			id: target.taskId,
 			message,
+			disableTools: !toolsEnabled.value,
 			onContentDelta: callbacks.onDelta,
 		});
 		return {
@@ -88,6 +94,8 @@ export function useTaskChatState() {
 		loading: controller.loading,
 		sending: controller.sending,
 		clearing: controller.clearing,
+		toolsEnabled,
+		setToolsEnabled: setTaskChatToolsEnabled,
 		error: controller.error,
 		loadTaskChat,
 		clearLocalTaskChat,

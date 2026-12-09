@@ -253,6 +253,8 @@ export interface PipelineService {
 		message: string;
 		/** Overrides the saved default thinking level for this message only. */
 		thinking?: ThinkingLevel;
+		/** When true, runs chat without any tools (plain text Q&A). */
+		disableTools?: boolean;
 		/** Receives reply text as it streams. Only valid where the service runs in the same process as the caller. */
 		onContentDelta?: (text: string) => void;
 	}): Promise<ChatReply>;
@@ -769,6 +771,7 @@ export function createPipelineService({
 					id: input.id,
 					message,
 					thinking: input.thinking ?? undefined,
+					disableTools: input.disableTools,
 				},
 				runtime,
 			);

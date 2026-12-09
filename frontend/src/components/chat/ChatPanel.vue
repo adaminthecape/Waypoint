@@ -19,6 +19,8 @@ withDefaults(
 		emptyText?: string;
 		voice?: boolean;
 		fillHeight?: boolean;
+		showToolsToggle?: boolean;
+		toolsEnabled?: boolean;
 	}>(),
 	{
 		loading: false,
@@ -31,12 +33,15 @@ withDefaults(
 		emptyText: undefined,
 		voice: false,
 		fillHeight: false,
+		showToolsToggle: false,
+		toolsEnabled: true,
 	},
 );
 
 const emit = defineEmits<{
 	send: [message: string];
 	clear: [];
+	'update:toolsEnabled': [enabled: boolean];
 }>();
 </script>
 
@@ -44,17 +49,31 @@ const emit = defineEmits<{
 	<div class="chat-panel">
 		<div v-if="showHeader" class="chat-panel-header">
 			<span class="chat-panel-title">{{ title }}</span>
-			<UiButton
-				v-if="messages.length > 0"
-				variant="ghost"
-				size="xs"
-				icon="trash"
-				:label="clearing ? 'Clearing...' : 'Clear'"
-				:disabled="sending || clearing || loading"
-				tooltip="Clear chat history"
-				class="btn-clear-chat"
-				@click="emit('clear')"
-			/>
+			<div class="chat-panel-actions">
+				<UiButton
+					v-if="showToolsToggle"
+					:variant="toolsEnabled ? 'secondary' : 'ghost'"
+					size="xs"
+					icon="plug"
+					:active="toolsEnabled"
+					:label="toolsEnabled ? 'Tools: On' : 'Tools: Off'"
+					:disabled="sending || clearing || loading"
+					:aria-pressed="toolsEnabled"
+					tooltip="Allow assistant to modify this task with tools (turn off for plain Q&A)"
+					@click="emit('update:toolsEnabled', !toolsEnabled)"
+				/>
+				<UiButton
+					v-if="messages.length > 0"
+					variant="ghost"
+					size="xs"
+					icon="trash"
+					:label="clearing ? 'Clearing...' : 'Clear'"
+					:disabled="sending || clearing || loading"
+					tooltip="Clear chat history"
+					class="btn-clear-chat"
+					@click="emit('clear')"
+				/>
+			</div>
 		</div>
 
 		<ErrorBanner :message="error" />
@@ -91,6 +110,12 @@ const emit = defineEmits<{
 	font-size: 0.85rem;
 	font-weight: 600;
 	color: var(--text-h);
+}
+
+.chat-panel-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
 }
 
 .btn-clear-chat {

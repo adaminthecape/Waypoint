@@ -39,8 +39,8 @@ export interface LocalGenerateRequest {
 	tools: ToolDefinition[];
 	/** Text the model continues from. The runtime places it after the chat template's generation prompt. */
 	prefill: string;
-	/** Limits which tokens may be chosen while the tool value is being written. */
-	gate: ToolValueGate;
+	/** Limits which tokens may be chosen while the tool value is being written, or null in no-tools mode. */
+	gate: ToolValueGate | null;
 	maxNewTokens: number;
 	/** Receives the text generated after the prefill each time new text is available. */
 	onText: (generated: string) => void;
@@ -60,24 +60,28 @@ export class LocalLlmClient implements LlmClient {
 	constructor(private readonly runtime: LocalModelRuntime) {}
 
 	async chat(request: ChatRequest): Promise<ChatReply> {
+		const useTools = request.tools.length > 0;
 		const allowed = request.tools.map((tool) => tool.name);
 		let emitted = '';
 		const generated = await this.runtime.generate({
 			modelId: request.model,
-			messages: toLocalMessages(request.messages),
+			messages: toLocalMessages(request.messages, request.tools),
 			tools: request.tools,
-			prefill: TOOL_KEY_PREFIX,
-			gate: toolValueGate(allowed),
+			prefill: useTools ? TOOL_KEY_PREFIX : '',
+			gate: useTools ? toolValueGate(allowed) : null,
 			maxNewTokens: LOCAL_MAX_NEW_TOKENS,
 			onText: (text) => {
 				if (!request.onContentDelta) return;
-				const reply = partialReplyText(text);
+				const reply = useTools ? partialReplyText(text) : text;
 				if (reply.length > emitted.length) {
 					request.onContentDelta(reply.slice(emitted.length));
 					emitted = reply;
 				}
 			},
 		});
+		if (!useTools) {
+			return { content: generated.trim(), toolCalls: [] };
+		}
 		return parseLocalReply(generated, allowed, `local-${request.messages.length}`);
 	}
 

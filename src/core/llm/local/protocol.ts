@@ -1,6 +1,6 @@
 import { PipelineError } from '../../utils/errors.js';
 import { parseJson } from '../../utils/json.js';
-import type { ChatMessage, ChatReply, ToolCall } from '../openai.js';
+import type { ChatMessage, ChatReply, ToolCall, ToolDefinition } from '../openai.js';
 
 /**
  * The start of the JSON object the local model writes. Constrained decoding writes it in advance, so
@@ -61,23 +61,41 @@ function replyJson(content: string): string {
 	return JSON.stringify({ tool: null, reply: content });
 }
 
+function formatLocalTools(tools: readonly ToolDefinition[]): string {
+	if (tools.length === 0) return '';
+	const lines = tools.map((tool) => {
+		const params = isRecord(tool.parameters) ? tool.parameters : {};
+		const props = isRecord(params.properties) ? Object.keys(params.properties) : [];
+		const required = Array.isArray(params.required)
+			? new Set(params.required.filter((item): item is string => typeof item === 'string'))
+			: new Set<string>();
+		const argList = props.map((name) => (required.has(name) ? `${name}*` : name)).join(', ');
+		return `- ${tool.name}(${argList}): ${tool.description}`;
+	});
+	return ['Available tools (* = required):', ...lines].join('\n');
+}
+
 /**
- * Converts a conversation into the text-only form a local model sees. The response contract is
- * appended to the system text. Tool definitions are not repeated here; the runtime renders them
- * through the model's chat template. Tool results become user text, because the local model has no
- * native tool role.
+ * Converts a conversation into the text-only form a local model sees. When tools are enabled (or
+ * omitted for legacy callers), the JSON response contract is appended to the system text and
+ * repeated at the end of the latest user turn. When `tools` is explicitly `[]` (no-tools mode),
+ * messages pass through as plain chat without JSON tool instructions.
  */
-export function toLocalMessages(messages: ChatMessage[]): LocalMessage[] {
+export function toLocalMessages(
+	messages: ChatMessage[],
+	tools?: readonly ToolDefinition[],
+): LocalMessage[] {
+	const useToolContract = tools === undefined || tools.length > 0;
 	const systemText = messages
 		.filter((message) => message.role === 'system')
 		.map((message) => message.content)
 		.join('\n\n');
-	const local: LocalMessage[] = [
-		{
-			role: 'system',
-			content: [systemText, RESPONSE_CONTRACT].filter((part) => part !== '').join('\n\n'),
-		},
-	];
+	const toolsText = tools && tools.length > 0 ? formatLocalTools(tools) : '';
+	const systemParts = [systemText, ...(useToolContract ? [toolsText, RESPONSE_CONTRACT] : [])].filter(
+		(part) => part !== '',
+	);
+	const local: LocalMessage[] =
+		systemParts.length > 0 ? [{ role: 'system', content: systemParts.join('\n\n') }] : [];
 
 	for (const message of messages) {
 		if (message.role === 'user') {
@@ -88,15 +106,22 @@ export function toLocalMessages(messages: ChatMessage[]): LocalMessage[] {
 			const calls = message.toolCalls ?? [];
 			local.push({
 				role: 'assistant',
-				content: calls.length > 0 ? calls.map(toolCallJson).join('\n') : replyJson(message.content),
+				content:
+					useToolContract && calls.length > 0
+						? calls.map(toolCallJson).join('\n')
+						: useToolContract
+							? replyJson(message.content)
+							: message.content,
 			});
 		}
 	}
-	for (let i = local.length - 1; i >= 0; i--) {
-		const message = local[i]!;
-		if (message.role === 'user') {
-			local[i] = { role: 'user', content: `${message.content}\n\n${TOOL_USE_REMINDER}` };
-			break;
+	if (useToolContract) {
+		for (let i = local.length - 1; i >= 0; i--) {
+			const message = local[i]!;
+			if (message.role === 'user') {
+				local[i] = { role: 'user', content: `${message.content}\n\n${TOOL_USE_REMINDER}` };
+				break;
+			}
 		}
 	}
 	return local;

@@ -10,7 +10,6 @@ import type { LocalGenerateRequest, LocalModelRuntime } from '../../core/llm/loc
 import type { LocalMessage } from '../../core/llm/local/protocol.js';
 import { ModelLoadTracker } from '../../core/llm/local/model-load.js';
 import type { ToolValueGate } from '../../core/llm/local/tool-value-gate.js';
-import type { ToolDefinition } from '../../core/llm/openai.js';
 import { PipelineError } from '../../core/utils/errors.js';
 
 type TransformersModule = typeof import('@huggingface/transformers');
@@ -39,13 +38,6 @@ function isQwen3(modelId: string): boolean {
 
 function hasThinkingBlock(modelId: string): boolean {
 	return /Qwen3(\.\d+)?-/.test(modelId);
-}
-
-function toOpenAiTools(tools: ToolDefinition[]) {
-	return tools.map((tool) => ({
-		type: 'function',
-		function: { name: tool.name, description: tool.description, parameters: tool.parameters },
-	}));
 }
 
 function withNoThinkSuffix(messages: LocalMessage[]): LocalMessage[] {
@@ -112,6 +104,7 @@ export async function generateWithChunkedPrefill(
 			past_key_values: cache,
 			max_new_tokens: options.maxNewTokens,
 			do_sample: false,
+			repetition_penalty: 1.15,
 			streamer: options.streamer,
 			logits_processor: options.logitsProcessor,
 		});
@@ -233,7 +226,6 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 			? withNoThinkSuffix(request.messages)
 			: request.messages;
 		const template = generator.tokenizer.apply_chat_template(messages, {
-			tools: toOpenAiTools(request.tools),
 			add_generation_prompt: true,
 			tokenize: false,
 		}) as string;
@@ -244,15 +236,18 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 		let generated = '';
 		const streamer = new lib.TextStreamer(generator.tokenizer, {
 			skip_prompt: true,
-			skip_special_tokens: false,
+			skip_special_tokens: true,
 			callback_function: (text: string) => {
 				generated += text;
 				request.onText(generated);
 			},
 		});
 
-		const processors = new lib.LogitsProcessorList();
-		processors.push(createToolValueProcessor(lib, tokenStrings, request.gate));
+		let processors: LogitsProcessorList | undefined;
+		if (request.gate) {
+			processors = new lib.LogitsProcessorList();
+			processors.push(createToolValueProcessor(lib, tokenStrings, request.gate));
+		}
 
 		try {
 			await generateWithChunkedPrefill(generator, lib, input, {

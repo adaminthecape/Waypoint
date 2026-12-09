@@ -61,6 +61,8 @@ const {
 	sending: chatSending,
 	clearing: chatClearing,
 	error: chatError,
+	toolsEnabled: chatToolsEnabled,
+	setToolsEnabled: setChatToolsEnabled,
 	loadTaskChat,
 	clearLocalTaskChat,
 	sendMessage: sendChatMessage,
@@ -331,8 +333,11 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 						:error="chatError"
 						voice
 						fill-height
+						show-tools-toggle
+						:tools-enabled="chatToolsEnabled"
 						title="Task Assistant"
 						placeholder="Message the task assistant..."
+						@update:tools-enabled="setChatToolsEnabled"
 						@send="handleSendChat"
 						@clear="confirmClearChatOpen = true"
 					/>

@@ -25,6 +25,8 @@ export interface ChatInput {
 	message: string;
 	/** Overrides the runtime's thinking level for this turn only. */
 	thinking?: ThinkingLevel;
+	/** When true, runs chat without any tools (plain text Q&A). */
+	disableTools?: boolean;
 }
 
 
@@ -138,9 +140,10 @@ export class ChatAgent {
 		}
 
 		try {
+			const tools = input.disableTools ? [] : agent.tools;
 			const result = await chat.runConversation(
 				messages,
-				agent.tools,
+				tools,
 				this.runtime,
 				toolContext,
 			);

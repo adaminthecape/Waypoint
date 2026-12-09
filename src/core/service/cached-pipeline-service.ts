@@ -537,6 +537,7 @@ export class CachedPipelineService implements PipelineService {
 		id: string;
 		message: string;
 		thinking?: Parameters<PipelineService['chatWithInstance']>[0]['thinking'];
+		disableTools?: boolean;
 		onContentDelta?: Parameters<PipelineService['chatWithInstance']>[0]['onContentDelta'];
 	}): Promise<ChatReply> {
 		const wid = await this.resolveWid(input.workspaceId);
