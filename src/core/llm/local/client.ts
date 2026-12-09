@@ -14,8 +14,22 @@ import {
 } from './protocol.js';
 import { toolValueGate, type ToolValueGate } from './tool-value-gate.js';
 
-/** Models the in-browser backend can run. The host's runtime must know how to load each one. */
-export const LOCAL_MODEL_CHOICES = ['onnx-community/Qwen3-0.6B-ONNX'] as const;
+export interface LocalModelPreset {
+	id: string;
+	/** Shown in pickers, with the approximate q4f16 download size. */
+	label: string;
+}
+
+/**
+ * Models the in-browser backend can run, in the order they are offered. The host's runtime must know
+ * how to load each one. The first entry is the default.
+ */
+export const LOCAL_MODEL_PRESETS: readonly LocalModelPreset[] = [
+	{ id: 'onnx-community/Qwen3-0.6B-ONNX', label: 'Qwen3 0.6B (~0.6 GB)' },
+	{ id: 'onnx-community/Qwen2.5-0.5B-Instruct', label: 'Qwen2.5 0.5B Instruct (~0.5 GB)' },
+	{ id: 'onnx-community/Qwen2.5-1.5B-Instruct', label: 'Qwen2.5 1.5B Instruct (~1.2 GB)' },
+	{ id: 'onnx-community/Qwen3.5-0.8B-ONNX', label: 'Qwen3.5 0.8B (~0.5 GB)' },
+];
 
 const LOCAL_MAX_NEW_TOKENS = 512;
 
@@ -68,6 +82,6 @@ export class LocalLlmClient implements LlmClient {
 	}
 
 	async listModels(_request: ModelListRequest): Promise<string[]> {
-		return [...LOCAL_MODEL_CHOICES];
+		return LOCAL_MODEL_PRESETS.map((preset) => preset.id);
 	}
 }

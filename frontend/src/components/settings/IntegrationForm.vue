@@ -2,6 +2,7 @@
 import { computed, ref, watch } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
 import { DEFAULT_LLM_BACKEND, LLM_BACKENDS, type LlmBackend } from '@core/llm/backend.js';
+import { LOCAL_MODEL_PRESETS } from '@core/llm/local/client.js';
 import type { IntegrationPayload, NewIntegrationInput } from '@/state/integrationState.js';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiSelect from '@/components/ui/UiSelect.vue';
@@ -43,11 +44,28 @@ const BACKEND_LABELS: Record<LlmBackend, string> = {
 	'in-browser': 'In browser (WebGPU, no API key)',
 };
 
+const CUSTOM_MODEL_OPTION = '__custom__';
+
 const isInBrowser = computed(() => backend.value === 'in-browser');
+
+// A model that is not a preset (for example one typed before presets existed) is edited as a custom ID.
+const presetModelValue = computed(() =>
+	LOCAL_MODEL_PRESETS.some((preset) => preset.id === model.value)
+		? model.value
+		: CUSTOM_MODEL_OPTION,
+);
+
+function setPresetModel(value: string): void {
+	model.value = value === CUSTOM_MODEL_OPTION ? '' : value;
+}
 
 function setBackend(value: string): void {
 	backend.value = LLM_BACKENDS.find((option) => option === value) ?? DEFAULT_LLM_BACKEND;
+	if (isInBrowser.value && !model.value.trim()) {
+		model.value = LOCAL_MODEL_PRESETS[0]?.id ?? '';
+	}
 }
+
 
 function resetToAddDefaults(): void {
 	id.value = '';
@@ -202,8 +220,22 @@ function handleSubmit(): void {
 			</option>
 		</UiSelect>
 
-		<label class="field">
-			<span>Model</span>
+		<UiSelect
+			v-if="isInBrowser"
+			id="integration-model"
+			label="Model"
+			:model-value="presetModelValue"
+			:disabled="loading"
+			@update:model-value="setPresetModel"
+		>
+			<option v-for="preset in LOCAL_MODEL_PRESETS" :key="preset.id" :value="preset.id">
+				{{ preset.label }}
+			</option>
+			<option :value="CUSTOM_MODEL_OPTION">Custom model ID…</option>
+		</UiSelect>
+
+		<label v-if="!isInBrowser || presetModelValue === CUSTOM_MODEL_OPTION" class="field">
+			<span>{{ isInBrowser ? 'Custom model ID' : 'Model' }}</span>
 			<input
 				v-model="model"
 				type="text"

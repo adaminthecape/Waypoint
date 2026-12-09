@@ -30,10 +30,15 @@ const PREFILL_CHUNK_TOKENS = 128;
 // Qwen3 skips its thinking block when the prompt ends with these. The prefix is part of the input only,
 // so it never appears in the text the runtime returns.
 const QWEN3_NO_THINK_SUFFIX = ' /no_think';
-const QWEN3_NO_THINK_PREFIX = '<think>\n\n</think>\n\n';
+// The chat template emits this when thinking is disabled. Qwen3.5 is only controlled by it, not the suffix.
+const NO_THINK_PREFIX = '<think>\n\n</think>\n\n';
 
 function isQwen3(modelId: string): boolean {
 	return /Qwen3-/.test(modelId);
+}
+
+function hasThinkingBlock(modelId: string): boolean {
+	return /Qwen3(\.\d+)?-/.test(modelId);
 }
 
 function toOpenAiTools(tools: ToolDefinition[]) {
@@ -203,7 +208,9 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 				},
 			});
 			const { tokenizer, model } = generator;
-			const vocabSize = (model.config as { vocab_size?: number }).vocab_size;
+			// Multimodal configs such as Qwen3.5 nest the text vocabulary under `text_config`.
+			const config = model.config as { vocab_size?: number; text_config?: { vocab_size?: number } };
+			const vocabSize = config.vocab_size ?? config.text_config?.vocab_size;
 			if (vocabSize === undefined)
 				throw new Error(`Model ${modelId} has no vocab_size in its config.`);
 			// Decoding every id once lets the processor test candidate tokens by their text.
@@ -222,14 +229,16 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 
 	private async run(loaded: LoadedModel, request: LocalGenerateRequest): Promise<string> {
 		const { lib, generator, tokenStrings } = loaded;
-		const qwen3 = isQwen3(request.modelId);
-		const messages = qwen3 ? withNoThinkSuffix(request.messages) : request.messages;
+		const messages = isQwen3(request.modelId)
+			? withNoThinkSuffix(request.messages)
+			: request.messages;
 		const template = generator.tokenizer.apply_chat_template(messages, {
 			tools: toOpenAiTools(request.tools),
 			add_generation_prompt: true,
 			tokenize: false,
 		}) as string;
-		const input = `${template}${qwen3 ? QWEN3_NO_THINK_PREFIX : ''}${request.prefill}`;
+		const noThink = hasThinkingBlock(request.modelId) ? NO_THINK_PREFIX : '';
+		const input = `${template}${noThink}${request.prefill}`;
 		const promptTokens = generator.tokenizer.encode(input).length;
 
 		let generated = '';
