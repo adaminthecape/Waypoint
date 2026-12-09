@@ -1,55 +1,27 @@
-import type { SettingsStore } from '../../core/ports.js';
-import {
-	DEFAULT_BROWSER_DB_NAME,
-	SETTINGS_STORE,
-	idbRequest,
-	idbTransactionDone,
-	openBrowserDb,
-} from './db.js';
+import type { FileSystemInterface, SettingsStore } from '../../core/ports.js';
+import { parseJson } from '../../core/utils/json.js';
+import { IndexedDbFileSystem } from './file-system.js';
 
-interface SettingsRecord<T = unknown> {
-	id: string;
-	data: T;
-	updatedAt: number;
-}
-
-const APP_SETTINGS_KEY = 'app-settings';
+const SETTINGS_FILE_KEY = 'data/settings.json';
 
 /**
  * IndexedDB-backed implementation of `SettingsStore` for browser runtimes.
+ * Stores settings at `data/settings.json` on the shared `FileSystemInterface` so
+ * `AppConfigStore` and `AppFileApi` always read and write the same record.
  */
 export class IndexedDbSettingsStore implements SettingsStore {
-	private dbPromise: Promise<IDBDatabase> | null = null;
+	private readonly fs: FileSystemInterface;
 
-	constructor(
-		private readonly dbName = DEFAULT_BROWSER_DB_NAME,
-		private readonly idbFactory: IDBFactory = globalThis.indexedDB,
-	) {}
-
-	private getDb(): Promise<IDBDatabase> {
-		if (!this.dbPromise) {
-			this.dbPromise = openBrowserDb(this.dbName, this.idbFactory);
-		}
-		return this.dbPromise;
+	constructor(fs?: FileSystemInterface) {
+		this.fs = fs ?? new IndexedDbFileSystem();
 	}
 
 	async read<T = unknown>(): Promise<T | null> {
-		const db = await this.getDb();
-		const tx = db.transaction(SETTINGS_STORE, 'readonly');
-		const store = tx.objectStore(SETTINGS_STORE);
-		const record = await idbRequest<SettingsRecord<T> | undefined>(store.get(APP_SETTINGS_KEY));
-		return record ? record.data : null;
+		const text = await this.fs.readTextIfExists(SETTINGS_FILE_KEY);
+		return text === null ? null : parseJson<T>(text, 'The settings file');
 	}
 
 	async write<T = unknown>(value: T): Promise<void> {
-		const db = await this.getDb();
-		const tx = db.transaction(SETTINGS_STORE, 'readwrite');
-		const store = tx.objectStore(SETTINGS_STORE);
-		store.put({
-			id: APP_SETTINGS_KEY,
-			data: structuredClone(value),
-			updatedAt: Date.now(),
-		} satisfies SettingsRecord<T>);
-		await idbTransactionDone(tx);
+		await this.fs.writeText(SETTINGS_FILE_KEY, JSON.stringify(value, null, 2));
 	}
 }

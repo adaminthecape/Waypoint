@@ -40,6 +40,13 @@ export class ReminderService {
 		if (document === null) {
 			return [];
 		}
+		if (
+			typeof document === 'object' &&
+			!Array.isArray(document) &&
+			Object.keys(document).length === 0
+		) {
+			return [];
+		}
 		const parsed = remindersFileSchema.safeParse(document);
 		if (!parsed.success) {
 			throw new PipelineError(

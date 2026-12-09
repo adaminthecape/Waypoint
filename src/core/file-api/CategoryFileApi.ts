@@ -128,7 +128,7 @@ export class CategoryProvisioningApi {
 		const docs = {
 			data: documents?.data || {},
 			metadata: documents?.metadata || {},
-			reminders: documents?.reminders || {},
+			reminders: documents?.reminders || { reminders: [] },
 			template: documents?.template || ''
 		};
 

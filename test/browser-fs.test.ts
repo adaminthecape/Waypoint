@@ -164,14 +164,16 @@ describe('IndexedDbFileSystem', () => {
 });
 
 describe('IndexedDbSettingsStore & IndexedDbFolderInspector', () => {
-	it('persists and reads settings JSON', async () => {
-		const store = new IndexedDbSettingsStore('test-settings-db', createFakeIdbFactory());
+	it('persists and reads settings JSON via the shared file system', async () => {
+		const fs = new IndexedDbFileSystem('waypoint', 'test-settings-db', createFakeIdbFactory());
+		const store = new IndexedDbSettingsStore(fs);
 		expect(await store.read()).toBeNull();
 		await store.write({ version: 1, workspaces: { default: { name: 'Default' } } });
 		expect(await store.read()).toEqual({
 			version: 1,
 			workspaces: { default: { name: 'Default' } },
 		});
+		expect(await fs.readTextIfExists('data/settings.json')).toContain('"Default"');
 	});
 
 	it('treats virtual browser workspace paths as existing and writable', async () => {

@@ -30,12 +30,13 @@ export async function createBrowserApp(): Promise<BrowserApp> {
 		void navigator.storage.persist().catch(() => {});
 	}
 
+	const fs = new IndexedDbFileSystem(BROWSER_APP_ROOT);
 	const credentials = new BrowserCredentialStore();
-	const settings = new IndexedDbSettingsStore();
+	const settings = new IndexedDbSettingsStore(fs);
 	const config = new AppConfigStore(settings, credentials);
 	const localDal = new DataAccessApi({
 		appRoot: BROWSER_APP_ROOT,
-		fs: new IndexedDbFileSystem(BROWSER_APP_ROOT),
+		fs,
 		folderInspector: new IndexedDbFolderInspector(),
 		getAppSettings: () => config.get(),
 	});
