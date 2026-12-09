@@ -65,6 +65,13 @@ export class ChatAgent {
 		].join(' '),
 	};
 
+	static PLAIN_CHAT_SYSTEM_PROMPT = [
+		'You are helping the user with one task.',
+		'The context message holds the task document and any reminders.',
+		"Answer the user's question directly based on that context. If the answer is not in it, say so instead of guessing.",
+		'Keep replies short.',
+	].join(' ');
+
 	constructor(app: App, wid: string, runtime: AgentRuntime) {
 		this.app = app;
 		this.wid = wid;
@@ -85,15 +92,30 @@ export class ChatAgent {
 		await this.app.appendToAuditLog(this.wid, { category: instance.category, stage: instance.stage, id: instance.id, notes });
 	}
 
+	private async buildPlainContextMessage(instance: InstanceFile): Promise<string> {
+		const doc = await this.app.instances().getInstanceDocument(this.wid, instance.category, instance.stage, instance.id);
+		const reminders = await this.app.reminders().listCategoryReminders(this.wid, instance.category, instance.id);
+		const parts = [`Task (category: ${instance.category}, stage: ${instance.stage}):`, doc.getText()];
+		if (reminders.length > 0) {
+			parts.push('', 'Reminders:', JSON.stringify(reminders, null, 2));
+		}
+		return parts.join('\n');
+	}
+
 	async getMessages(
 		agent: StageAgent,
 		runner: StageRunner,
 		instance: InstanceFile,
-		history: ChatInput['history']
+		history: ChatInput['history'],
+		options?: { disableTools?: boolean },
 	): Promise<ChatMessage[]> {
+		const systemPrompt = options?.disableTools ? ChatAgent.PLAIN_CHAT_SYSTEM_PROMPT : agent.systemPrompt;
+		const contextMessage = options?.disableTools
+			? await this.buildPlainContextMessage(instance)
+			: await runner.buildContextMessage(instance);
 		return [
-			{ role: 'system', content: agent.systemPrompt },
-			{ role: 'user', content: await runner.buildContextMessage(instance) },
+			{ role: 'system', content: systemPrompt },
+			{ role: 'user', content: contextMessage },
 			...(history ?? []).map((turn) => ({ role: turn.role, content: turn.text })),
 		];
 	}
@@ -131,7 +153,9 @@ export class ChatAgent {
 		const agent = await this.loadChatAgent(input.category);
 
 		const instance = await this.app.instances().findInstanceRef(this.wid, input.category, input.id);
-		const history = await this.getMessages(agent, runner, instance, input.history);
+		const history = await this.getMessages(agent, runner, instance, input.history, {
+			disableTools: input.disableTools,
+		});
 		const messages = this.appendUserMessage(history, input.message);
 		const toolContext = this.getToolContext(instance);
 
