@@ -450,6 +450,7 @@ watch(
 
 			<BottomNavBar
 				:show-menu-button="!sidebar.isOpen.value || !sidebar.isPersistentMode.value"
+				:pulse-menu-button="appState.modelLoad.state === 'loading'"
 				:breadcrumbs="breadcrumbs"
 				:history-entries="historyEntries"
 				@open-menu="sidebar.openSidebar"

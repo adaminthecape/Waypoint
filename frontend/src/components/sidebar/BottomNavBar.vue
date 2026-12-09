@@ -10,6 +10,7 @@ const TOUCH_MOVE_THRESHOLD_PX = 10;
 
 const props = defineProps<{
 	showMenuButton: boolean;
+	pulseMenuButton?: boolean;
 	breadcrumbs: readonly BreadcrumbItem[];
 	historyEntries: readonly NavigationHistoryEntry[];
 }>();
@@ -290,6 +291,7 @@ onBeforeUnmount(() => {
 			size="sm"
 			icon="bars"
 			class="menu-btn"
+			:class="{ 'is-pulsing': pulseMenuButton }"
 			aria-label="Open navigation menu"
 			tooltip="Menu"
 			@click="emit('openMenu')"
@@ -406,12 +408,42 @@ onBeforeUnmount(() => {
 }
 
 .menu-btn {
+	position: relative;
 	width: 32px;
 	height: 32px;
 	background: var(--code-bg);
 	flex-shrink: 0;
 	user-select: none;
 	-webkit-user-select: none;
+}
+
+.menu-btn.is-pulsing::after {
+	content: '';
+	position: absolute;
+	inset: -4px;
+	border: 2px solid var(--accent);
+	border-radius: calc(var(--radius-md) + 4px);
+	pointer-events: none;
+	animation: menu-btn-pulse 1.6s ease-out infinite;
+}
+
+@keyframes menu-btn-pulse {
+	0% {
+		opacity: 0.9;
+		transform: scale(0.9);
+	}
+	100% {
+		opacity: 0;
+		transform: scale(1.35);
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.menu-btn.is-pulsing::after {
+		animation: none;
+		opacity: 0.7;
+		transform: none;
+	}
 }
 
 .breadcrumb-list {
