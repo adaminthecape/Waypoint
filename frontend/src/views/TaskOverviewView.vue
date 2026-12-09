@@ -9,6 +9,7 @@ import DeleteTaskDialog from '@/components/task/DeleteTaskDialog.vue';
 import StageTransitionBar from '@/components/task/StageTransitionBar.vue';
 import TaskChecklist from '@/components/task/TaskChecklist.vue';
 import TaskNotes from '@/components/task/TaskNotes.vue';
+import TaskReminders from '@/components/task/TaskReminders.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiPageHeader from '@/components/ui/UiPageHeader.vue';
@@ -37,6 +38,7 @@ const {
 	transitioning,
 	checklistBusy,
 	notesBusy,
+	remindersBusy,
 	deleting,
 	loadTask,
 	clearTask,
@@ -47,6 +49,10 @@ const {
 	resetChecklist,
 	addNote,
 	updateNote,
+	addTaskReminder,
+	snoozeTaskReminder,
+	dismissTaskReminder,
+	removeTaskReminder,
 	deleteTask,
 } = useTaskState();
 const {
@@ -143,6 +149,22 @@ function handleAddNote(text: string): void {
 
 function handleUpdateNote(id: number, text: string): void {
 	void updateNote(id, text);
+}
+
+function handleAddReminder(text: string, dueAt: string): void {
+	void addTaskReminder(text, dueAt);
+}
+
+function handleSnoozeReminder(reminderId: string, minutes: number): void {
+	void snoozeTaskReminder(reminderId, minutes);
+}
+
+function handleDismissReminder(reminderId: string): void {
+	void dismissTaskReminder(reminderId);
+}
+
+function handleRemoveReminder(reminderId: string): void {
+	void removeTaskReminder(reminderId);
 }
 
 function handleSendChat(message: string): void {
@@ -267,6 +289,17 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 						:busy="notesBusy"
 						@add="handleAddNote"
 						@update="handleUpdateNote"
+					/>
+				</UiCard>
+
+				<UiCard padding="md">
+					<TaskReminders
+						:reminders="task.reminders"
+						:busy="remindersBusy"
+						@add="handleAddReminder"
+						@snooze="handleSnoozeReminder"
+						@dismiss="handleDismissReminder"
+						@remove="handleRemoveReminder"
 					/>
 				</UiCard>
 

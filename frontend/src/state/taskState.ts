@@ -1,9 +1,12 @@
 import { computed, ref, readonly } from 'vue';
+import type { Reminder } from '@core/domain/ReminderService.js';
 import type { ChecklistEntry, InstanceMeta, NoteEntry } from '@core/pipeline/instances/document-helpers.js';
 import type { ChecklistAction, InstanceDetail, PipelineService } from '@core/service/pipeline-service.js';
 import { resolveAllowedTransitions, resolveCategoryStages, type Stage } from '@core/pipeline/utils.js';
+import { localTimestamp } from '@core/utils/time.js';
 import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner, toErrorMessage } from '@/state/asyncState.js';
+import { syncAllRemindersToBackend } from '@/state/notificationState.js';
 import { loadCategoryInstances } from '@/state/sidebarState.js';
 
 export interface LoadedTask {
@@ -18,6 +21,7 @@ export interface LoadedTask {
 	text: string;
 	checklist: ChecklistEntry[];
 	notes: NoteEntry[];
+	reminders: Reminder[];
 	metadata: InstanceMeta | null;
 }
 
@@ -25,6 +29,7 @@ const task = ref<LoadedTask | null>(null);
 const transitioning = ref(false);
 const checklistBusy = ref(false);
 const notesBusy = ref(false);
+const remindersBusy = ref(false);
 const deleting = ref(false);
 const actionError = ref<string | null>(null);
 const runner = createAsyncRunner();
@@ -63,7 +68,7 @@ export async function loadTask(
 	actionError.value = null;
 	const result = await runner.run(async () => {
 		const service = await getPipelineService();
-		const [detail, categoryMeta] = await Promise.all([
+		const [detail, categoryMeta, categoryReminders] = await Promise.all([
 			service.getInstanceDetail({
 				workspaceId,
 				category: categoryId,
@@ -71,6 +76,7 @@ export async function loadTask(
 				...(stage ? { stage } : {}),
 			}),
 			service.getCategoryMetadata(categoryId, workspaceId),
+			service.listCategoryReminders(categoryId, workspaceId),
 		]);
 		const stages = resolveCategoryStages(categoryMeta);
 		const allowedTransitions = resolveAllowedTransitions(
@@ -90,6 +96,7 @@ export async function loadTask(
 			text: detail.text,
 			checklist: detail.checklist,
 			notes: detail.notes,
+			reminders: categoryReminders.filter((reminder) => reminder.instance_id === detail.id),
 			metadata: detail.metadata,
 		};
 		task.value = loaded;
@@ -256,6 +263,93 @@ export function updateNote(noteId: number, noteText: string): Promise<boolean> {
 	});
 }
 
+/** Runs a reminder mutation for the active task, reloads its reminders, and syncs Rust. */
+async function mutateReminders(
+	action: (service: PipelineService, current: LoadedTask) => Promise<void>,
+): Promise<boolean> {
+	const current = task.value;
+	if (!current || remindersBusy.value) {
+		return false;
+	}
+	remindersBusy.value = true;
+	actionError.value = null;
+	try {
+		const service = await getPipelineService();
+		await action(service, current);
+		const categoryReminders = await service.listCategoryReminders(
+			current.categoryId,
+			current.workspaceId,
+		);
+		if (task.value && task.value.id === current.id) {
+			task.value = {
+				...task.value,
+				reminders: categoryReminders.filter((reminder) => reminder.instance_id === current.id),
+			};
+		}
+		void syncAllRemindersToBackend();
+		return true;
+	} catch (err) {
+		actionError.value = toErrorMessage(err);
+		return false;
+	} finally {
+		remindersBusy.value = false;
+	}
+}
+
+/** Creates a new reminder on the active task. */
+export async function addTaskReminder(text: string, dueAt: string): Promise<boolean> {
+	const trimmed = text.trim();
+	if (!trimmed || !dueAt) {
+		return false;
+	}
+	return mutateReminders(async (service, current) => {
+		await service.addCategoryReminder(
+			current.categoryId,
+			current.id,
+			{ text: trimmed, due_at: dueAt },
+			current.workspaceId,
+		);
+	});
+}
+
+/** Snoozes a reminder on the active task by `minutes` from now. */
+export async function snoozeTaskReminder(reminderId: string, minutes: number): Promise<boolean> {
+	const until = localTimestamp(new Date(Date.now() + minutes * 60_000));
+	return mutateReminders(async (service, current) => {
+		await service.snoozeCategoryReminder(
+			current.categoryId,
+			current.id,
+			reminderId,
+			until,
+			current.workspaceId,
+		);
+	});
+}
+
+/** Dismisses a reminder on the active task. */
+export async function dismissTaskReminder(reminderId: string): Promise<boolean> {
+	return mutateReminders(async (service, current) => {
+		await service.dismissCategoryReminder(
+			current.categoryId,
+			current.id,
+			reminderId,
+			current.workspaceId,
+		);
+	});
+}
+
+/** Deletes a reminder on the active task. */
+export async function removeTaskReminder(reminderId: string): Promise<boolean> {
+	return mutateReminders(async (service, current) => {
+		await service.removeCategoryReminder(
+			current.categoryId,
+			current.id,
+			reminderId,
+			current.workspaceId,
+		);
+	});
+}
+
 /** Deletes the active task instance from its category stage and clears local task state. */
 export async function deleteTask(): Promise<boolean> {
 	const current = task.value;
@@ -274,6 +368,7 @@ export async function deleteTask(): Promise<boolean> {
 		});
 		task.value = null;
 		void loadCategoryInstances(current.workspaceId, current.categoryId);
+		void syncAllRemindersToBackend();
 		return true;
 	} catch (err) {
 		actionError.value = toErrorMessage(err);
@@ -293,6 +388,7 @@ export function useTaskState() {
 		transitioning: readonly(transitioning),
 		checklistBusy: readonly(checklistBusy),
 		notesBusy: readonly(notesBusy),
+		remindersBusy: readonly(remindersBusy),
 		deleting: readonly(deleting),
 		loadTask,
 		clearTask,
@@ -303,6 +399,10 @@ export function useTaskState() {
 		resetChecklist,
 		addNote,
 		updateNote,
+		addTaskReminder,
+		snoozeTaskReminder,
+		dismissTaskReminder,
+		removeTaskReminder,
 		deleteTask,
 	};
 }

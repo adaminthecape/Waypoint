@@ -159,6 +159,18 @@ export interface PipelineService {
 	removeCategoryAgent(name: string, agentName: string, workspaceId?: string): Promise<void>;
 	listCategoryReminders(name: string, workspaceId?: string): Promise<Reminder[]>;
 	clearCategoryReminders(name: string, workspaceId?: string): Promise<void>;
+	addCategoryReminder(
+		name: string,
+		instanceId: string,
+		input: { text: string; due_at: string },
+		workspaceId?: string,
+	): Promise<Reminder>;
+	removeCategoryReminder(
+		name: string,
+		instanceId: string,
+		reminderId: string,
+		workspaceId?: string,
+	): Promise<void>;
 	snoozeCategoryReminder(
 		name: string,
 		instanceId: string,
@@ -517,6 +529,16 @@ export function createPipelineService({
 		async clearCategoryReminders(name, workspaceId) {
 			const wid = workspaceId ?? (await this.wid());
 			await app.reminders().removeCategoryReminders(wid, name);
+		},
+
+		async addCategoryReminder(name, instanceId, input, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.reminders().addCategoryReminder(wid, name, instanceId, input);
+		},
+
+		async removeCategoryReminder(name, instanceId, reminderId, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			await app.reminders().removeCategoryReminder(wid, name, instanceId, reminderId);
 		},
 
 		async snoozeCategoryReminder(name, instanceId, reminderId, until, workspaceId) {

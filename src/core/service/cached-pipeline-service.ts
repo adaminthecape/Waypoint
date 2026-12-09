@@ -308,6 +308,29 @@ export class CachedPipelineService implements PipelineService {
 		this.invalidatePrefix(`ws:${wid}:cat:${name}:reminders`);
 	}
 
+	async addCategoryReminder(
+		name: string,
+		instanceId: string,
+		input: { text: string; due_at: string },
+		workspaceId?: string,
+	): Promise<Reminder> {
+		const wid = await this.resolveWid(workspaceId);
+		const created = await this.inner.addCategoryReminder(name, instanceId, input, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:reminders`);
+		return created;
+	}
+
+	async removeCategoryReminder(
+		name: string,
+		instanceId: string,
+		reminderId: string,
+		workspaceId?: string,
+	): Promise<void> {
+		const wid = await this.resolveWid(workspaceId);
+		await this.inner.removeCategoryReminder(name, instanceId, reminderId, wid);
+		this.invalidatePrefix(`ws:${wid}:cat:${name}:reminders`);
+	}
+
 	async snoozeCategoryReminder(
 		name: string,
 		instanceId: string,
