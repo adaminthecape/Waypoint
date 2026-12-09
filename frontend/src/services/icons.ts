@@ -8,6 +8,7 @@ import {
 	faBell,
 	faBoltLightning,
 	faBullseye,
+	faCamera,
 	faCheck,
 	faChevronDown,
 	faChevronRight,
@@ -50,6 +51,7 @@ library.add(
 	faBars,
 	faBell,
 	faBullseye,
+	faCamera,
 	faCheck,
 	faChevronDown,
 	faChevronRight,
@@ -89,6 +91,7 @@ export type AppIconName =
 	| 'bars'
 	| 'bell'
 	| 'bullseye'
+	| 'camera'
 	| 'check'
 	| 'chevron-down'
 	| 'chevron-right'
@@ -129,6 +132,7 @@ const ICON_MAP: Record<AppIconName, [string, string]> = {
 	bars: ['fas', 'bars'],
 	bell: ['fas', 'bell'],
 	bullseye: ['fas', 'bullseye'],
+	camera: ['fas', 'camera'],
 	check: ['fas', 'check'],
 	'chevron-down': ['fas', 'chevron-down'],
 	'chevron-right': ['fas', 'chevron-right'],

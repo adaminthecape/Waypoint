@@ -6,6 +6,8 @@ import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import BottomNavBar from '@/components/sidebar/BottomNavBar.vue';
 import { buildBreadcrumbs } from '@/components/sidebar/breadcrumbs.js';
 import FiredReminderBanner from '@/components/common/FiredReminderBanner.vue';
+import DemoScreenshotButton from '@/components/common/DemoScreenshotButton.vue';
+import { buildScreenshotLocationName } from '@/services/screenshot.js';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import DashboardView from '@/views/DashboardView.vue';
@@ -337,6 +339,10 @@ watch(
 
 <template>
 	<div class="app-shell">
+		<DemoScreenshotButton
+			v-if="!isTauriRuntime()"
+			:location-name="buildScreenshotLocationName(breadcrumbs, activeView)"
+		/>
 		<AppSidebar
 			:open="sidebar.isOpen.value"
 			:persistent="sidebar.isPersistentMode.value"
