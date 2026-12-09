@@ -1,19 +1,12 @@
 import { reactive } from 'vue';
-import { invoke } from '@tauri-apps/api/core';
-import { listen, type UnlistenFn } from '@tauri-apps/api/event';
 import { localTimestamp } from '@core/utils/time.js';
+import {
+	getNotificationRouter,
+	type ScheduledReminderPayload,
+} from '@/services/notifications.js';
 import { getPipelineService } from '@/services/tauriApp.js';
 
-export interface ScheduledReminderPayload {
-	id: string;
-	workspaceId: string;
-	categoryId: string;
-	instanceId: string;
-	text: string;
-	dueAt: string;
-	status: string;
-	snoozedUntil: string | null;
-}
+export type { ScheduledReminderPayload };
 
 interface NotificationStateData {
 	enabled: boolean;
@@ -32,19 +25,10 @@ const state = reactive<NotificationStateData>({
 });
 
 let listenerRegistered = false;
-let unlistenFired: UnlistenFn | null = null;
+let unsubscribeFired: (() => void) | null = null;
 
-function isTauriRuntime(): boolean {
-	return typeof window !== 'undefined' && '__TAURI_INTERNALS__' in window;
-}
-
-async function pushSettingsToRust(enabled: boolean, fireWhenClosed: boolean): Promise<void> {
-	if (!isTauriRuntime()) {
-		return;
-	}
-	await invoke('set_notification_settings', {
-		settings: { enabled, fireWhenClosed },
-	});
+async function pushSettingsToPlatform(enabled: boolean, fireWhenClosed: boolean): Promise<void> {
+	await getNotificationRouter().applySettings({ enabled, fireWhenClosed });
 }
 
 export async function loadNotificationSettings(): Promise<void> {
@@ -55,7 +39,7 @@ export async function loadNotificationSettings(): Promise<void> {
 		const settings = await service.getNotificationSettings();
 		state.enabled = settings.enabled;
 		state.fireWhenClosed = settings.fireWhenClosed;
-		await pushSettingsToRust(settings.enabled, settings.fireWhenClosed);
+		await pushSettingsToPlatform(settings.enabled, settings.fireWhenClosed);
 	} catch (err) {
 		state.error = err instanceof Error ? err.message : String(err);
 	} finally {
@@ -70,7 +54,7 @@ export async function setNotificationsEnabled(enabled: boolean): Promise<void> {
 		const service = await getPipelineService();
 		await service.setNotificationsEnabled(enabled);
 		state.enabled = enabled;
-		await pushSettingsToRust(state.enabled, state.fireWhenClosed);
+		await pushSettingsToPlatform(state.enabled, state.fireWhenClosed);
 		if (!enabled) {
 			state.firedReminders = [];
 		}
@@ -88,7 +72,7 @@ export async function setFireWhenClosed(fireWhenClosed: boolean): Promise<void> 
 		const service = await getPipelineService();
 		await service.setFireRemindersWhenClosed(fireWhenClosed);
 		state.fireWhenClosed = fireWhenClosed;
-		await pushSettingsToRust(state.enabled, state.fireWhenClosed);
+		await pushSettingsToPlatform(state.enabled, state.fireWhenClosed);
 	} catch (err) {
 		state.error = err instanceof Error ? err.message : String(err);
 	} finally {
@@ -96,11 +80,8 @@ export async function setFireWhenClosed(fireWhenClosed: boolean): Promise<void> 
 	}
 }
 
-/** Collects active and snoozed reminders from all accessible workspaces and syncs them to Rust. */
+/** Collects active and snoozed reminders from all accessible workspaces and syncs them with the active platform notifier. */
 export async function syncAllRemindersToBackend(): Promise<void> {
-	if (!isTauriRuntime()) {
-		return;
-	}
 	try {
 		const service = await getPipelineService();
 		const appConfig = await service.getAppConfig();
@@ -138,7 +119,7 @@ export async function syncAllRemindersToBackend(): Promise<void> {
 				// Skip unreachable workspaces (e.g., disconnected cloud workspaces).
 			}
 		}
-		await invoke('sync_reminders', { reminders: payload });
+		await getNotificationRouter().syncReminders(payload);
 	} catch {
 		// Non-fatal: background sync will retry on next action.
 	}
@@ -208,22 +189,23 @@ export async function initReminderListeners(): Promise<void> {
 	await loadNotificationSettings();
 	await syncAllRemindersToBackend();
 
-	if (!isTauriRuntime() || listenerRegistered) {
+	if (listenerRegistered) {
 		return;
 	}
 	listenerRegistered = true;
-	unlistenFired = await listen<ScheduledReminderPayload>('reminder:fired', (event) => {
+	unsubscribeFired = await getNotificationRouter().subscribe((reminder) => {
 		if (state.enabled) {
-			addFiredReminder(event.payload);
+			addFiredReminder(reminder);
 		}
 	});
 }
 
 export function disposeReminderListeners(): void {
-	if (unlistenFired) {
-		unlistenFired();
-		unlistenFired = null;
+	if (unsubscribeFired) {
+		unsubscribeFired();
+		unsubscribeFired = null;
 	}
+	getNotificationRouter().dispose();
 	listenerRegistered = false;
 }
 

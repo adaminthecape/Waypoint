@@ -2,6 +2,7 @@ import { inject, type App as VueApp, type InjectionKey } from 'vue';
 import { createTauriApp, type TauriApp } from '@tauri/composition.js';
 import type { CloudService } from '@core/cloud/CloudConnectionManager.js';
 import type { PipelineService } from '@core/service/pipeline-service.js';
+import { getNotificationRouter } from '@/services/notifications.js';
 
 /** Injection key for the singleton TauriApp promise provided at app startup. */
 export const TAURI_APP_KEY: InjectionKey<Promise<TauriApp>> = Symbol('TauriApp');
@@ -14,10 +15,15 @@ let cachedInstancePromise: Promise<TauriApp> | null = null;
  */
 export function getTauriApp(): Promise<TauriApp> {
 	if (!cachedInstancePromise) {
-		cachedInstancePromise = createTauriApp().catch((err) => {
-			cachedInstancePromise = null;
-			throw err;
-		});
+		cachedInstancePromise = createTauriApp()
+			.then(async (app) => {
+				await getNotificationRouter().useAdapter(app.notifications);
+				return app;
+			})
+			.catch((err) => {
+				cachedInstancePromise = null;
+				throw err;
+			});
 	}
 	return cachedInstancePromise;
 }

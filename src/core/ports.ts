@@ -100,3 +100,33 @@ export interface SttClient {
 	/** Lists available STT models on the host. */
 	listModels(): Promise<SttModelInfo[]>;
 }
+
+export type NotificationPlatform = 'browser' | 'windows' | 'android' | 'desktop';
+
+export interface ScheduledReminderPayload {
+	id: string;
+	workspaceId: string;
+	categoryId: string;
+	instanceId: string;
+	text: string;
+	dueAt: string;
+	status: string;
+	snoozedUntil: string | null;
+}
+
+export interface NotificationSettingsState {
+	enabled: boolean;
+	fireWhenClosed: boolean;
+}
+
+/**
+ * Host-agnostic notification & reminder-scheduling port implemented per platform
+ * (e.g. Web Notification API in browser, Tauri Rust backend on Windows/Android).
+ */
+export interface NotificationPlatformAdapter {
+	readonly platform: NotificationPlatform;
+	applySettings(settings: NotificationSettingsState): Promise<void>;
+	syncReminders(reminders: ScheduledReminderPayload[]): Promise<void>;
+	subscribe(onFired: (reminder: ScheduledReminderPayload) => void): Promise<() => void>;
+	dispose(): void;
+}
