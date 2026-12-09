@@ -123,6 +123,19 @@ export interface NotificationSettingsState {
  * Host-agnostic notification & reminder-scheduling port implemented per platform
  * (e.g. Web Notification API in browser, Tauri Rust backend on Windows/Android).
  */
+export interface NativeSttSession {
+	stop: () => Promise<string>;
+	cancel: () => void;
+}
+
+/**
+ * Host-agnostic streaming native STT port (e.g. Android SpeechRecognizer via Tauri,
+ * or unsupported/Web Speech API in browser).
+ */
+export interface NativeSttAdapter {
+	startSession(): Promise<NativeSttSession>;
+}
+
 export interface NotificationPlatformAdapter {
 	readonly platform: NotificationPlatform;
 	applySettings(settings: NotificationSettingsState): Promise<void>;

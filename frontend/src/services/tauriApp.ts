@@ -2,6 +2,7 @@ import { inject, type App as VueApp, type InjectionKey } from 'vue';
 import { createTauriApp, type TauriApp } from '@tauri/composition.js';
 import type { CloudService } from '@core/cloud/CloudConnectionManager.js';
 import type { PipelineService } from '@core/service/pipeline-service.js';
+import { getNativeSttRouter } from '@/services/nativeStt.js';
 import { getNotificationRouter } from '@/services/notifications.js';
 
 /** Injection key for the singleton TauriApp promise provided at app startup. */
@@ -17,6 +18,7 @@ export function getTauriApp(): Promise<TauriApp> {
 	if (!cachedInstancePromise) {
 		cachedInstancePromise = createTauriApp()
 			.then(async (app) => {
+				getNativeSttRouter().useAdapter(app.nativeStt);
 				await getNotificationRouter().useAdapter(app.notifications);
 				return app;
 			})

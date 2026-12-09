@@ -14,13 +14,15 @@ import { TauriFolderInspector } from './fs/folders.js';
 import { TauriLlmClient } from './llm/client.js';
 import { TauriNotificationAdapter } from './notifications.js';
 import { TauriSttClient } from './speech/client.js';
-import type { NotificationPlatformAdapter } from '../core/ports.js';
+import { TauriNativeSttAdapter } from './speech/nativeStt.js';
+import type { NativeSttAdapter, NotificationPlatformAdapter } from '../core/ports.js';
 import { appDataDir } from '@tauri-apps/api/path';
 
 export interface TauriApp {
 	service: PipelineService;
 	cloud: CloudService;
 	notifications: NotificationPlatformAdapter;
+	nativeStt: NativeSttAdapter;
 	speech: undefined;
 	// speech: SpeechEngine | undefined;
 }
@@ -68,6 +70,7 @@ export async function createTauriApp(): Promise<TauriApp> {
 		service,
 		cloud,
 		notifications: new TauriNotificationAdapter(),
+		nativeStt: new TauriNativeSttAdapter(),
 		speech: undefined,
 	};
 }
