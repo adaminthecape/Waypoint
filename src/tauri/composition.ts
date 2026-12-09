@@ -13,6 +13,7 @@ import { TauriSettingsStore } from './fs/settings.js';
 import { TauriFolderInspector } from './fs/folders.js';
 import { TauriLlmClient } from './llm/client.js';
 import { RoutingLlmClient } from '../core/llm/router.js';
+import { ModelLoadTracker } from '../core/llm/local/model-load.js';
 import { createInBrowserLlmClient } from '../browser/llm/index.js';
 import { TauriNotificationAdapter } from './notifications.js';
 import { TauriSttClient } from './speech/client.js';
@@ -25,6 +26,8 @@ export interface TauriApp {
 	cloud: CloudService;
 	notifications: NotificationPlatformAdapter;
 	nativeStt: NativeSttAdapter;
+	/** Download and load status of the in-browser model, for the sidebar. */
+	modelLoad: ModelLoadTracker;
 	speech: undefined;
 	// speech: SpeechEngine | undefined;
 }
@@ -50,6 +53,7 @@ export async function createTauriApp(): Promise<TauriApp> {
 		cloud.provisionAndConnect(wsConfig.name, wsConfig),
 	);
 	// const speech = createSpeech(`${appRoot}/models`, () => config.getVoiceSettings());
+	const modelLoad = new ModelLoadTracker();
 	const service = new CachedPipelineService(
 		createDefaultPipelineService({
 			dal,
@@ -58,7 +62,7 @@ export async function createTauriApp(): Promise<TauriApp> {
 			credentials,
 			llm: new RoutingLlmClient({
 				http: new TauriLlmClient(),
-				'in-browser': createInBrowserLlmClient(),
+				'in-browser': createInBrowserLlmClient(modelLoad),
 			}),
 			stt: new TauriSttClient(),
 		}),
@@ -76,6 +80,7 @@ export async function createTauriApp(): Promise<TauriApp> {
 		cloud,
 		notifications: new TauriNotificationAdapter(),
 		nativeStt: new TauriNativeSttAdapter(),
+		modelLoad,
 		speech: undefined,
 	};
 }

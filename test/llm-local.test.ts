@@ -11,8 +11,26 @@ import { toolValueGate } from '../src/core/llm/local/tool-value-gate.js';
 import { RoutingLlmClient } from '../src/core/llm/router.js';
 import type { ChatRequest, LlmClient } from '../src/core/llm/openai.js';
 import { PipelineError } from '../src/core/utils/errors.js';
+import { ModelLoadTracker, type ModelLoadStatus } from '../src/core/llm/local/model-load.js';
 
 const TOOLS = ['move_task', 'pause_task'];
+
+describe('ModelLoadTracker', () => {
+	it('delivers the current status on subscribe and later updates until unsubscribed', () => {
+		const tracker = new ModelLoadTracker();
+		const seen: ModelLoadStatus[] = [];
+		const unsubscribe = tracker.subscribe((status) => seen.push(status));
+
+		tracker.update({ state: 'loading', modelId: 'm', file: 'model.onnx', progress: 40 });
+		unsubscribe();
+		tracker.update({ state: 'ready', modelId: 'm' });
+
+		expect(seen).toEqual([
+			{ state: 'idle' },
+			{ state: 'loading', modelId: 'm', file: 'model.onnx', progress: 40 },
+		]);
+	});
+});
 
 describe('toolValueGate', () => {
 	const gate = toolValueGate(TOOLS);

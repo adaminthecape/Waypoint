@@ -1,12 +1,14 @@
 import type {
 	LogitsProcessor,
 	LogitsProcessorList,
+	ProgressInfo,
 	Tensor,
 	TextGenerationPipeline,
 	TextStreamer,
 } from '@huggingface/transformers';
 import type { LocalGenerateRequest, LocalModelRuntime } from '../../core/llm/local/client.js';
 import type { LocalMessage } from '../../core/llm/local/protocol.js';
+import { ModelLoadTracker } from '../../core/llm/local/model-load.js';
 import type { ToolValueGate } from '../../core/llm/local/tool-value-gate.js';
 import type { ToolDefinition } from '../../core/llm/openai.js';
 import { PipelineError } from '../../core/utils/errors.js';
@@ -153,6 +155,8 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 	// Generations run one at a time, so a session never runs two forward passes at once.
 	private queue: Promise<unknown> = Promise.resolve();
 
+	constructor(private readonly loadTracker = new ModelLoadTracker()) {}
+
 	generate(request: LocalGenerateRequest): Promise<string> {
 		const result = this.queue.then(() =>
 			this.modelFor(request.modelId).then((loaded) => this.run(loaded, request)),
@@ -176,21 +180,44 @@ export class TransformersLocalModelRuntime implements LocalModelRuntime {
 	}
 
 	private async load(modelId: string): Promise<LoadedModel> {
-		const lib: TransformersModule = await import('@huggingface/transformers');
-		const generator: TextGenerationPipeline = await lib.pipeline('text-generation', modelId, {
-			device: 'webgpu',
-			dtype: DTYPE,
-		});
-		const { tokenizer, model } = generator;
-		const vocabSize = (model.config as { vocab_size?: number }).vocab_size;
-		if (vocabSize === undefined)
-			throw new Error(`Model ${modelId} has no vocab_size in its config.`);
-		// Decoding every id once lets the processor test candidate tokens by their text.
-		const decodeOptions = { clean_up_tokenization_spaces: false };
-		const tokenStrings = Array.from({ length: vocabSize }, (_, id) =>
-			tokenizer.decode([id], decodeOptions),
-		);
-		return { modelId, lib, generator, tokenStrings };
+		const tracker = this.loadTracker;
+		tracker.update({ state: 'loading', modelId, file: null, progress: null });
+		try {
+			const lib: TransformersModule = await import('@huggingface/transformers');
+			const generator: TextGenerationPipeline = await lib.pipeline('text-generation', modelId, {
+				device: 'webgpu',
+				dtype: DTYPE,
+				progress_callback: (info: ProgressInfo) => {
+					if (info.status === 'initiate' || info.status === 'download') {
+						tracker.update({ state: 'loading', modelId, file: info.file, progress: 0 });
+					} else if (info.status === 'progress') {
+						tracker.update({
+							state: 'loading',
+							modelId,
+							file: info.file,
+							progress: Math.round(info.progress),
+						});
+					} else if (info.status === 'done') {
+						tracker.update({ state: 'loading', modelId, file: info.file, progress: null });
+					}
+				},
+			});
+			const { tokenizer, model } = generator;
+			const vocabSize = (model.config as { vocab_size?: number }).vocab_size;
+			if (vocabSize === undefined)
+				throw new Error(`Model ${modelId} has no vocab_size in its config.`);
+			// Decoding every id once lets the processor test candidate tokens by their text.
+			const decodeOptions = { clean_up_tokenization_spaces: false };
+			const tokenStrings = Array.from({ length: vocabSize }, (_, id) =>
+				tokenizer.decode([id], decodeOptions),
+			);
+			tracker.update({ state: 'ready', modelId });
+			return { modelId, lib, generator, tokenStrings };
+		} catch (error) {
+			const message = error instanceof Error ? error.message : String(error);
+			tracker.update({ state: 'error', modelId, message });
+			throw error;
+		}
 	}
 
 	private async run(loaded: LoadedModel, request: LocalGenerateRequest): Promise<string> {

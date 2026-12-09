@@ -343,6 +343,7 @@ watch(
 			:models-loading="appState.modelsLoading"
 			:models-fallback-reason="appState.modelsFallbackReason"
 			:ai-selection-disabled="appState.loading"
+			:model-load="appState.modelLoad"
 			@close="sidebar.closeSidebar"
 			@toggle-workspace="sidebar.toggleWorkspaceDropdown"
 			@select-workspace="handleSelectWorkspace"

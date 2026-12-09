@@ -4,8 +4,10 @@ import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js
 import type { Integration, WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
+import type { ModelLoadStatus } from '@core/llm/local/model-load.js';
 import type { ActiveView } from '@/state/navigationState.js';
 import SidebarAiPicker from '@/components/sidebar/SidebarAiPicker.vue';
+import SidebarModelLoad from '@/components/sidebar/SidebarModelLoad.vue';
 import SidebarWorkspaceItem from '@/components/sidebar/SidebarWorkspaceItem.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 
@@ -32,6 +34,7 @@ const props = withDefaults(
 		modelsLoading?: boolean;
 		modelsFallbackReason?: string | null;
 		aiSelectionDisabled?: boolean;
+		modelLoad?: ModelLoadStatus;
 	}>(),
 	{
 		persistent: false,
@@ -42,6 +45,7 @@ const props = withDefaults(
 		modelsLoading: false,
 		modelsFallbackReason: null,
 		aiSelectionDisabled: false,
+		modelLoad: () => ({ state: 'idle' }),
 	},
 );
 
@@ -154,6 +158,7 @@ onBeforeUnmount(() => {
 			</div>
 
 			<footer class="sidebar-footer">
+				<SidebarModelLoad :status="modelLoad" />
 				<SidebarAiPicker
 					:integrations="integrations"
 					:selected-integration-id="selectedIntegrationId"

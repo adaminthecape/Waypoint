@@ -87,6 +87,7 @@ All frontend views and feature components must use the centralized theme tokens 
   - `UiTooltip.vue`: Hover/focus-visible tooltip (`text`, `position`: `'top' | 'bottom' | 'left' | 'right'`).
   - `UiBanner.vue`: Notification/alert banner (`variant`: `'info' | 'success' | 'warning' | 'error'`, optional `dismissible`).
   - `UiBadge.vue`: Pill badge (`variant`: `'default' | 'accent'`).
+  - `UiProgressBar.vue`: Themed progress bar (`value`: `0–100` or `null` for indeterminate, optional `label`).
   - `UiCard.vue`: Themed container (`padding`: `'sm' | 'md' | 'lg'`).
   - `UiTabs.vue`: Tabbed switcher component.
   - `UiActionMenu.vue`: Overflow/contextual action menu.

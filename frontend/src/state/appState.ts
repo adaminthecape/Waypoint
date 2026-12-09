@@ -31,6 +31,7 @@ import {
 	type IntegrationPayload,
 	type NewIntegrationInput,
 } from '@/state/integrationState.js';
+import { useModelLoadState } from '@/state/modelLoadState.js';
 
 export type { IntegrationPayload, NewIntegrationInput, NewWorkspaceInput };
 
@@ -83,6 +84,7 @@ export function useAppState() {
 	const workspaceState = useWorkspaceState();
 	const categoryState = useCategoryState();
 	const integrationState = useIntegrationState();
+	const modelLoadState = useModelLoadState();
 
 	const state = reactive({
 		initialized: settingsState.initialized,
@@ -112,6 +114,7 @@ export function useAppState() {
 		modelsLoading: integrationState.modelsLoading,
 		modelsFallbackReason: integrationState.modelsFallbackReason,
 		configuredSecrets: integrationState.configuredSecrets,
+		modelLoad: modelLoadState.status,
 	});
 
 	return {
