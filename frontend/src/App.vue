@@ -4,6 +4,7 @@ import { isCloudWorkspace } from '@core/config/app-config.js';
 import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import BottomNavBar from '@/components/sidebar/BottomNavBar.vue';
 import { buildBreadcrumbs } from '@/components/sidebar/breadcrumbs.js';
+import FiredReminderBanner from '@/components/common/FiredReminderBanner.vue';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import DashboardView from '@/views/DashboardView.vue';
@@ -359,51 +360,33 @@ watch(
 
 		<div class="app-main">
 			<div class="app-main-content">
-				<UiBanner
-					v-for="reminder in notificationState.firedReminders"
-					:key="`${reminder.workspaceId}:${reminder.categoryId}:${reminder.id}`"
-					variant="info"
-					:message="`Reminder (${reminder.categoryId}): ${reminder.text}`"
-				>
-					<div class="cloud-offline-banner">
-						<UiButton
-							size="sm"
-							variant="secondary"
-							icon="clock"
-							@click="void snoozeFiredReminder(reminder, 10)"
-						>
-							Snooze 10m
-						</UiButton>
-						<UiButton
-							size="sm"
-							variant="secondary"
-							icon="clock"
-							@click="void snoozeFiredReminder(reminder, 60)"
-						>
-							Snooze 1h
-						</UiButton>
-						<UiButton
-							size="sm"
-							variant="primary"
-							icon="check"
-							@click="void dismissFiredReminder(reminder)"
-						>
-							Dismiss
-						</UiButton>
-					</div>
-				</UiBanner>
-				<UiBanner
+				<div
 					v-if="
-						activeWorkspaceDisconnected &&
-						activeView !== 'settings' &&
-						activeView !== 'workspace-settings'
+						notificationState.firedReminders.length > 0 ||
+						(activeWorkspaceDisconnected &&
+							activeView !== 'settings' &&
+							activeView !== 'workspace-settings')
 					"
-					variant="warning"
-					:message="`Cloud workspace &quot;${appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
+					class="app-banners"
 				>
-					<div class="cloud-offline-banner">
+					<FiredReminderBanner
+						v-for="reminder in notificationState.firedReminders"
+						:key="`${reminder.workspaceId}:${reminder.categoryId}:${reminder.id}`"
+						:reminder="reminder"
+						@snooze="(minutes) => void snoozeFiredReminder(reminder, minutes)"
+						@dismiss="void dismissFiredReminder(reminder)"
+					/>
+					<UiBanner
+						v-if="
+							activeWorkspaceDisconnected &&
+							activeView !== 'settings' &&
+							activeView !== 'workspace-settings'
+						"
+						variant="warning"
+						:message="`Cloud workspace &quot;${appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
+					>
 						<UiButton
-							size="sm"
+							size="xs"
 							variant="secondary"
 							icon="reset"
 							:disabled="cloudStates[appState.activeWorkspaceId ?? '']?.status === 'connecting'"
@@ -411,8 +394,8 @@ watch(
 						>
 							Reconnect
 						</UiButton>
-					</div>
-				</UiBanner>
+					</UiBanner>
+				</div>
 				<DashboardView
 					v-if="activeView === 'dashboard'"
 					@open-settings="navigateTo('settings')"
@@ -496,11 +479,14 @@ watch(
 	flex-direction: column;
 }
 
-.cloud-offline-banner {
+.app-banners {
 	display: flex;
-	flex-wrap: wrap;
-	align-items: center;
-	justify-content: space-between;
+	flex-direction: column;
 	gap: var(--space-sm);
+	max-width: 960px;
+	width: 100%;
+	margin: 0 auto;
+	padding: var(--space-md) var(--space-md) 0;
+	box-sizing: border-box;
 }
 </style>
