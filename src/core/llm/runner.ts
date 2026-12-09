@@ -23,6 +23,8 @@ export interface AgentRuntime {
 	timeoutMs: number;
 	/** Omitted when undefined, so the provider's own default applies. */
 	thinking?: ThinkingLevel;
+	/** Receives text fragments as the model streams them. Earlier iterations may send text that a later iteration replaces. */
+	onContentDelta?: (text: string) => void;
 	tools: ToolRegistry;
 	llm?: LlmClient;
 }
@@ -153,6 +155,7 @@ export class AgentConversationUtils {
 				tools: toolDefinitions,
 				timeoutMs: runtime.timeoutMs,
 				thinking: runtime.thinking,
+				onContentDelta: runtime.onContentDelta,
 			});
 			const used = this.reasoningOf(reply);
 			if (used !== null) {

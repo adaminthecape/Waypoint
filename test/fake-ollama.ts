@@ -44,9 +44,57 @@ function readBody(request: IncomingMessage): Promise<string> {
 	});
 }
 
+/** Splits text in two so a streamed reply arrives in more than one fragment. */
+function halves(text: string): string[] {
+	const middle = Math.ceil(text.length / 2);
+	return text === '' ? [] : [text.slice(0, middle), text.slice(middle)].filter((part) => part !== '');
+}
+
+/** Builds the SSE chunks a streaming provider would send for one scripted reply. */
+function toStreamChunks(next: ScriptedReply): unknown[] {
+	const base = { id: 'chatcmpl-test', object: 'chat.completion.chunk', created: 0, model: 'fake' };
+	const chunks: unknown[] = [];
+	for (const part of halves(next.content ?? '')) {
+		chunks.push({ ...base, choices: [{ index: 0, delta: { content: part }, finish_reason: null }] });
+	}
+	if (next.reasoning !== undefined) {
+		chunks.push({ ...base, choices: [{ index: 0, delta: { reasoning: next.reasoning }, finish_reason: null }] });
+	}
+	(next.tool_calls ?? []).forEach((call, index) => {
+		const { id, function: fn } = call as { id: string; function: { name: string; arguments: string } };
+		chunks.push({
+			...base,
+			choices: [{ index: 0, delta: { tool_calls: [{ index, id, type: 'function', function: { name: fn.name, arguments: '' } }] }, finish_reason: null }],
+		});
+		for (const part of halves(fn.arguments)) {
+			chunks.push({
+				...base,
+				choices: [{ index: 0, delta: { tool_calls: [{ index, function: { arguments: part } }] }, finish_reason: null }],
+			});
+		}
+	});
+	chunks.push({
+		...base,
+		choices: [{ index: 0, delta: {}, finish_reason: next.tool_calls ? 'tool_calls' : 'stop' }],
+	});
+	if (next.reasoning_tokens !== undefined) {
+		chunks.push({
+			...base,
+			choices: [],
+			usage: {
+				prompt_tokens: 1,
+				completion_tokens: 1,
+				total_tokens: 2,
+				completion_tokens_details: { reasoning_tokens: next.reasoning_tokens },
+			},
+		});
+	}
+	return chunks;
+}
+
 /**
  * Starts a local HTTP server that answers `POST /v1/chat/completions` (the OpenAI-compatible
- * endpoint) from a script, one reply per request.
+ * endpoint) from a script, one reply per request. Streaming requests get SSE chunks.
  */
 export async function startFakeOllama(script: Script): Promise<FakeOllama> {
 	const requests: RecordedRequest[] = [];
@@ -57,7 +105,8 @@ export async function startFakeOllama(script: Script): Promise<FakeOllama> {
 			response.end('not found');
 			return;
 		}
-		requests.push(JSON.parse(await readBody(request)) as RecordedRequest);
+		const recorded = JSON.parse(await readBody(request)) as RecordedRequest;
+		requests.push(recorded);
 		const next = replies.shift();
 		if (next === 'hang') {
 			return;
@@ -65,6 +114,15 @@ export async function startFakeOllama(script: Script): Promise<FakeOllama> {
 		if (next === undefined) {
 			response.writeHead(500, { 'Content-Type': 'text/plain' });
 			response.end('no scripted reply left');
+			return;
+		}
+		if (recorded.stream) {
+			response.writeHead(200, { 'Content-Type': 'text/event-stream' });
+			response.end(
+				toStreamChunks(next)
+					.map((chunk) => `data: ${JSON.stringify(chunk)}\n\n`)
+					.join('') + 'data: [DONE]\n\n',
+			);
 			return;
 		}
 		const toolCalls = next.tool_calls;

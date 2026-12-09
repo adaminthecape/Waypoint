@@ -33,6 +33,8 @@ export interface ChatRequest {
 	timeoutMs: number;
 	/** Omitted when undefined, so the provider's own default applies. `false` sends `none`. */
 	thinking?: ThinkingLevel;
+	/** Receives each text fragment as it streams in. The returned promise still resolves with the full reply. */
+	onContentDelta?: (text: string) => void;
 }
 
 export interface ChatReply {
@@ -46,6 +48,7 @@ export interface ChatReply {
 type WireMessage = OpenAI.Chat.Completions.ChatCompletionMessageParam;
 type WireTool = OpenAI.Chat.Completions.ChatCompletionTool;
 type WireToolCall = OpenAI.Chat.Completions.ChatCompletionMessageToolCall;
+type WireChunk = OpenAI.Chat.Completions.ChatCompletionChunk;
 type ReasoningEffort = OpenAI.ReasoningEffort;
 
 export interface ModelListRequest {
@@ -79,16 +82,16 @@ export async function listProviderModels(request: ModelListRequest): Promise<str
 	}
 }
 
-/** Sends one non-streaming chat request to an OpenAI-compatible endpoint. */
+/** Sends one streaming chat request to an OpenAI-compatible endpoint and resolves with the full reply. */
 export async function chat(request: ChatRequest): Promise<ChatReply> {
 	const client = createClient(request);
 
-	let completion: OpenAI.Chat.Completions.ChatCompletion;
 	try {
-		completion = await client.chat.completions.create({
+		const stream = await client.chat.completions.create({
 			model: request.model,
 			messages: request.messages.map(toWireMessage),
-			stream: false,
+			stream: true,
+			stream_options: { include_usage: true },
 			...(request.tools.length > 0 ? {
 				tools: request.tools.map(toWireTool),
 				tool_choice: 'required'
@@ -97,22 +100,61 @@ export async function chat(request: ChatRequest): Promise<ChatReply> {
 				? {}
 				: { reasoning_effort: toReasoningEffort(request.thinking) }),
 		});
+		return await readChatStream(stream, request.onContentDelta);
 	} catch (err) {
-		throw toPipelineError(err, request);
+		throw err instanceof PipelineError ? err : toPipelineError(err, request);
+	}
+}
+
+/**
+ * Joins the chunks of a streamed chat completion into one reply. Tool calls arrive in fragments keyed
+ * by `index`, so their ids, names, and argument text are merged per index.
+ */
+export async function readChatStream(
+	chunks: AsyncIterable<WireChunk>,
+	onContentDelta?: (text: string) => void,
+): Promise<ChatReply> {
+	let content = '';
+	let reasoning: string | null = null;
+	let reasoningTokens: number | null = null;
+	let sawChoice = false;
+	const partials = new Map<number, ToolCall>();
+
+	for await (const chunk of chunks) {
+		if (chunk.usage) {
+			reasoningTokens = chunk.usage.completion_tokens_details?.reasoning_tokens ?? null;
+		}
+		const delta = chunk.choices[0]?.delta;
+		if (delta === undefined) {
+			continue;
+		}
+		sawChoice = true;
+		if (delta.content) {
+			content += delta.content;
+			onContentDelta?.(delta.content);
+		}
+		if ('reasoning' in delta && typeof delta.reasoning === 'string' && delta.reasoning !== '') {
+			reasoning = (reasoning ?? '') + delta.reasoning;
+		}
+		for (const fragment of delta.tool_calls ?? []) {
+			const partial = partials.get(fragment.index) ?? { id: '', name: '', arguments: '' };
+			partial.id = fragment.id ?? partial.id;
+			partial.name = fragment.function?.name ?? partial.name;
+			partial.arguments += fragment.function?.arguments ?? '';
+			partials.set(fragment.index, partial);
+		}
 	}
 
-	const message = completion.choices[0]?.message;
-	if (message === undefined) {
+	if (!sawChoice) {
 		throw new PipelineError('The AI provider returned an unexpected response.');
 	}
 	return {
-		content: message.content ?? '',
-		reasoning:
-			'reasoning' in message && typeof message.reasoning === 'string'
-				? (message.reasoning ?? null)
-				: null,
-		reasoningTokens: completion.usage?.completion_tokens_details?.reasoning_tokens ?? null,
-		toolCalls: (message.tool_calls ?? []).flatMap(fromWireToolCall),
+		content,
+		reasoning,
+		reasoningTokens,
+		toolCalls: [...partials.entries()]
+			.sort(([a], [b]) => a - b)
+			.map(([, call]) => call),
 	};
 }
 
@@ -152,13 +194,6 @@ function toWireTool(tool: ToolDefinition): WireTool {
 /** `false` turns thinking off, which the OpenAI-style `reasoning_effort` field spells `none`. */
 function toReasoningEffort(level: ThinkingLevel): ReasoningEffort {
 	return ['low', 'medium', 'high'].includes(level) ? level : 'low';
-}
-
-function fromWireToolCall(call: WireToolCall): ToolCall[] {
-	if (call.type !== 'function') {
-		return [];
-	}
-	return [{ id: call.id, name: call.function.name, arguments: call.function.arguments }];
 }
 
 function toPipelineError(err: unknown, request: ModelListRequest): PipelineError {

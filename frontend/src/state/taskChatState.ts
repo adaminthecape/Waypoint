@@ -18,7 +18,7 @@ const controller = createChatController({
 			id: target.taskId,
 		});
 	},
-	async sendMessage(message) {
+	async sendMessage(message, callbacks) {
 		const target = activeTarget.value;
 		if (!target) {
 			throw new Error('No task selected for chat.');
@@ -29,6 +29,7 @@ const controller = createChatController({
 			category: target.categoryId,
 			id: target.taskId,
 			message,
+			onContentDelta: callbacks.onDelta,
 		});
 		return {
 			reply: result.reply,

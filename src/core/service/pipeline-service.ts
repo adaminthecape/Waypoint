@@ -252,6 +252,8 @@ export interface PipelineService {
 		message: string;
 		/** Overrides the saved default thinking level for this message only. */
 		thinking?: ThinkingLevel;
+		/** Receives reply text as it streams. Only valid where the service runs in the same process as the caller. */
+		onContentDelta?: (text: string) => void;
 	}): Promise<ChatReply>;
 	/** The saved chat history for an instance, oldest first. */
 	getChatHistory(input: {
@@ -758,7 +760,7 @@ export function createPipelineService({
 			assertThinkingLevel(input.thinking);
 			const message = requireText(input.message, 'Message');
 			const wid = input.workspaceId ?? (await this.wid());
-			const runtime = await loadAgents();
+			const runtime = { ...(await loadAgents()), onContentDelta: input.onContentDelta };
 			const orchestrator = new AgentOrchestrator(app, wid);
 			return orchestrator.chatWithInstance(
 				{

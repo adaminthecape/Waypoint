@@ -3,7 +3,9 @@ mod secrets;
 mod stt;
 
 use serde::{Deserialize, Serialize};
+use std::collections::BTreeMap;
 use std::time::Duration;
+use tauri::Emitter;
 
 #[tauri::command]
 fn get_env_var(key: String) -> Result<String, String> {
@@ -45,6 +47,7 @@ struct LlmChatRequest {
     tools: Vec<LlmToolDefinition>,
     timeout_ms: u64,
     thinking: Option<serde_json::Value>,
+    stream_id: Option<String>,
 }
 
 #[derive(Serialize)]
@@ -54,6 +57,222 @@ struct LlmChatReply {
     reasoning: Option<String>,
     reasoning_tokens: Option<u64>,
     tool_calls: Vec<LlmToolCall>,
+}
+
+#[derive(Clone, Serialize)]
+#[serde(rename_all = "camelCase")]
+struct LlmDeltaEvent {
+    stream_id: String,
+    text: String,
+}
+
+#[derive(Default)]
+struct PartialToolCall {
+    id: String,
+    name: String,
+    arguments: String,
+}
+
+/// Merges OpenAI-style SSE chat chunks into a final reply, mirroring `readChatStream` in `src/core/llm/openai.ts`.
+#[derive(Default)]
+struct ChatStreamAccumulator {
+    content: String,
+    reasoning: Option<String>,
+    reasoning_tokens: Option<u64>,
+    tool_calls: BTreeMap<u64, PartialToolCall>,
+    saw_delta: bool,
+}
+
+impl ChatStreamAccumulator {
+    fn apply_chunk(&mut self, chunk: &serde_json::Value, on_delta: &mut dyn FnMut(&str)) -> Result<(), String> {
+        if let Some(message) = chunk.get("error") {
+            let detail = message.get("message").and_then(|m| m.as_str()).unwrap_or("unknown error");
+            return Err(format!("The AI provider reported an error: {}", detail));
+        }
+
+        if let Some(tokens) = chunk
+            .get("usage")
+            .and_then(|u| u.get("completion_tokens_details"))
+            .and_then(|d| d.get("reasoning_tokens"))
+            .and_then(|t| t.as_u64())
+        {
+            self.reasoning_tokens = Some(tokens);
+        }
+
+        let Some(delta) = chunk.get("choices").and_then(|c| c.get(0)).and_then(|c| c.get("delta")) else {
+            return Ok(());
+        };
+        self.saw_delta = true;
+
+        if let Some(text) = delta.get("content").and_then(|c| c.as_str()) {
+            if !text.is_empty() {
+                self.content.push_str(text);
+                on_delta(text);
+            }
+        }
+
+        if let Some(text) = delta.get("reasoning").and_then(|r| r.as_str()) {
+            self.reasoning.get_or_insert_with(String::new).push_str(text);
+        }
+
+        if let Some(calls) = delta.get("tool_calls").and_then(|t| t.as_array()) {
+            for call in calls {
+                let index = call.get("index").and_then(|i| i.as_u64()).unwrap_or(0);
+                let entry = self.tool_calls.entry(index).or_default();
+                if let Some(id) = call.get("id").and_then(|v| v.as_str()).filter(|v| !v.is_empty()) {
+                    entry.id = id.to_string();
+                }
+                if let Some(func) = call.get("function") {
+                    if let Some(name) = func.get("name").and_then(|v| v.as_str()).filter(|v| !v.is_empty()) {
+                        entry.name = name.to_string();
+                    }
+                    if let Some(args) = func.get("arguments").and_then(|v| v.as_str()) {
+                        entry.arguments.push_str(args);
+                    }
+                }
+            }
+        }
+
+        Ok(())
+    }
+
+    fn into_reply(self) -> Result<LlmChatReply, String> {
+        if !self.saw_delta {
+            return Err("The AI provider returned an unexpected response.".to_string());
+        }
+        let tool_calls = self
+            .tool_calls
+            .into_values()
+            .filter(|call| !call.name.is_empty())
+            .map(|call| LlmToolCall {
+                id: call.id,
+                name: call.name,
+                arguments: call.arguments,
+            })
+            .collect();
+        Ok(LlmChatReply {
+            content: self.content,
+            reasoning: self.reasoning,
+            reasoning_tokens: self.reasoning_tokens,
+            tool_calls,
+        })
+    }
+}
+
+/// Handles one SSE line. Returns `true` when the `[DONE]` sentinel is reached.
+fn process_sse_line(line: &[u8], accumulator: &mut ChatStreamAccumulator, on_delta: &mut dyn FnMut(&str)) -> Result<bool, String> {
+    let text = String::from_utf8_lossy(line);
+    let Some(data) = text.trim().strip_prefix("data:") else {
+        return Ok(false);
+    };
+    let data = data.trim();
+    if data == "[DONE]" {
+        return Ok(true);
+    }
+    if data.is_empty() {
+        return Ok(false);
+    }
+    let chunk: serde_json::Value =
+        serde_json::from_str(data).map_err(|e| format!("Failed to parse AI stream chunk: {}", e))?;
+    accumulator.apply_chunk(&chunk, on_delta)?;
+    Ok(false)
+}
+
+#[cfg(test)]
+mod stream_tests {
+    use super::*;
+
+    fn feed(lines: &[&str], on_delta: &mut dyn FnMut(&str)) -> Result<LlmChatReply, String> {
+        let mut acc = ChatStreamAccumulator::default();
+        for line in lines {
+            if process_sse_line(line.as_bytes(), &mut acc, on_delta)? {
+                break;
+            }
+        }
+        acc.into_reply()
+    }
+
+    #[test]
+    fn reports_content_deltas_and_joins_them() {
+        let mut seen: Vec<String> = Vec::new();
+        let reply = feed(
+            &[
+                ": keep-alive",
+                "event: message",
+                "",
+                r#"data: {"choices":[{"delta":{"content":"Hel"}}]}"#,
+                r#"data: {"choices":[{"delta":{"content":"lo"}}]}"#,
+                "data: [DONE]",
+                r#"data: {"choices":[{"delta":{"content":"ignored"}}]}"#,
+            ],
+            &mut |text| seen.push(text.to_string()),
+        )
+        .unwrap();
+
+        assert_eq!(seen, vec!["Hel", "lo"]);
+        assert_eq!(reply.content, "Hello");
+    }
+
+    #[test]
+    fn merges_tool_call_fragments_by_index_and_drops_nameless_calls() {
+        let reply = feed(
+            &[
+                r#"data: {"choices":[{"delta":{"tool_calls":[{"index":1,"id":"call_b","function":{"name":"move_task","arguments":""}}]}}]}"#,
+                r#"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"id":"call_a","function":{"name":"search_tasks","arguments":"{\"query\":"}}]}}]}"#,
+                r#"data: {"choices":[{"delta":{"tool_calls":[{"index":0,"function":{"arguments":"\"x\"}"}}]}}]}"#,
+                r#"data: {"choices":[{"delta":{"tool_calls":[{"index":1,"function":{"arguments":"{}"}}]}}]}"#,
+                r#"data: {"choices":[{"delta":{"tool_calls":[{"index":2,"function":{"arguments":"{}"}}]}}]}"#,
+                "data: [DONE]",
+            ],
+            &mut |_| {},
+        )
+        .unwrap();
+
+        let calls: Vec<(&str, &str, &str)> = reply
+            .tool_calls
+            .iter()
+            .map(|c| (c.id.as_str(), c.name.as_str(), c.arguments.as_str()))
+            .collect();
+        assert_eq!(
+            calls,
+            vec![
+                ("call_a", "search_tasks", r#"{"query":"x"}"#),
+                ("call_b", "move_task", "{}"),
+            ]
+        );
+    }
+
+    #[test]
+    fn reads_reasoning_tokens_from_the_usage_chunk() {
+        let reply = feed(
+            &[
+                r#"data: {"choices":[{"delta":{"content":"ok"}}]}"#,
+                r#"data: {"choices":[],"usage":{"completion_tokens_details":{"reasoning_tokens":42}}}"#,
+                "data: [DONE]",
+            ],
+            &mut |_| {},
+        )
+        .unwrap();
+
+        assert_eq!(reply.reasoning_tokens, Some(42));
+    }
+
+    #[test]
+    fn surfaces_provider_error_chunks() {
+        let err = feed(
+            &[r#"data: {"error":{"message":"model not found"}}"#],
+            &mut |_| {},
+        )
+        .err()
+        .unwrap();
+
+        assert!(err.contains("model not found"), "unexpected error: {err}");
+    }
+
+    #[test]
+    fn rejects_a_stream_with_no_deltas() {
+        assert!(feed(&["data: [DONE]"], &mut |_| {}).is_err());
+    }
 }
 
 #[derive(Deserialize)]
@@ -118,7 +337,7 @@ async fn llm_list_models(request: LlmListModelsRequest) -> Result<Vec<String>, S
 }
 
 #[tauri::command]
-async fn llm_chat(request: LlmChatRequest) -> Result<LlmChatReply, String> {
+async fn llm_chat(app: tauri::AppHandle, request: LlmChatRequest) -> Result<LlmChatReply, String> {
     let api_key = secrets::resolve_secret_value(&request.api_key_ref)?
         .ok_or_else(|| format!("Missing API key for credential ref \"{}\".", request.api_key_ref))?;
 
@@ -166,7 +385,8 @@ async fn llm_chat(request: LlmChatRequest) -> Result<LlmChatReply, String> {
     let mut body = serde_json::json!({
         "model": request.model,
         "messages": wire_messages,
-        "stream": false,
+        "stream": true,
+        "stream_options": { "include_usage": true },
     });
 
     if !request.tools.is_empty() {
@@ -203,7 +423,7 @@ async fn llm_chat(request: LlmChatRequest) -> Result<LlmChatReply, String> {
         .build()
         .map_err(|e| format!("Failed to build HTTP client: {}", e))?;
 
-    let response = client
+    let mut response = client
         .post(&url)
         .bearer_auth(api_key)
         .json(&body)
@@ -218,57 +438,44 @@ async fn llm_chat(request: LlmChatRequest) -> Result<LlmChatReply, String> {
         return Err(format!("The AI provider returned HTTP {}: {}", status.as_u16(), snippet));
     }
 
-    let completion: serde_json::Value = response
-        .json()
+    let stream_id = request.stream_id.clone();
+    let mut on_delta = |text: &str| {
+        if let Some(id) = &stream_id {
+            let _ = app.emit(
+                "llm:delta",
+                LlmDeltaEvent {
+                    stream_id: id.clone(),
+                    text: text.to_string(),
+                },
+            );
+        }
+    };
+
+    let mut accumulator = ChatStreamAccumulator::default();
+    let mut pending: Vec<u8> = Vec::new();
+    let mut finished = false;
+    while let Some(bytes) = response
+        .chunk()
         .await
-        .map_err(|e| format!("Failed to parse AI response: {}", e))?;
+        .map_err(|e| format_reqwest_error(&e, &request.base_url, request.timeout_ms))?
+    {
+        pending.extend_from_slice(&bytes);
+        while let Some(pos) = pending.iter().position(|b| *b == b'\n') {
+            let line: Vec<u8> = pending.drain(..=pos).collect();
+            if process_sse_line(&line, &mut accumulator, &mut on_delta)? {
+                finished = true;
+                break;
+            }
+        }
+        if finished {
+            break;
+        }
+    }
+    if !finished && !pending.is_empty() {
+        process_sse_line(&pending, &mut accumulator, &mut on_delta)?;
+    }
 
-    let message = completion
-        .get("choices")
-        .and_then(|c| c.get(0))
-        .and_then(|c| c.get("message"))
-        .ok_or_else(|| "The AI provider returned an unexpected response.".to_string())?;
-
-    let content = message
-        .get("content")
-        .and_then(|c| c.as_str())
-        .unwrap_or("")
-        .to_string();
-
-    let reasoning = message
-        .get("reasoning")
-        .and_then(|r| r.as_str())
-        .map(String::from);
-
-    let reasoning_tokens = completion
-        .get("usage")
-        .and_then(|u| u.get("completion_tokens_details"))
-        .and_then(|d| d.get("reasoning_tokens"))
-        .and_then(|t| t.as_u64());
-
-    let tool_calls: Vec<LlmToolCall> = message
-        .get("tool_calls")
-        .and_then(|tc| tc.as_array())
-        .map(|arr| {
-            arr.iter()
-                .filter(|call| call.get("type").and_then(|t| t.as_str()) == Some("function"))
-                .filter_map(|call| {
-                    let id = call.get("id")?.as_str()?.to_string();
-                    let func = call.get("function")?;
-                    let name = func.get("name")?.as_str()?.to_string();
-                    let arguments = func.get("arguments")?.as_str()?.to_string();
-                    Some(LlmToolCall { id, name, arguments })
-                })
-                .collect()
-        })
-        .unwrap_or_default();
-
-    Ok(LlmChatReply {
-        content,
-        reasoning,
-        reasoning_tokens,
-        tool_calls,
-    })
+    accumulator.into_reply()
 }
 
 #[tauri::command]
