@@ -23,6 +23,10 @@ export class WorkspaceFileApi {
 	async provisionWorkspace(): Promise<void> {
 		await this.crudApi.createDirectory(PathBuilder.workspace.categories(this.workspaceId));
 	}
+	async deleteWorkspaceData(): Promise<void> {
+		await this.crudApi.deleteDirectory(PathBuilder.workspace.categories(this.workspaceId));
+		await this.crudApi.deleteText(PathBuilder.workspace.audit(this.workspaceId));
+	}
 	async listCategories(): Promise<string[]> {
 		const list = await this.crudApi.listDirectory(PathBuilder.workspace.categories(this.workspaceId));
 		if (!Array.isArray(list)) {

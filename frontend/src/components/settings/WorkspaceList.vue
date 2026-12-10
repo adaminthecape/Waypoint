@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js';
 import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
+import { canOpenLocalFolder } from '@/services/platform.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
@@ -20,6 +21,8 @@ const emit = defineEmits<{
 	remove: [id: string];
 	reconnect: [id: string];
 }>();
+
+const supportsLocalFolder = canOpenLocalFolder();
 
 function statusLabel(state?: CloudConnectionState): string {
 	switch (state?.status) {
@@ -113,10 +116,11 @@ function statusLabel(state?: CloudConnectionState): string {
 						<UiButton
 							size="sm"
 							variant="danger"
+							icon="trash"
 							:disabled="loading"
 							@click="emit('remove', String(id))"
 						>
-							Remove
+							{{ !supportsLocalFolder && !isCloudWorkspace(ws) ? 'Delete' : 'Remove' }}
 						</UiButton>
 					</div>
 				</li>

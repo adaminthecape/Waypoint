@@ -26,6 +26,9 @@
   --accent: #0f766e;
   --accent-bg: #dff5f2;
   --accent-border: rgba(15, 118, 110, 0.5);
+  --danger: #dc2626;
+  --danger-bg: color-mix(in srgb, #ef4444 12%, var(--bg));
+  --danger-border: color-mix(in srgb, #ef4444 50%, transparent);
   --social-bg: rgba(244, 243, 236, 0.5);
   --shadow:
     rgba(0, 0, 0, 0.1) 0 10px 15px -3px, rgba(0, 0, 0, 0.05) 0 4px 6px -2px;

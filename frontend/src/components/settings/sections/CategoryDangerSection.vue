@@ -80,7 +80,7 @@ const emit = defineEmits<{
 }
 
 .danger-zone {
-	border-color: rgba(239, 68, 68, 0.45);
+	border-color: var(--danger-border);
 }
 
 .danger-row {

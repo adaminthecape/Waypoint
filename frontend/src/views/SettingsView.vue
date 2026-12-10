@@ -1,7 +1,10 @@
 <script setup lang="ts">
 import { computed, onMounted, ref } from 'vue';
 import type { ThemeColorKey } from '@core/config/theme.js';
+import { isCloudWorkspace } from '@core/config/app-config.js';
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import { canOpenLocalFolder } from '@/services/platform.js';
 import UiCategorizedNav from '@/components/ui/UiCategorizedNav.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import {
@@ -127,12 +130,42 @@ async function handleTestCloud(payload: { cloudUrl: string; serverKey: string })
 	}
 }
 
+const workspacePendingRemoval = ref<string | null>(null);
+const supportsLocalFolder = canOpenLocalFolder();
+
+const workspaceRemovalMeta = computed(() => {
+	const id = workspacePendingRemoval.value;
+	if (!id) return null;
+	const ws = state.settings?.workspaces?.[id];
+	const name = ws?.name ?? id;
+	const isBrowserOwned = ws ? !supportsLocalFolder && !isCloudWorkspace(ws) : !supportsLocalFolder;
+	return {
+		id,
+		name,
+		isBrowserOwned,
+		title: isBrowserOwned ? 'Delete Workspace' : 'Remove Workspace',
+		confirmLabel: isBrowserOwned ? 'Delete Workspace' : 'Remove Workspace',
+		message: isBrowserOwned
+			? `Permanently delete "${name}"? All categories, tasks, agents, and chat history stored in your browser for this workspace will be lost and cannot be recovered.`
+			: `Remove "${name}" from App Settings? Your files on disk or on the cloud server will not be deleted.`,
+	};
+});
+
 async function handleSelectWorkspace(id: string): Promise<void> {
 	await selectWorkspace(id);
 }
 
-async function handleRemoveWorkspace(id: string): Promise<void> {
-	await removeWorkspace(id);
+function handleRemoveWorkspace(id: string): void {
+	workspacePendingRemoval.value = id;
+}
+
+async function confirmRemoveWorkspace(): Promise<void> {
+	const id = workspacePendingRemoval.value;
+	if (!id) return;
+	const ok = await removeWorkspace(id);
+	if (ok) {
+		workspacePendingRemoval.value = null;
+	}
 }
 
 async function handleReconnectWorkspace(id: string): Promise<void> {
@@ -298,6 +331,18 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				:settings="state.settings"
 			/>
 		</UiCategorizedNav>
+
+		<ConfirmDialog
+			:open="workspaceRemovalMeta !== null"
+			:title="workspaceRemovalMeta?.title ?? 'Remove Workspace'"
+			:message="workspaceRemovalMeta?.message ?? ''"
+			:confirm-label="workspaceRemovalMeta?.confirmLabel ?? 'Remove'"
+			cancel-label="Cancel"
+			destructive
+			:loading="state.loading"
+			@confirm="confirmRemoveWorkspace"
+			@cancel="workspacePendingRemoval = null"
+		/>
 	</main>
 </template>
 

@@ -225,13 +225,16 @@ withDefaults(
 }
 
 .variant-danger {
-	background: var(--bg);
-	border-color: var(--accent-border);
-	color: var(--text-h);
+	background: var(--danger-bg);
+	border-color: var(--danger-border);
+	color: var(--danger);
 }
 
 .variant-danger:hover:not(:disabled) {
-	border-color: var(--accent);
+	background: var(--danger);
+	border-color: var(--danger);
+	color: #ffffff;
+	box-shadow: 0 0 0 3px var(--danger-bg);
 }
 
 .ui-btn.is-active {

@@ -148,6 +148,11 @@ export class CachedPipelineService implements PipelineService {
 		this.invalidatePrefix(`ws:${workspaceId}:`);
 	}
 
+	async deleteWorkspaceData(workspaceId: string): Promise<void> {
+		await this.inner.deleteWorkspaceData(workspaceId);
+		this.invalidatePrefix(`ws:${workspaceId}:`);
+	}
+
 	async listCategories(workspaceId?: string): Promise<CategoryMetadata[]> {
 		const wid = await this.resolveWid(workspaceId);
 		return this.cached(`ws:${wid}:categories`, this.ttlMs, () => this.inner.listCategories(wid));

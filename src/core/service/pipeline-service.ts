@@ -127,6 +127,7 @@ export interface PipelineService {
 	getAppConfig(): Promise<AppConfig | null>;
 	saveAppConfig(next: AppConfig): Promise<void>;
 	provisionWorkspace(workspaceId: string): Promise<void>;
+	deleteWorkspaceData(workspaceId: string): Promise<void>;
 	listCategories(workspaceId?: string): Promise<CategoryMetadata[]>;
 	addCategory(cid: string, documents?: Partial<CategoryDocuments>, workspaceId?: string): Promise<void>;
 	createCategory(
@@ -416,6 +417,10 @@ export function createPipelineService({
 
 		async provisionWorkspace(workspaceId) {
 			await app.provisionWorkspace(workspaceId);
+		},
+
+		async deleteWorkspaceData(workspaceId) {
+			await app.deleteWorkspaceData(workspaceId);
 		},
 
 		async listCategories(workspaceId) {

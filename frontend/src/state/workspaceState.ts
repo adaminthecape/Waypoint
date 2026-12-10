@@ -6,7 +6,10 @@ import {
 	type LocalWorkspaceConfig,
 	type WorkspaceConfig,
 } from '@core/config/app-config.js';
-import { openWorkspaceFolder as openFolderInPlatformExplorer } from '@/services/platform.js';
+import {
+	canOpenLocalFolder,
+	openWorkspaceFolder as openFolderInPlatformExplorer,
+} from '@/services/platform.js';
 import { getCloudService, getPipelineService } from '@/services/tauriApp.js';
 import {
 	emptyAppConfig,
@@ -256,6 +259,15 @@ export async function removeWorkspace(wid: string): Promise<boolean> {
 	const { [wid]: _removed, ...remaining } = current.workspaces;
 	const nextActive =
 		activeWorkspaceId.value === wid ? Object.keys(remaining)[0] ?? null : activeWorkspaceId.value;
+
+	if (!canOpenLocalFolder() && !isCloudWorkspace(existing)) {
+		try {
+			const service = await getPipelineService();
+			await service.deleteWorkspaceData(wid);
+		} catch {
+			// Continue removing from settings even if storage cleanup fails
+		}
+	}
 
 	const saved = await saveAppSettings({
 		...current,
