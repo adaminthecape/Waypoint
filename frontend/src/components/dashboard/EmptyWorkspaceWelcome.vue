@@ -192,7 +192,7 @@ function handleCreate(): void {
 	align-items: center;
 	justify-content: center;
 	gap: var(--space-xs);
-	padding-top: var(--space-xs);
+	padding-top: var(--space-lg);
 	border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
 </style>
