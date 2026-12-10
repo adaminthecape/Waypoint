@@ -2,6 +2,10 @@
 
 *A simple personal organizer for your notes, plans, and projects — with a friendly AI assistant to help you move things forward.*
 
+> **Looking for the engineering details?**
+> - **[Technical README](./TECH_README.md)** — Architecture overview, WebGPU inference, logit-level tool gating, speech pipeline, and security model.
+> - **[Project Summary](./PROJECT_SUMMARY.md)** — Comprehensive system and codebase summary.
+
 ---
 
 ## 🎯 What it is
@@ -149,6 +153,13 @@ A few capabilities sit outside the core organizer:
 - 🎤 **Voice input** — speak your notes instead of typing them
 - 🔊 **Spoken output** — have the app read results back to you
 - ☁️ **Cloud workspace server** — host a workspace remotely and connect from desktop or Android
+
+---
+
+## 📚 Further Reading
+
+- **[Technical README](./TECH_README.md)** — Engineering highlights, architecture, WebGPU LLM & speech pipelines, and tech stack.
+- **[Project Summary](./PROJECT_SUMMARY.md)** — Detailed overview of the project structure and capabilities.
 
 ---
 
