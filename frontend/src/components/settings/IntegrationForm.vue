@@ -228,7 +228,7 @@ function handleSubmit(): void {
 			</option>
 		</UiSelect>
 		<p v-if="!allowByok" class="field-hint">
-			Browser mode runs in-browser models only. Use the desktop app for BYOK API keys.
+			Browser mode runs in-browser models only. Use the desktop app for external API keys.
 		</p>
 
 		<UiSelect
@@ -277,7 +277,7 @@ function handleSubmit(): void {
 				@input="handleApiKeyRefInput"
 			/>
 			<small class="field-hint">
-				Keychain / environment variable name — secrets are never stored in settings.json.
+				Keychain or environment variable name — secrets are stored securely, never in plain text.
 			</small>
 		</label>
 
@@ -297,7 +297,7 @@ function handleSubmit(): void {
 		</label>
 
 		<label class="field">
-			<span>Runner Max Iterations (optional)</span>
+			<span>Max Agent Steps (optional)</span>
 			<input
 				v-model="maxIterations"
 				type="number"
@@ -309,7 +309,7 @@ function handleSubmit(): void {
 		</label>
 
 		<label class="field">
-			<span>Runner Timeout ms (optional)</span>
+			<span>Timeout (ms, optional)</span>
 			<input
 				v-model="timeoutMs"
 				type="number"

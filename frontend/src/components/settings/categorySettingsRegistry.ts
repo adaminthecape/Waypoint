@@ -126,14 +126,14 @@ export const CATEGORY_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = 
 		id: 'clear-reminders',
 		categoryId: 'danger',
 		label: 'Clear All Reminders',
-		description: 'Remove all reminders stored in reminders.json for this category.',
+		description: 'Remove all reminders stored for this category.',
 		keywords: ['reminders', 'clear', 'purge', 'delete'],
 	},
 	{
 		id: 'remove-category',
 		categoryId: 'danger',
 		label: 'Remove Category',
-		description: 'Permanently delete this category folder, metadata, tasks, agents, and chat history.',
+		description: 'Permanently delete this category, its metadata, tasks, agents, and chat history.',
 		keywords: ['delete', 'remove', 'destroy', 'folder'],
 	},
 ];

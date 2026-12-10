@@ -15,6 +15,7 @@ import UiCard from '@/components/ui/UiCard.vue';
 import UiPageHeader from '@/components/ui/UiPageHeader.vue';
 import UiTabs, { type UiTabItem } from '@/components/ui/UiTabs.vue';
 import type { PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
+import { isTauriRuntime } from '@/services/platform.js';
 import { splitTaskDocument } from '@/utils/taskDocument.js';
 import { useFocusState } from '@/state/focusState.js';
 import { useNavigationState } from '@/state/navigationState.js';
@@ -69,6 +70,7 @@ const {
 	clearChatHistory,
 } = useTaskChatState();
 
+const isTauri = isTauriRuntime();
 const activeTab = ref<TaskSectionTab>('document');
 const confirmClearChatOpen = ref(false);
 const confirmDeleteOpen = ref(false);
@@ -240,7 +242,7 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 
 			<section v-if="activeTab === 'document'" class="task-section-panel" aria-label="Task document">
 				<UiCard padding="md">
-					<div v-if="parsedDocument.metadataJson" class="doc-meta-toggle-row">
+					<div v-if="isTauri && parsedDocument.metadataJson" class="doc-meta-toggle-row">
 						<UiButton
 							variant="ghost"
 							size="xs"
@@ -249,7 +251,7 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 							@click="showRawMetadata = !showRawMetadata"
 						/>
 					</div>
-					<pre v-if="showRawMetadata && parsedDocument.metadataJson" class="raw-metadata-block"><code>{{ parsedDocument.metadataJson }}</code></pre>
+					<pre v-if="isTauri && showRawMetadata && parsedDocument.metadataJson" class="raw-metadata-block"><code>{{ parsedDocument.metadataJson }}</code></pre>
 					<p v-if="!parsedDocument.body.trim()" class="empty-note">This task document is empty.</p>
 					<MarkdownViewer v-else :content="parsedDocument.body" />
 				</UiCard>

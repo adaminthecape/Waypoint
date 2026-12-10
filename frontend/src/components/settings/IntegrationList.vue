@@ -87,33 +87,39 @@ function handleRemove(id: string): void {
 							<span v-if="id === selectedIntegrationId" class="active-badge">Active</span>
 						</div>
 						<dl class="integration-meta">
-							<div>
-								<dt>Base URL:</dt>
-								<dd class="mono-value">{{ integration.base_url || '(empty)' }}</dd>
+							<div v-if="integration.backend === 'in-browser'">
+								<dt>Backend:</dt>
+								<dd>In-browser (WebGPU)</dd>
 							</div>
-							<div>
-								<dt>API Key Ref:</dt>
-								<dd>
-									<code>{{ integration.api_key_ref }}</code>
-									<span
-										v-if="configuredSecrets"
-										class="secret-status"
-										:class="{ configured: configuredSecrets[integration.api_key_ref] }"
-									>
-										{{ configuredSecrets[integration.api_key_ref] ? 'Key saved' : 'Not set' }}
-									</span>
-								</dd>
-							</div>
+							<template v-else>
+								<div>
+									<dt>Base URL:</dt>
+									<dd class="mono-value">{{ integration.base_url || 'Default' }}</dd>
+								</div>
+								<div>
+									<dt>API Key:</dt>
+									<dd>
+										<code>{{ integration.api_key_ref }}</code>
+										<span
+											v-if="configuredSecrets"
+											class="secret-status"
+											:class="{ configured: configuredSecrets[integration.api_key_ref] }"
+										>
+											{{ configuredSecrets[integration.api_key_ref] ? 'Saved' : 'Not set' }}
+										</span>
+									</dd>
+								</div>
+							</template>
 							<div
 								v-if="
 									integration.runner?.max_iterations !== undefined ||
 									integration.runner?.timeout_ms !== undefined
 								"
 							>
-								<dt>Runner:</dt>
+								<dt>Limits:</dt>
 								<dd class="mono-value">
 									<span v-if="integration.runner?.max_iterations !== undefined">
-										max_iterations={{ integration.runner.max_iterations }}
+										Max steps: {{ integration.runner.max_iterations }}
 									</span>
 									<span
 										v-if="
@@ -121,10 +127,10 @@ function handleRemove(id: string): void {
 											integration.runner?.timeout_ms !== undefined
 										"
 									>
-										,
+										·
 									</span>
 									<span v-if="integration.runner?.timeout_ms !== undefined">
-										timeout_ms={{ integration.runner.timeout_ms }}
+										Timeout: {{ integration.runner.timeout_ms }} ms
 									</span>
 								</dd>
 							</div>

@@ -227,7 +227,7 @@ async function handleOpenSavedTask(): Promise<void> {
 					:aria-label="state.ttsEnabled ? 'Mute spoken replies' : 'Enable spoken replies'"
 					@click="setTtsEnabled(!state.ttsEnabled)"
 				>
-					{{ state.ttsEnabled ? 'TTS' : 'Muted' }}
+					{{ state.ttsEnabled ? 'Voice On' : 'Muted' }}
 				</UiButton>
 				<UiButton
 					variant="ghost"

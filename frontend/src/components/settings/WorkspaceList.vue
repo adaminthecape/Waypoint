@@ -75,7 +75,8 @@ function statusLabel(state?: CloudConnectionState): string {
 						<p v-if="isCloudWorkspace(ws)" class="workspace-path">
 							{{ ws.cloudUrl }} ({{ ws.remoteWorkspaceId }})
 						</p>
-						<p v-else class="workspace-path">{{ ws.path }}</p>
+						<p v-else-if="supportsLocalFolder" class="workspace-path">{{ ws.path }}</p>
+						<p v-else class="workspace-path">Stored in browser</p>
 
 						<p
 							v-if="isCloudWorkspace(ws) && cloudStates?.[String(id)]?.errorMessage"

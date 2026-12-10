@@ -2,6 +2,9 @@
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiHeading from '@/components/ui/UiHeading.vue';
+import { canOpenLocalFolder } from '@/services/platform.js';
+
+const supportsLocalFolder = canOpenLocalFolder();
 
 const props = defineProps<{
 	enabled: boolean;
@@ -28,7 +31,11 @@ function handleToggleFireWhenClosed(event: Event): void {
 	<UiCard padding="lg" class="notifications-section">
 		<UiHeading
 			:level="2"
-			subtitle="Configure global reminder notifications and background behaviour when closing the app window."
+			:subtitle="
+				supportsLocalFolder
+					? 'Configure global reminder notifications and background behaviour when closing the app window.'
+					: 'Configure global reminder notifications across all workspaces.'
+			"
 		>
 			Notifications
 		</UiHeading>
@@ -51,7 +58,7 @@ function handleToggleFireWhenClosed(event: Event): void {
 				/>
 			</label>
 
-			<label class="toggle-row">
+			<label v-if="supportsLocalFolder" class="toggle-row">
 				<div class="toggle-copy">
 					<span class="toggle-title">Fire reminders when app is closed</span>
 					<span class="toggle-description">

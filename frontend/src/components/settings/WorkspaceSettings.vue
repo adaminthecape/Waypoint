@@ -188,7 +188,7 @@ function catId(category: DeepReadonly<CategoryMetadata>): string {
 						/>
 					</template>
 					<UiInput
-						v-else
+						v-else-if="showOpenFolder"
 						v-model="path"
 						class="full-width"
 						label="Folder Path"

@@ -4,12 +4,12 @@ import type { ThemeColorKey } from '@core/config/theme.js';
 import { isCloudWorkspace } from '@core/config/app-config.js';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
-import { canOpenLocalFolder } from '@/services/platform.js';
+import { canOpenLocalFolder, isTauriRuntime } from '@/services/platform.js';
 import UiCategorizedNav from '@/components/ui/UiCategorizedNav.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import {
-	APP_SETTINGS_CATEGORIES,
-	APP_SETTINGS_SEARCH_ITEMS,
+	getAppSettingsCategories,
+	getAppSettingsSearchItems,
 	type AppSettingsCategoryId,
 } from '@/components/settings/appSettingsRegistry.js';
 import type { CloudTestStatus } from '@/components/settings/AddWorkspaceForm.vue';
@@ -130,8 +130,16 @@ async function handleTestCloud(payload: { cloudUrl: string; serverKey: string })
 	}
 }
 
-const workspacePendingRemoval = ref<string | null>(null);
+const isTauri = isTauriRuntime();
 const supportsLocalFolder = canOpenLocalFolder();
+const settingsCategories = computed(() =>
+	getAppSettingsCategories({ isTauri, canOpenFolder: supportsLocalFolder }),
+);
+const settingsSearchItems = computed(() =>
+	getAppSettingsSearchItems({ isTauri, canOpenFolder: supportsLocalFolder }),
+);
+
+const workspacePendingRemoval = ref<string | null>(null);
 
 const workspaceRemovalMeta = computed(() => {
 	const id = workspacePendingRemoval.value;
@@ -235,8 +243,8 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 
 		<UiCategorizedNav
 			:model-value="activeCategory"
-			:categories="APP_SETTINGS_CATEGORIES"
-			:search-items="APP_SETTINGS_SEARCH_ITEMS"
+			:categories="settingsCategories"
+			:search-items="settingsSearchItems"
 			search-placeholder="Search settings..."
 			empty-search-text="No matching settings options found."
 			nav-label="App settings categories"
@@ -327,7 +335,7 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 			/>
 
 			<SettingsFileSection
-				v-else-if="activeCategory === 'config'"
+				v-else-if="isTauri && activeCategory === 'config'"
 				:settings="state.settings"
 			/>
 		</UiCategorizedNav>

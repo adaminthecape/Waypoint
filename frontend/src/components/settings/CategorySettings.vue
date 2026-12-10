@@ -338,7 +338,7 @@ function handleConfirmClearReminders(): void {
 		<ConfirmDialog
 			:open="confirmRemoveOpen"
 			title="Remove Category"
-			:message="`Are you sure you want to remove '${metadata?.title ?? categoryId}'? This will permanently delete the category folder and all tasks inside it.`"
+			:message="`Are you sure you want to remove '${metadata?.title ?? categoryId}'? This will permanently delete the category and all tasks inside it.`"
 			confirm-label="Remove Category"
 			cancel-label="Cancel"
 			destructive

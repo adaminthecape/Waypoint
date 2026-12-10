@@ -37,11 +37,6 @@ defineProps<{
 					<dd><code>{{ settings.stt_model ?? 'auto' }}</code></dd>
 				</div>
 			</dl>
-
-			<details class="raw-json">
-				<summary>View raw settings JSON</summary>
-				<pre>{{ JSON.stringify(settings, null, 2) }}</pre>
-			</details>
 		</div>
 	</section>
 </template>

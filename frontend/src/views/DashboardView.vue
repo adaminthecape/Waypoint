@@ -238,7 +238,9 @@ watch(
 		<template v-else>
 			<section class="dashboard-section" aria-labelledby="categories-heading">
 				<!-- <h2 id="categories-heading" class="section-heading">Categories</h2> -->
-				<p v-if="categories.length === 0" class="status-note">No categories found.</p>
+				<p v-if="categories.length === 0" class="status-note">
+					No categories yet. Add a category to start organizing tasks.
+				</p>
 				<ul v-else class="categories-list">
 					<li v-for="category in categories" :key="category.id">
 						<UiButton
@@ -257,7 +259,9 @@ watch(
 			<section class="dashboard-section" aria-labelledby="tasks-heading">
 				<!-- <h2 id="tasks-heading" class="section-heading">Tasks</h2> -->
 				<p v-if="loading && state.tasks.length === 0" class="status-note">Loading tasks...</p>
-				<p v-else-if="state.tasks.length === 0" class="status-note">No tasks found.</p>
+				<p v-else-if="state.tasks.length === 0" class="status-note">
+					No tasks yet. Click "Add Task" to create one.
+				</p>
 				<WorkspaceTaskTable
 					v-else
 					:tasks="state.tasks"

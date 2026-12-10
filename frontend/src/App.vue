@@ -414,7 +414,7 @@ watch(
 							activeView !== 'workspace-settings'
 						"
 						variant="warning"
-						:message="`Cloud workspace &quot;${appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
+						:message="`Cloud workspace &quot;${appState.activeWorkspace?.name ?? appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
 					>
 						<UiButton
 							size="xs"

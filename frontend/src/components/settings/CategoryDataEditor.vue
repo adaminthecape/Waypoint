@@ -50,7 +50,7 @@ function handleConfirmClear(): void {
 	<div class="data-editor">
 		<div class="data-header">
 			<p class="help-text">
-				Key-value store (<code>data.json</code>) shared across tasks and agents in this category.
+				Key-value store shared across tasks and agents in this category.
 			</p>
 			<UiButton
 				variant="danger"
@@ -118,7 +118,7 @@ function handleConfirmClear(): void {
 		<ConfirmDialog
 			:open="confirmClearOpen"
 			title="Clear Category Data"
-			message="Are you sure you want to clear all key-value entries in data.json for this category?"
+			message="Are you sure you want to clear all key-value entries for this category?"
 			confirm-label="Clear Data"
 			cancel-label="Cancel"
 			destructive

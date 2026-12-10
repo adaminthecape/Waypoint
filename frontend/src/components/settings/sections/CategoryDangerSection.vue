@@ -29,8 +29,7 @@ const emit = defineEmits<{
 				<h3 class="danger-subtitle">Clear All Reminders</h3>
 				<p class="danger-desc">
 					Remove all {{ reminderCount }}
-					{{ reminderCount === 1 ? 'reminder' : 'reminders' }} stored in
-					<code>reminders.json</code> for this category.
+					{{ reminderCount === 1 ? 'reminder' : 'reminders' }} for this category.
 				</p>
 			</div>
 			<UiButton
@@ -50,7 +49,7 @@ const emit = defineEmits<{
 				<h3 class="danger-subtitle">Remove Category</h3>
 				<p class="danger-desc">
 					Removing this category permanently deletes its metadata, tasks, agents, and chat
-					history from the workspace folder.
+					history.
 				</p>
 			</div>
 			<UiButton

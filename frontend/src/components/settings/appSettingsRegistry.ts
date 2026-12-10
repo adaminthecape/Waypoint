@@ -153,8 +153,51 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 	{
 		id: 'settings-summary',
 		categoryId: 'config',
-		label: 'App Settings File & Raw JSON',
-		description: 'View current data/settings.json values and raw JSON.',
-		keywords: ['json', 'file', 'summary', 'inspect'],
+		label: 'App Settings File',
+		description: 'View current settings summary.',
+		keywords: ['settings', 'file', 'summary', 'inspect'],
 	},
 ];
+
+export interface AppSettingsPlatformOptions {
+	isTauri: boolean;
+	canOpenFolder: boolean;
+}
+
+/** Returns App Settings categories filtered and tailored for the active runtime. */
+export function getAppSettingsCategories(
+	options: AppSettingsPlatformOptions,
+): readonly CategorizedNavItem[] {
+	return APP_SETTINGS_CATEGORIES.filter((cat) => options.isTauri || cat.id !== 'config').map(
+		(cat) => {
+			if (cat.id === 'workspaces' && !options.canOpenFolder) {
+				return {
+					...cat,
+					description: 'Manage browser and cloud workspaces and active workspace selection.',
+				};
+			}
+			if (cat.id === 'notifications' && !options.canOpenFolder) {
+				return {
+					...cat,
+					description: 'Control global reminder notifications across all workspaces.',
+				};
+			}
+			return cat;
+		},
+	);
+}
+
+/** Returns App Settings search items filtered for the active runtime. */
+export function getAppSettingsSearchItems(
+	options: AppSettingsPlatformOptions,
+): readonly CategorizedSearchItem[] {
+	return APP_SETTINGS_SEARCH_ITEMS.filter((item) => {
+		if (!options.isTauri && item.categoryId === 'config') {
+			return false;
+		}
+		if (!options.canOpenFolder && item.id === 'notifications-fire-when-closed') {
+			return false;
+		}
+		return true;
+	});
+}

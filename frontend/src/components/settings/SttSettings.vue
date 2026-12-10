@@ -2,6 +2,7 @@
 import type { SttModelInfo } from '@core/ports.js';
 import type { SttPhase } from '@/state/sttState.js';
 import { isAndroidPlatform } from '@/services/nativeStt.js';
+import { canOpenLocalFolder, isTauriRuntime } from '@/services/platform.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 
@@ -20,6 +21,9 @@ const props = withDefaults(
 		isAndroid: () => isAndroidPlatform(),
 	},
 );
+
+const isTauri = isTauriRuntime();
+const supportsLocalFolder = canOpenLocalFolder();
 
 const emit = defineEmits<{
 	'toggle-speech': [enabled: boolean];
@@ -58,12 +62,16 @@ function handleModelChange(event: Event): void {
 				<p v-if="props.isAndroid" class="subtitle">
 					Uses Android's built-in SpeechRecognizer for voice dictation. Enable speech features and test microphone input.
 				</p>
+				<p v-else-if="isTauri" class="subtitle">
+					Select a Whisper model from <code>models/whisper/</code> in your app data folder and test microphone input.
+				</p>
 				<p v-else class="subtitle">
-					Select a GGML Whisper model from <code>models/whisper/</code> in your app data folder and test microphone input.
+					Enable in-browser Whisper voice dictation, choose a model, and test microphone input.
 				</p>
 			</div>
 			<div v-if="!props.isAndroid" class="stt-actions">
 				<UiButton
+					v-if="supportsLocalFolder"
 					variant="secondary"
 					size="sm"
 					label="Open Folder"
@@ -101,7 +109,7 @@ function handleModelChange(event: Event): void {
 				@change="handleModelChange"
 			>
 				<option v-if="props.models.length === 0" value="">
-					No .bin models found
+					No models available
 				</option>
 				<option v-else-if="!props.selectedModel" value="">
 					Auto (default)
