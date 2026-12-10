@@ -6,6 +6,7 @@ import { getPipelineService } from '@/services/tauriApp.js';
 import { openCategoryFolder as openFolderInPlatformExplorer } from '@/services/platform.js';
 import { createAsyncRunner } from '@/state/asyncState.js';
 import { refreshCategories } from '@/state/categoryState.js';
+import { loadDashboard } from '@/state/dashboardState.js';
 import { loadWorkspaceCategories } from '@/state/sidebarState.js';
 import { useSettingsState } from '@/state/settingsState.js';
 
@@ -250,7 +251,7 @@ export async function deleteCategory(wid: string, cid: string): Promise<boolean>
 			return true;
 		});
 		if (ok) {
-			await Promise.all([refreshCategories(), loadWorkspaceCategories(wid)]);
+			await Promise.all([refreshCategories(), loadWorkspaceCategories(wid), loadDashboard()]);
 		}
 		return ok ?? false;
 	} finally {

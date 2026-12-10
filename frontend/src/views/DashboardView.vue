@@ -194,9 +194,7 @@ async function handleCreateSampleWorkspace(): Promise<void> {
 }
 
 onMounted(() => {
-	if (!appState.initialized || state.loadedWorkspaceId !== appState.activeWorkspaceId) {
-		void loadDashboard();
-	}
+	void loadDashboard();
 });
 
 watch(
