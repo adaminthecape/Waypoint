@@ -204,8 +204,8 @@ function handleConfirmClear(): void {
 	min-width: 140px;
 	padding: 0.42rem 0.65rem;
 	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
+	border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
+	background: color-mix(in srgb, var(--code-bg) 92%, white 8%);
 	color: var(--text-h);
 	font: inherit;
 	font-size: 0.86rem;
@@ -217,8 +217,8 @@ button {
 	gap: 0.35rem;
 	padding: 0.38rem 0.72rem;
 	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
+	border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
+	background: color-mix(in srgb, var(--code-bg) 92%, white 8%);
 	color: var(--text-h);
 	font: inherit;
 	font-size: 0.84rem;

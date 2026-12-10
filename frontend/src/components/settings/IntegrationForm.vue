@@ -375,8 +375,8 @@ function handleSubmit(): void {
 	box-sizing: border-box;
 	padding: 0.45rem 0.65rem;
 	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
+	border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
+	background: color-mix(in srgb, var(--code-bg) 92%, white 8%);
 	color: var(--text-h);
 	font: inherit;
 	font-size: 0.9rem;
@@ -418,8 +418,8 @@ function handleSubmit(): void {
 button {
 	padding: 0.45rem 0.85rem;
 	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
+	border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
+	background: color-mix(in srgb, var(--code-bg) 92%, white 8%);
 	color: var(--text-h);
 	font: inherit;
 	font-size: 0.88rem;

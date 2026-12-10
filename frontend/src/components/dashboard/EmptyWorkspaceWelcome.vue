@@ -148,7 +148,7 @@ function handleCreate(): void {
 	flex-direction: column;
 	gap: var(--space-xs);
 	margin: 0;
-	padding: var(--space-sm) var(--space-md);
+	padding: var(--space-md) var(--space-md);
 	border-radius: var(--radius-md);
 	border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
 	background: color-mix(in srgb, var(--accent) 8%, var(--code-bg));

@@ -168,7 +168,7 @@ function handleSubmit(): void {
 							v-model="serverKey"
 							type="password"
 							label="Server Key"
-							placeholder="Shared LAN server key"
+							placeholder="Server password"
 							required
 							:disabled="loading"
 						/>

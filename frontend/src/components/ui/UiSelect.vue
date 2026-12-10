@@ -56,19 +56,20 @@ function onChange(event: Event): void {
 	width: 100%;
 	box-sizing: border-box;
 	padding: var(--space-sm) var(--space-md);
-	border: 1px solid var(--border);
+	border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
 	border-radius: var(--radius-md);
-	background: var(--bg);
+	background: color-mix(in srgb, var(--code-bg) 92%, white 8%);
 	color: var(--text-h);
 	font-family: var(--sans);
 	font-size: 0.9rem;
 	cursor: pointer;
-	transition: border-color 0.15s ease;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .ui-select:focus-visible {
 	outline: none;
 	border-color: var(--accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .ui-select:disabled {
