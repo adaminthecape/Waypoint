@@ -11,6 +11,7 @@ import UiHeading from '@/components/ui/UiHeading.vue';
 import UiInput from '@/components/ui/UiInput.vue';
 import UiSelect from '@/components/ui/UiSelect.vue';
 import { formatTimerDisplay, useFocusState } from '@/state/focusState.js';
+import { useAppState } from '@/state/appState.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 
@@ -34,8 +35,25 @@ const {
 	exitFocusSession,
 } = useFocusState();
 
+const { state: appState } = useAppState();
 const { categories, loadDashboard } = useDashboardState();
 const { openTaskOverview } = useNavigationState();
+
+const activeContext = computed(() => {
+	if (state.attachedTask) {
+		return {
+			icon: 'bullseye' as const,
+			label: state.attachedTask.title || state.attachedTask.taskId,
+			isTask: true,
+		};
+	}
+	const wsName = appState.activeWorkspace?.name ?? appState.activeWorkspaceId;
+	return {
+		icon: 'workspace' as const,
+		label: wsName ? `${wsName} (General)` : 'Global Workspace',
+		isTask: false,
+	};
+});
 
 const typedNote = ref('');
 const customTitle = ref('');
@@ -246,6 +264,12 @@ async function handleOpenSavedTask(): Promise<void> {
 
 		<!-- Active / Summarizing Phase -->
 		<div v-if="state.status === 'active' || state.status === 'summarizing'" class="focus-main">
+			<div class="focus-context-bar" aria-label="Active focus context">
+				<AppIcon :name="activeContext.icon" class="focus-context-icon" />
+				<span class="focus-context-prefix">Context:</span>
+				<span class="focus-context-value">{{ activeContext.label }}</span>
+			</div>
+
 			<button
 				type="button"
 				class="focus-tap-surface"
@@ -339,6 +363,7 @@ async function handleOpenSavedTask(): Promise<void> {
 				<ul v-else-if="showLog" ref="logListRef" class="focus-log-list">
 					<li v-for="item in state.utterances" :key="item.id" class="focus-log-item">
 						<div class="focus-log-utterance">
+							<AppIcon name="mic" class="focus-log-user-icon" aria-hidden="true" />
 							<span class="focus-log-time">{{ formatLogTime(item.timestamp) }}</span>
 							<UiBadge v-if="item.addressed" variant="accent">Asked</UiBadge>
 							<span class="focus-log-text">{{ item.text }}</span>
@@ -353,7 +378,8 @@ async function handleOpenSavedTask(): Promise<void> {
 							</UiBadge>
 						</div>
 						<p v-if="item.reply" class="focus-log-reply">
-							<strong>Waypoint:</strong> {{ item.reply }}
+							<AppIcon name="assistant" class="focus-log-ai-icon" aria-hidden="true" />
+							<span><strong>Waypoint:</strong> {{ item.reply }}</span>
 						</p>
 					</li>
 				</ul>
@@ -493,36 +519,97 @@ async function handleOpenSavedTask(): Promise<void> {
 	min-height: 0;
 }
 
+.focus-context-bar {
+	display: inline-flex;
+	align-items: center;
+	align-self: center;
+	gap: var(--space-xs);
+	max-width: 100%;
+	padding: 0.25rem var(--space-sm);
+	border-radius: var(--radius-pill);
+	background: color-mix(in srgb, var(--code-bg) 90%, transparent);
+	border: 1px solid color-mix(in srgb, var(--border) 60%, transparent);
+	font-size: 0.8rem;
+	line-height: 1.3;
+	color: var(--text);
+	flex-shrink: 0;
+}
+
+.focus-context-icon {
+	color: var(--accent);
+	flex-shrink: 0;
+}
+
+.focus-context-prefix {
+	opacity: 0.8;
+	flex-shrink: 0;
+}
+
+.focus-context-value {
+	color: var(--text-h);
+	font-weight: 500;
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
+}
+
 .focus-tap-surface {
 	display: flex;
 	flex-direction: column;
 	align-items: center;
 	justify-content: center;
-	gap: var(--space-xs);
-	min-height: 132px;
-	width: 100%;
-	padding: var(--space-md) var(--space-lg);
-	background: var(--code-bg);
-	border: 1.5px solid var(--border);
+	gap: var(--space-sm);
+	min-height: 176px;
+	width: 60%;
+	min-width: 320px;
+	padding: var(--space-xl) var(--space-lg);
+	margin: 0 auto;
+	margin-bottom: var(--space-xs);
+	background:
+		radial-gradient(
+			circle at 50% 38%,
+			color-mix(in srgb, var(--accent) 10%, transparent),
+			transparent 70%
+		),
+		color-mix(in srgb, var(--code-bg) 94%, transparent);
+	border: none;
 	border-radius: var(--radius-lg);
+	box-shadow: var(--card-shadow);
 	color: var(--text-h);
 	cursor: pointer;
 	flex-shrink: 0;
-	transition: border-color 0.2s ease, background-color 0.2s ease;
+	transition: background-color 0.25s ease, box-shadow 0.25s ease, transform 0.2s ease;
 }
 
 .focus-tap-surface:hover:not(:disabled) {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
+	background:
+		radial-gradient(
+			circle at 50% 38%,
+			color-mix(in srgb, var(--accent) 16%, transparent),
+			transparent 70%
+		),
+		color-mix(in srgb, var(--accent-bg) 55%, var(--code-bg));
+}
+
+.focus-tap-surface.is-listening-quiet {
+	animation: surface-breathe 3.2s ease-in-out infinite;
 }
 
 .focus-tap-surface.is-recording {
-	border-color: var(--accent);
-	background: var(--accent-bg);
+	background:
+		radial-gradient(
+			circle at 50% 38%,
+			color-mix(in srgb, var(--accent) 22%, transparent),
+			transparent 72%
+		),
+		color-mix(in srgb, var(--accent-bg) 70%, var(--code-bg));
+	animation: surface-pulse 1.6s ease-out infinite;
 }
 
 .focus-tap-surface.is-speaking-tts {
-	border-color: var(--accent-border);
+	box-shadow:
+		var(--card-shadow),
+		0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent);
 }
 
 .focus-orb {
@@ -562,6 +649,47 @@ async function handleOpenSavedTask(): Promise<void> {
 	opacity: 0.72;
 	box-shadow: none;
 	animation: none;
+}
+
+@keyframes surface-breathe {
+	0%,
+	100% {
+		box-shadow:
+			var(--card-shadow),
+			0 0 0 0 color-mix(in srgb, var(--accent) 0%, transparent);
+	}
+	50% {
+		box-shadow:
+			var(--card-shadow),
+			0 0 28px 2px color-mix(in srgb, var(--accent) 22%, transparent);
+	}
+}
+
+@keyframes surface-pulse {
+	0% {
+		box-shadow:
+			var(--card-shadow),
+			0 0 0 0 color-mix(in srgb, var(--accent) 34%, transparent);
+	}
+	70% {
+		box-shadow:
+			var(--card-shadow),
+			0 0 28px 14px transparent;
+	}
+	100% {
+		box-shadow:
+			var(--card-shadow),
+			0 0 0 0 transparent;
+	}
+}
+
+@media (prefers-reduced-motion: reduce) {
+	.focus-tap-surface.is-listening-quiet,
+	.focus-tap-surface.is-recording,
+	.focus-tap-surface.is-listening-quiet .focus-orb,
+	.focus-tap-surface.is-recording .focus-orb {
+		animation: none;
+	}
 }
 
 @keyframes orb-breathe {
@@ -677,6 +805,13 @@ async function handleOpenSavedTask(): Promise<void> {
 	flex-wrap: wrap;
 }
 
+.focus-log-user-icon {
+	font-size: 0.78rem;
+	color: var(--text);
+	opacity: 0.65;
+	flex-shrink: 0;
+}
+
 .focus-log-time {
 	font-family: var(--mono);
 	font-variant-numeric: tabular-nums;
@@ -687,7 +822,7 @@ async function handleOpenSavedTask(): Promise<void> {
 }
 
 .focus-log-text {
-	color: var(--text-h);
+	color: var(--text);
 	font-size: 0.9rem;
 	line-height: 1.4;
 }
@@ -696,15 +831,27 @@ async function handleOpenSavedTask(): Promise<void> {
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-xs);
+	margin-left: var(--space-md);
 }
 
 .focus-log-reply {
-	margin: 0;
-	padding-left: var(--space-sm);
-	border-left: 2px solid var(--accent-border);
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-xs);
+	margin: 0 0 0 var(--space-md);
+	padding: var(--space-xs) var(--space-sm);
+	border-left: 2px solid var(--accent);
+	border-radius: 0 var(--radius-sm) var(--radius-sm) 0;
+	background: color-mix(in srgb, var(--accent) 7%, transparent);
 	font-size: 0.88rem;
 	line-height: 1.45;
-	color: var(--text);
+	color: var(--text-h);
+}
+
+.focus-log-ai-icon {
+	color: var(--accent);
+	margin-top: 0.2rem;
+	flex-shrink: 0;
 }
 
 .focus-summary-wrap {
