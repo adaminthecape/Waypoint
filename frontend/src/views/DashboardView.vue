@@ -7,18 +7,29 @@ import UiButton from '@/components/ui/UiButton.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
 import AddCategoryDialog from '@/components/dashboard/AddCategoryDialog.vue';
+import EmptyWorkspaceWelcome from '@/components/dashboard/EmptyWorkspaceWelcome.vue';
 import TaskDetailModal from '@/components/dashboard/TaskDetailModal.vue';
 import WorkspaceTaskTable from '@/components/dashboard/WorkspaceTaskTable.vue';
+import { canOpenLocalFolder, hasWebGpuSupport } from '@/services/platform.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useAppState } from '@/state/appState.js';
 import { useFocusState } from '@/state/focusState.js';
 import { useNavigationState } from '@/state/navigationState.js';
+import { useWorkspaceState } from '@/state/workspaceState.js';
 
 const emit = defineEmits<{
 	openSettings: [];
 }>();
 
 const { state: appState } = useAppState();
+const {
+	loading: workspaceActionLoading,
+	error: workspaceActionError,
+	createBrowserWorkspace,
+	createSampleWorkspace,
+} = useWorkspaceState();
+const supportsLocalFolder = canOpenLocalFolder();
+const webGpuSupported = hasWebGpuSupport();
 const {
 	openCategoryOverview,
 	openTaskOverview,
@@ -168,6 +179,20 @@ function handleOpenTaskOverview(task: InstanceSummary): void {
 	}
 }
 
+async function handleCreateBrowserWorkspace(name: string): Promise<void> {
+	const ok = await createBrowserWorkspace(name);
+	if (ok && appState.activeWorkspaceId) {
+		await loadDashboard();
+	}
+}
+
+async function handleCreateSampleWorkspace(): Promise<void> {
+	const ok = await createSampleWorkspace();
+	if (ok && appState.activeWorkspaceId) {
+		await loadDashboard();
+	}
+}
+
 onMounted(() => {
 	if (!appState.initialized || state.loadedWorkspaceId !== appState.activeWorkspaceId) {
 		void loadDashboard();
@@ -197,14 +222,16 @@ watch(
 
 		<ErrorBanner :message="error" />
 
-		<div v-if="!appState.activeWorkspaceId && !loading" class="empty-workspace">
-			<p class="status-note">No workspace selected.</p>
-			<UiButton
-				variant="secondary"
-				label="Open App Settings"
-				@click="emit('openSettings')"
-			/>
-		</div>
+		<EmptyWorkspaceWelcome
+			v-if="!appState.activeWorkspaceId && !loading"
+			:loading="workspaceActionLoading"
+			:error="workspaceActionError"
+			:supports-local-folder="supportsLocalFolder"
+			:web-gpu-supported="webGpuSupported"
+			@create-workspace="handleCreateBrowserWorkspace"
+			@create-sample-workspace="handleCreateSampleWorkspace"
+			@open-settings="emit('openSettings')"
+		/>
 
 		<p v-else-if="!appState.activeWorkspaceId && loading" class="status-note">
 			Loading workspace...

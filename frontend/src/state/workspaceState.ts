@@ -302,6 +302,90 @@ export async function openWorkspaceFolder(wid: string): Promise<boolean> {
 	return ok ?? false;
 }
 
+/**
+ * Converts a display name into a unique, URL/path-safe workspace ID.
+ */
+export function slugifyWorkspaceId(name: string, existingIds: Iterable<string> = []): string {
+	const taken = new Set(existingIds);
+	const base =
+		name
+			.trim()
+			.toLowerCase()
+			.replace(/[^a-z0-9]+/g, '-')
+			.replace(/^-+|-+$/g, '') || 'workspace';
+	if (!taken.has(base)) {
+		return base;
+	}
+	let suffix = 2;
+	while (taken.has(`${base}-${suffix}`)) {
+		suffix += 1;
+	}
+	return `${base}-${suffix}`;
+}
+
+/**
+ * Creates a browser-backed workspace from just a display name (deriving ID and virtual path).
+ */
+export async function createBrowserWorkspace(name: string, description?: string): Promise<boolean> {
+	const trimmedName = name.trim();
+	if (!trimmedName) {
+		runner.setError('Workspace name is required.');
+		return false;
+	}
+	const { settings } = useSettingsState();
+	const existingIds = Object.keys(settings.value?.workspaces ?? {});
+	const id = slugifyWorkspaceId(trimmedName, existingIds);
+	return addWorkspace({
+		type: 'local',
+		id,
+		name: trimmedName,
+		path: `/${id}`,
+		description,
+		select: true,
+	});
+}
+
+/**
+ * Creates a pre-populated sample workspace so first-time users can explore categories and tasks immediately.
+ */
+export async function createSampleWorkspace(): Promise<boolean> {
+	const { settings } = useSettingsState();
+	const existingIds = Object.keys(settings.value?.workspaces ?? {});
+	const id = slugifyWorkspaceId('Getting Started', existingIds);
+
+	const created = await addWorkspace({
+		type: 'local',
+		id,
+		name: 'Getting Started',
+		path: `/${id}`,
+		description: 'Sample workspace to explore Waypoint',
+		select: true,
+	});
+	if (!created) {
+		return false;
+	}
+
+	const seeded = await runner.run(async () => {
+		const service = await getPipelineService();
+		await service.createCategory('inbox', 'Inbox', '', { workspaceId: id });
+		await service.createCategory('projects', 'Projects', '', { workspaceId: id });
+		await service.createNote({
+			category: 'inbox',
+			text: 'Try chatting with the in-browser AI assistant on this task, or test voice input with the microphone button.',
+		});
+		await service.createNote({
+			category: 'inbox',
+			text: 'Click "Add Task" or "Add Category" on the dashboard to organize your own work.',
+		});
+		await service.createNote({
+			category: 'projects',
+			text: 'Explore App Settings anytime to switch themes, pick a different WebGPU/Whisper model, or connect a LAN cloud server.',
+		});
+		return true;
+	});
+	return seeded ?? false;
+}
+
 /** Exposes reactive workspace selection state and management actions. */
 export function useWorkspaceState() {
 	const { settings } = useSettingsState();
@@ -321,6 +405,8 @@ export function useWorkspaceState() {
 		initializeWorkspaceSelection,
 		selectWorkspace,
 		addWorkspace,
+		createBrowserWorkspace,
+		createSampleWorkspace,
 		updateWorkspace,
 		removeWorkspace,
 		openWorkspaceFolder,

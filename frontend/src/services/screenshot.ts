@@ -23,6 +23,12 @@ export type SaveScreenshotResult =
 	| { status: 'saved'; mode: 'download'; filename: string }
 	| { status: 'cancelled' };
 
+/** Returns true when the demo screenshot dock is explicitly enabled via `.env`. */
+export function isDemoScreenshotEnabled(): boolean {
+	const raw = import.meta.env.VITE_DEMO_SCREENSHOT;
+	return raw === 'true' || raw === '1';
+}
+
 function sanitizeSegment(value: string): string {
 	return value
 		.trim()

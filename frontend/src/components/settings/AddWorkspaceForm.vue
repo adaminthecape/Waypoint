@@ -1,6 +1,8 @@
 <script setup lang="ts">
 import { ref, watch } from 'vue';
-import type { NewWorkspaceInput } from '@/state/workspaceState.js';
+import { canOpenLocalFolder } from '@/services/platform.js';
+import { useSettingsState } from '@/state/settingsState.js';
+import { slugifyWorkspaceId, type NewWorkspaceInput } from '@/state/workspaceState.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
@@ -24,6 +26,9 @@ const emit = defineEmits<{
 	submit: [payload: NewWorkspaceInput];
 	test: [payload: { cloudUrl: string; serverKey: string }];
 }>();
+
+const supportsLocalFolder = canOpenLocalFolder();
+const { settings } = useSettingsState();
 
 const mode = ref<'local' | 'cloud'>('local');
 const id = ref('');
@@ -69,11 +74,17 @@ function handleSubmit(): void {
 			select: selectAfterAdd.value,
 		});
 	} else {
+		const useSimpleBrowserMode = !supportsLocalFolder;
+		const existingIds = Object.keys(settings.value?.workspaces ?? {});
+		const resolvedId = useSimpleBrowserMode
+			? slugifyWorkspaceId(name.value, existingIds)
+			: id.value;
+		const resolvedPath = useSimpleBrowserMode ? `/${resolvedId}` : path.value;
 		emit('submit', {
 			type: 'local',
-			id: id.value,
+			id: resolvedId,
 			name: name.value,
-			path: path.value,
+			path: resolvedPath,
 			description: trimmedDescription,
 			select: selectAfterAdd.value,
 		});
@@ -94,7 +105,7 @@ function handleSubmit(): void {
 						:disabled="loading"
 						@click="mode = 'local'"
 					>
-						Local Folder
+						{{ supportsLocalFolder ? 'Local Folder' : 'Browser Storage' }}
 					</UiButton>
 					<UiButton
 						size="sm"
@@ -110,6 +121,7 @@ function handleSubmit(): void {
 
 			<form class="form-grid" @submit.prevent="handleSubmit">
 				<UiInput
+					v-if="supportsLocalFolder || mode === 'cloud'"
 					v-model="id"
 					label="Workspace ID"
 					placeholder="e.g. personal"
@@ -119,14 +131,14 @@ function handleSubmit(): void {
 
 				<UiInput
 					v-model="name"
-					label="Display Name"
+					:label="supportsLocalFolder || mode === 'cloud' ? 'Display Name' : 'Workspace Name'"
 					placeholder="e.g. Personal Notes"
 					required
 					:disabled="loading"
 				/>
 
 				<template v-if="mode === 'local'">
-					<div class="full-width">
+					<div v-if="supportsLocalFolder" class="full-width">
 						<UiInput
 							v-model="path"
 							label="Folder Path"

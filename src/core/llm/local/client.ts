@@ -25,6 +25,7 @@ export interface LocalModelPreset {
  * how to load each one. The first entry is the default.
  */
 export const LOCAL_MODEL_PRESETS: readonly LocalModelPreset[] = [
+	{ id: 'HuggingFaceTB/SmolLM2-135M-Instruct', label: 'SmolLM2 135M Instruct (~0.1 GB)' },
 	{ id: 'onnx-community/Qwen3-0.6B-ONNX', label: 'Qwen3 0.6B (~0.6 GB)' },
 	{ id: 'onnx-community/Qwen2.5-0.5B-Instruct', label: 'Qwen2.5 0.5B Instruct (~0.5 GB)' },
 	{ id: 'onnx-community/Qwen2.5-1.5B-Instruct', label: 'Qwen2.5 1.5B Instruct (~1.2 GB)' },
