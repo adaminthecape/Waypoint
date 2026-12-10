@@ -22,7 +22,7 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 	},
 	{
 		id: 'ai',
-		label: 'AI & Integrations',
+		label: 'AI Integrations',
 		description: 'Configure AI providers, API keys, models, and inspect the AI job queue.',
 		icon: 'plug',
 		keywords: ['ai', 'integration', 'openai', 'model', 'api key', 'queue', 'provider'],
@@ -43,7 +43,7 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 	},
 	{
 		id: 'theme',
-		label: 'Theme & Appearance',
+		label: 'Appearance',
 		description: 'Customize presets, colours, border radius, typography, and spacing.',
 		icon: 'palette',
 		keywords: ['theme', 'color', 'colour', 'dark', 'light', 'font', 'radius', 'padding', 'style'],
