@@ -98,10 +98,10 @@ function stageDotColor(stage: string): string {
 <style scoped>
 .table-wrap {
 	width: 100%;
-	border: 1px solid color-mix(in srgb, var(--border) 85%, rgba(255, 255, 255, 0.14));
-	border-top: 3px solid var(--border);
+	border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+	border-top: 3px solid color-mix(in srgb, var(--border) 70%, transparent);
 	border-radius: var(--radius-md);
-	background: color-mix(in srgb, var(--code-bg) 75%, transparent);
+	background: color-mix(in srgb, var(--code-bg) 94%, transparent);
 	backdrop-filter: blur(12px);
 	-webkit-backdrop-filter: blur(12px);
 	box-shadow: var(--card-shadow);

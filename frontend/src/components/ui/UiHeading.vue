@@ -4,17 +4,19 @@ withDefaults(
 		level?: 1 | 2 | 3 | 4;
 		subtitle?: string;
 		id?: string;
+		align?: 'left' | 'center';
 	}>(),
 	{
 		level: 2,
 		subtitle: undefined,
 		id: undefined,
+		align: 'left',
 	},
 );
 </script>
 
 <template>
-	<div class="ui-heading-wrap">
+	<div class="ui-heading-wrap" :class="`align-${align}`">
 		<component :is="`h${level}`" :id="id" class="ui-heading" :class="`level-${level}`">
 			<slot />
 		</component>
@@ -28,6 +30,11 @@ withDefaults(
 	flex-direction: column;
 	gap: var(--space-xs);
 	text-align: left;
+}
+
+.ui-heading-wrap.align-center {
+	text-align: center;
+	align-items: center;
 }
 
 .ui-heading {

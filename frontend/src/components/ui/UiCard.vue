@@ -23,10 +23,10 @@ withDefaults(
 
 <style scoped>
 .ui-card {
-	border: 1px solid color-mix(in srgb, var(--border) 85%, rgba(255, 255, 255, 0.14));
-	border-top: 3px solid var(--card-accent, var(--border));
+	border: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+	border-top: 3px solid var(--card-accent, color-mix(in srgb, var(--border) 70%, transparent));
 	border-radius: var(--radius-md);
-	background: color-mix(in srgb, var(--code-bg) 75%, transparent);
+	background: color-mix(in srgb, var(--code-bg) 94%, transparent);
 	color: var(--text);
 	text-align: left;
 	backdrop-filter: blur(12px);

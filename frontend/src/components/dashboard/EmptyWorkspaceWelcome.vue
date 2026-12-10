@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import UiBadge from '@/components/ui/UiBadge.vue';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
@@ -38,7 +39,8 @@ function handleCreate(): void {
 				</div>
 				<UiHeading
 					:level="1"
-					subtitle="Organize tasks into categories, run AI agent pipelines, and use voice input — stored locally in your browser."
+					align="center"
+					subtitle="Organize tasks, automate workflows with AI, and capture ideas by voice — saved privately in your browser."
 				>
 					Welcome to Waypoint
 				</UiHeading>
@@ -49,13 +51,18 @@ function handleCreate(): void {
 			<UiBanner
 				v-if="!supportsLocalFolder && !webGpuSupported"
 				variant="warning"
-				message="WebGPU is not available in this browser. In-browser AI models require Chrome or Edge, though you can still manage tasks or connect a LAN cloud server."
+				message="Built-in AI features aren't supported in this browser. Use Chrome or Edge for on-device AI, or continue managing tasks here."
 			/>
 
-			<p v-else-if="!supportsLocalFolder" class="ai-ready-note">
-				<AppIcon name="assistant" />
-				<span>In-browser AI (WebGPU), speech-to-text, and text-to-speech are ready — no API key required.</span>
-			</p>
+			<div v-else-if="!supportsLocalFolder" class="ai-ready-note">
+				<div class="ai-ready-header">
+					<UiBadge variant="accent">Private &amp; Built-in</UiBadge>
+				</div>
+				<p class="ai-ready-copy">
+					<AppIcon name="assistant" class="ai-ready-icon" />
+					<span>Smart AI assistant and voice features run privately right in your browser — no account or setup required.</span>
+				</p>
+			</div>
 
 			<form v-if="!supportsLocalFolder" class="create-form" @submit.prevent="handleCreate">
 				<UiInput
@@ -116,8 +123,10 @@ function handleCreate(): void {
 
 .welcome-header {
 	display: flex;
-	align-items: flex-start;
-	gap: var(--space-md);
+	flex-direction: column;
+	align-items: center;
+	text-align: center;
+	gap: var(--space-sm);
 }
 
 .welcome-icon {
@@ -125,25 +134,45 @@ function handleCreate(): void {
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	width: 2.5rem;
-	height: 2.5rem;
+	width: 2.75rem;
+	height: 2.75rem;
 	border-radius: var(--radius-md);
 	background: var(--accent-bg);
+	border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
 	color: var(--accent);
-	font-size: 1.15rem;
+	font-size: 1.25rem;
 }
 
 .ai-ready-note {
 	display: flex;
-	align-items: center;
+	flex-direction: column;
 	gap: var(--space-xs);
 	margin: 0;
-	padding: var(--space-xs) var(--space-sm);
+	padding: var(--space-sm) var(--space-md);
 	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--code-bg);
-	color: var(--text);
+	border: 1px solid color-mix(in srgb, var(--accent) 35%, transparent);
+	background: color-mix(in srgb, var(--accent) 8%, var(--code-bg));
+	color: var(--text-h);
 	font-size: 0.85rem;
+}
+
+.ai-ready-header {
+	display: flex;
+	align-items: center;
+}
+
+.ai-ready-copy {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-xs);
+	margin: 0;
+	line-height: 1.45;
+}
+
+.ai-ready-icon {
+	color: var(--accent);
+	margin-top: 0.15rem;
+	flex-shrink: 0;
 }
 
 .create-form {
@@ -161,8 +190,9 @@ function handleCreate(): void {
 	display: flex;
 	flex-wrap: wrap;
 	align-items: center;
+	justify-content: center;
 	gap: var(--space-xs);
 	padding-top: var(--space-xs);
-	border-top: 1px solid var(--border);
+	border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
 }
 </style>

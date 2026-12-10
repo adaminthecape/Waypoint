@@ -272,10 +272,10 @@ export const THEME_PRESETS: Record<string, ThemePreset> = {
 		scheme: 'dark',
 		colors: {
 			background: '#0B0F19',
-			surface: '#161F30',
+			surface: '#182236',
 			text: '#E2E8F0',
 			heading: '#FFFFFF',
-			border: '#24324D',
+			border: '#2A3956',
 			accent: '#6366F1',
 			hover: '#1E293B',
 		},
