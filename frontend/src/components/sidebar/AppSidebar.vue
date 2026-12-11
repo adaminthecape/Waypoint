@@ -6,6 +6,8 @@ import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { ModelLoadStatus } from '@core/llm/local/model-load.js';
 import type { ActiveView } from '@/state/navigationState.js';
+import { formatTimerDisplay } from '@/state/focusState.js';
+import AppIcon from '@/components/common/AppIcon.vue';
 import SidebarAiPicker from '@/components/sidebar/SidebarAiPicker.vue';
 import SidebarModelLoad from '@/components/sidebar/SidebarModelLoad.vue';
 import SidebarWorkspaceItem from '@/components/sidebar/SidebarWorkspaceItem.vue';
@@ -35,6 +37,10 @@ const props = withDefaults(
 		modelsFallbackReason?: string | null;
 		aiSelectionDisabled?: boolean;
 		modelLoad?: ModelLoadStatus;
+		focusActive?: boolean;
+		focusStatus?: 'idle' | 'active' | 'summarizing' | 'summary';
+		focusElapsedSeconds?: number;
+		focusContextLabel?: string;
 	}>(),
 	{
 		persistent: false,
@@ -46,6 +52,10 @@ const props = withDefaults(
 		modelsFallbackReason: null,
 		aiSelectionDisabled: false,
 		modelLoad: () => ({ state: 'idle' }),
+		focusActive: false,
+		focusStatus: 'idle',
+		focusElapsedSeconds: 0,
+		focusContextLabel: '',
 	},
 );
 
@@ -61,6 +71,7 @@ const emit = defineEmits<{
 	selectModel: [model: string];
 	refreshModels: [];
 	openSettings: [];
+	returnToFocus: [];
 }>();
 
 function onKeydown(event: KeyboardEvent): void {
@@ -125,6 +136,29 @@ onBeforeUnmount(() => {
 			</header>
 
 			<div class="sidebar-body">
+				<section v-if="focusActive" class="sidebar-focus-card" aria-label="Active Focus Mode">
+					<div class="sidebar-focus-header">
+						<span class="sidebar-focus-title-row">
+							<AppIcon name="bullseye" class="sidebar-focus-icon" aria-hidden="true" />
+							<span class="sidebar-focus-title">
+								{{ focusStatus === 'summary' ? 'Focus Summary Ready' : 'Focus Mode Active' }}
+							</span>
+						</span>
+						<span class="sidebar-focus-timer">{{ formatTimerDisplay(focusElapsedSeconds) }}</span>
+					</div>
+					<p v-if="focusContextLabel" class="sidebar-focus-context">{{ focusContextLabel }}</p>
+					<UiButton
+						v-if="activeView !== 'focus'"
+						variant="primary"
+						size="xs"
+						icon="bullseye"
+						block
+						@click="emit('returnToFocus')"
+					>
+						Return to Focus Mode
+					</UiButton>
+				</section>
+
 				<h2 class="section-heading">Workspaces</h2>
 
 				<p v-if="Object.keys(workspaces).length === 0" class="empty-state">
@@ -278,6 +312,64 @@ onBeforeUnmount(() => {
 	display: flex;
 	flex-direction: column;
 	gap: 0.65rem;
+}
+
+.sidebar-focus-card {
+	display: flex;
+	flex-direction: column;
+	gap: 0.45rem;
+	padding: 0.65rem 0.75rem;
+	margin-bottom: 0.65rem;
+	border: 1px solid var(--accent-border);
+	border-radius: var(--radius-md);
+	background: color-mix(in srgb, var(--accent) 10%, var(--code-bg));
+}
+
+.sidebar-focus-header {
+	display: flex;
+	align-items: center;
+	justify-content: space-between;
+	gap: 0.4rem;
+}
+
+.sidebar-focus-title-row {
+	display: inline-flex;
+	align-items: center;
+	gap: 0.4rem;
+	min-width: 0;
+}
+
+.sidebar-focus-icon {
+	color: var(--accent);
+	flex-shrink: 0;
+}
+
+.sidebar-focus-title {
+	font-size: 0.82rem;
+	font-weight: 600;
+	color: var(--text-h);
+}
+
+.sidebar-focus-timer {
+	font-family: var(--mono);
+	font-variant-numeric: tabular-nums;
+	font-size: 0.75rem;
+	font-weight: 600;
+	color: var(--text-h);
+	padding: 0.1rem 0.4rem;
+	border-radius: var(--radius-pill);
+	background: var(--bg);
+	border: 1px solid var(--border);
+	flex-shrink: 0;
+}
+
+.sidebar-focus-context {
+	margin: 0;
+	font-size: 0.78rem;
+	color: var(--text);
+	white-space: nowrap;
+	overflow: hidden;
+	text-overflow: ellipsis;
 }
 
 .section-heading {

@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
+import { computed, nextTick, onMounted, ref, watch } from 'vue';
 import type { ToolEvent } from '@core/llm/runner.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
@@ -166,10 +166,6 @@ onMounted(() => {
 	if (!selectedCategory.value && categories.value.length > 0) {
 		selectedCategory.value = categories.value[0].id;
 	}
-});
-
-onUnmounted(() => {
-	void exitFocusSession();
 });
 
 async function handleTapSurface(): Promise<void> {

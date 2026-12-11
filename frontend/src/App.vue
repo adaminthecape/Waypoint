@@ -1,10 +1,11 @@
 <script setup lang="ts">
-import { computed, nextTick, onMounted, ref, watch } from 'vue';
+import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import { isCloudWorkspace } from '@core/config/app-config.js';
 import { hasWebGpuSupport, isTauriRuntime } from '@/services/platform.js';
 import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import BottomNavBar from '@/components/sidebar/BottomNavBar.vue';
 import { buildBreadcrumbs } from '@/components/sidebar/breadcrumbs.js';
+import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import FiredReminderBanner from '@/components/common/FiredReminderBanner.vue';
 import DemoScreenshotButton from '@/components/common/DemoScreenshotButton.vue';
 import { buildScreenshotLocationName, isDemoScreenshotEnabled } from '@/services/screenshot.js';
@@ -41,6 +42,7 @@ const {
 	navigateTo,
 	openCategoryOverview,
 	openTaskOverview,
+	openFocusMode,
 	restoreNavigationState,
 } = useNavigationState();
 const {
@@ -130,9 +132,54 @@ const breadcrumbs = computed(() =>
 	}),
 );
 
+const isFocusSessionActive = computed(() => focusState.status !== 'idle');
+const isFocusSessionRunning = computed(
+	() => focusState.status === 'active' || focusState.status === 'summarizing',
+);
+const focusContextLabel = computed(() => {
+	if (focusState.attachedTask) {
+		return focusState.attachedTask.title || focusState.attachedTask.taskId;
+	}
+	const wsName = appState.activeWorkspace?.name ?? appState.activeWorkspaceId;
+	return wsName ? `${wsName} (General)` : 'Global Workspace';
+});
+
+const leaveFocusConfirmOpen = ref(false);
+let pendingLeaveAction: (() => void | Promise<void>) | null = null;
+
+function guardLeaveFocusMode(action: () => void | Promise<void>): void {
+	if (activeView.value === 'focus' && isFocusSessionRunning.value) {
+		pendingLeaveAction = action;
+		leaveFocusConfirmOpen.value = true;
+		return;
+	}
+	void action();
+}
+
+function handleConfirmLeaveFocus(): void {
+	const action = pendingLeaveAction;
+	pendingLeaveAction = null;
+	leaveFocusConfirmOpen.value = false;
+	if (action) {
+		void action();
+	}
+}
+
+function handleCancelLeaveFocus(): void {
+	pendingLeaveAction = null;
+	leaveFocusConfirmOpen.value = false;
+}
+
+function handleReturnToFocus(): void {
+	openFocusMode();
+	if (!sidebar.isPersistentMode.value) {
+		sidebar.closeSidebar();
+	}
+}
+
 function handleSelectBreadcrumb(id: string): void {
 	if (id === 'app-settings') {
-		navigateTo('settings');
+		guardLeaveFocusMode(() => navigateTo('settings'));
 		return;
 	}
 	if (id.startsWith('ws:')) {
@@ -152,42 +199,50 @@ function handleSelectBreadcrumb(id: string): void {
 }
 
 async function handleSelectWorkspace(wid: string): Promise<void> {
-	await selectWorkspace(wid);
-	await loadDashboard();
-	navigateTo('dashboard');
-	if (!sidebar.isPersistentMode.value) {
-		sidebar.closeSidebar();
-	}
+	guardLeaveFocusMode(async () => {
+		await selectWorkspace(wid);
+		await loadDashboard();
+		navigateTo('dashboard');
+		if (!sidebar.isPersistentMode.value) {
+			sidebar.closeSidebar();
+		}
+	});
 }
 
 async function handleSelectCategory(wid: string, cid: string): Promise<void> {
-	if (appState.activeWorkspaceId !== wid) {
-		await selectWorkspace(wid);
-		await loadDashboard();
-	}
-	openCategoryOverview(wid, cid);
-	if (!sidebar.isPersistentMode.value) {
-		sidebar.closeSidebar();
-	}
+	guardLeaveFocusMode(async () => {
+		if (appState.activeWorkspaceId !== wid) {
+			await selectWorkspace(wid);
+			await loadDashboard();
+		}
+		openCategoryOverview(wid, cid);
+		if (!sidebar.isPersistentMode.value) {
+			sidebar.closeSidebar();
+		}
+	});
 }
 
 async function handleSelectTask(wid: string, cid: string, tid: string): Promise<void> {
-	if (appState.activeWorkspaceId !== wid) {
-		await selectWorkspace(wid);
-		await loadDashboard();
-	}
-	const stage = sidebar.categoryInstances[categoryKey(wid, cid)]?.find((t) => t.id === tid)?.stage;
-	openTaskOverview(wid, cid, tid, stage);
-	if (!sidebar.isPersistentMode.value) {
-		sidebar.closeSidebar();
-	}
+	guardLeaveFocusMode(async () => {
+		if (appState.activeWorkspaceId !== wid) {
+			await selectWorkspace(wid);
+			await loadDashboard();
+		}
+		const stage = sidebar.categoryInstances[categoryKey(wid, cid)]?.find((t) => t.id === tid)?.stage;
+		openTaskOverview(wid, cid, tid, stage);
+		if (!sidebar.isPersistentMode.value) {
+			sidebar.closeSidebar();
+		}
+	});
 }
 
 function handleOpenSettings(): void {
-	navigateTo('settings');
-	if (!sidebar.isPersistentMode.value) {
-		sidebar.closeSidebar();
-	}
+	guardLeaveFocusMode(() => {
+		navigateTo('settings');
+		if (!sidebar.isPersistentMode.value) {
+			sidebar.closeSidebar();
+		}
+	});
 }
 
 let isRestoringHistory = false;
@@ -262,14 +317,23 @@ async function applyHistoryEntry(entry: NavigationHistoryEntry | null): Promise<
 }
 
 function handleNavigateBack(): void {
-	void applyHistoryEntry(popBack());
+	guardLeaveFocusMode(() => applyHistoryEntry(popBack()));
 }
 
 function handleSelectHistoryEntry(index: number): void {
-	void applyHistoryEntry(jumpToHistoryIndex(index));
+	guardLeaveFocusMode(() => applyHistoryEntry(jumpToHistoryIndex(index)));
+}
+
+function handleBeforeUnload(event: BeforeUnloadEvent): void {
+	if (isFocusSessionRunning.value) {
+		event.preventDefault();
+	}
 }
 
 onMounted(async () => {
+	if (typeof window !== 'undefined') {
+		window.addEventListener('beforeunload', handleBeforeUnload);
+	}
 	if (!appState.initialized) {
 		await initializeAppState();
 	}
@@ -282,6 +346,12 @@ onMounted(async () => {
 		}
 	});
 	await initReminderListeners();
+});
+
+onBeforeUnmount(() => {
+	if (typeof window !== 'undefined') {
+		window.removeEventListener('beforeunload', handleBeforeUnload);
+	}
 });
 
 const webGpuWarningDismissed = ref(false);
@@ -366,7 +436,12 @@ watch(
 			:models-fallback-reason="appState.modelsFallbackReason"
 			:ai-selection-disabled="appState.loading"
 			:model-load="appState.modelLoad"
+			:focus-active="isFocusSessionActive"
+			:focus-status="focusState.status"
+			:focus-elapsed-seconds="focusState.elapsedSeconds"
+			:focus-context-label="focusContextLabel"
 			@close="sidebar.closeSidebar"
+			@return-to-focus="handleReturnToFocus"
 			@toggle-workspace="sidebar.toggleWorkspaceDropdown"
 			@select-workspace="handleSelectWorkspace"
 			@reconnect-workspace="reconnectCloudWorkspace"
@@ -465,14 +540,26 @@ watch(
 			<BottomNavBar
 				:show-menu-button="!sidebar.isOpen.value || !sidebar.isPersistentMode.value"
 				:pulse-menu-button="appState.modelLoad.state === 'loading'"
+				:show-return-to-focus="isFocusSessionActive && activeView !== 'focus'"
 				:breadcrumbs="breadcrumbs"
 				:history-entries="historyEntries"
 				@open-menu="sidebar.openSidebar"
+				@return-to-focus="handleReturnToFocus"
 				@select-crumb="handleSelectBreadcrumb"
 				@back="handleNavigateBack"
 				@select-history="handleSelectHistoryEntry"
 			/>
 		</div>
+
+		<ConfirmDialog
+			:open="leaveFocusConfirmOpen"
+			title="Leave Focus Mode?"
+			message="Focus Mode is currently active. Leaving this screen will keep your session running in the background so you can return anytime from the sidebar or bottom bar."
+			confirm-label="Leave & Keep Active"
+			cancel-label="Stay in Focus Mode"
+			@confirm="handleConfirmLeaveFocus"
+			@cancel="handleCancelLeaveFocus"
+		/>
 	</div>
 </template>
 

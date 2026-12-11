@@ -74,7 +74,7 @@ function highlightedTaskForCategory(
 				@click="emit('selectWorkspace', workspaceId)"
 			>
 				<AppIcon
-					:name="isCloudWorkspace(workspace) ? 'cloud' : expanded ? 'folder-open' : 'folder'"
+					:name="isCloudWorkspace(workspace) ? 'cloud' : expanded ? 'folder-open' : 'workspace'"
 					class="folder-icon"
 				/>
 				<span class="workspace-name">{{ workspace.name }}</span>

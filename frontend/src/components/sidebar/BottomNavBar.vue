@@ -12,12 +12,14 @@ const TOUCH_MOVE_THRESHOLD_PX = 10;
 const props = defineProps<{
 	showMenuButton: boolean;
 	pulseMenuButton?: boolean;
+	showReturnToFocus?: boolean;
 	breadcrumbs: readonly BreadcrumbItem[];
 	historyEntries: readonly NavigationHistoryEntry[];
 }>();
 
 const emit = defineEmits<{
 	openMenu: [];
+	returnToFocus: [];
 	selectCrumb: [id: string];
 	back: [];
 	selectHistory: [index: number];
@@ -330,6 +332,17 @@ onBeforeUnmount(() => {
 			</li>
 		</ol>
 
+		<UiButton
+			v-if="showReturnToFocus"
+			variant="secondary"
+			size="sm"
+			icon="bullseye"
+			class="focus-return-btn"
+			aria-label="Return to active Focus Mode"
+			tooltip="Return to Focus Mode"
+			@click="emit('returnToFocus')"
+		/>
+
 		<div ref="historyControlRef" class="history-control">
 			<div
 				v-if="isHistoryOpen && hasHistory"
@@ -570,6 +583,24 @@ onBeforeUnmount(() => {
 	user-select: none;
 	-webkit-user-select: none;
 	touch-action: manipulation;
+}
+
+.focus-return-btn {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	flex-shrink: 0;
+	border-color: var(--accent-border);
+	background: color-mix(in srgb, var(--accent) 14%, var(--code-bg));
+	color: var(--accent);
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: manipulation;
+}
+
+.focus-return-btn:hover {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 22%, var(--code-bg));
 }
 
 .history-dropdown {
