@@ -268,8 +268,8 @@ button:disabled {
 }
 
 .icon-btn.danger:hover:not(:disabled) {
-	border-color: #ef4444;
-	color: #dc2626;
+	border-color: var(--danger);
+	color: var(--danger);
 }
 
 .btn-add {
@@ -281,6 +281,6 @@ button:disabled {
 .validation-error {
 	margin: 0;
 	font-size: 0.84rem;
-	color: #dc2626;
+	color: var(--danger);
 }
 </style>

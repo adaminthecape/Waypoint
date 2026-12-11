@@ -241,7 +241,7 @@ button:disabled {
 }
 
 .btn-danger-outline:hover:not(:disabled) {
-	border-color: #ef4444;
-	color: #dc2626;
+	border-color: var(--danger);
+	color: var(--danger);
 }
 </style>

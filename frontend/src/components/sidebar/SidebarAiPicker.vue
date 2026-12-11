@@ -3,6 +3,7 @@ import { computed } from 'vue';
 import type { Integration } from '@core/config/app-config.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiSelect from '@/components/ui/UiSelect.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -37,15 +38,13 @@ const modelOptions = computed(() => {
 	return [...new Set(list)];
 });
 
-function handleIntegrationChange(event: Event): void {
-	const value = (event.target as HTMLSelectElement).value;
+function handleIntegrationChange(value: string): void {
 	if (value && value !== props.selectedIntegrationId) {
 		emit('selectIntegration', value);
 	}
 }
 
-function handleModelChange(event: Event): void {
-	const value = (event.target as HTMLSelectElement).value;
+function handleModelChange(value: string): void {
 	if (value && value !== props.selectedModel) {
 		emit('selectModel', value);
 	}
@@ -78,12 +77,12 @@ function handleModelChange(event: Event): void {
 		</p>
 
 		<div v-else class="ai-picker-controls">
-			<select
-				class="ai-select"
+			<UiSelect
+				class="ai-select-field"
 				aria-label="Global AI integration"
-				:value="selectedIntegrationId ?? ''"
+				:model-value="selectedIntegrationId ?? ''"
 				:disabled="disabled"
-				@change="handleIntegrationChange"
+				@update:model-value="handleIntegrationChange"
 			>
 				<option v-if="!selectedIntegrationId" value="" disabled>
 					Select integration...
@@ -91,14 +90,14 @@ function handleModelChange(event: Event): void {
 				<option v-for="id in integrationIds" :key="id" :value="id">
 					{{ id }}
 				</option>
-			</select>
+			</UiSelect>
 
-			<select
-				class="ai-select"
+			<UiSelect
+				class="ai-select-field"
 				aria-label="Global AI model"
-				:value="selectedModel"
+				:model-value="selectedModel"
 				:disabled="disabled || !selectedIntegrationId || (modelsLoading && modelOptions.length === 0)"
-				@change="handleModelChange"
+				@update:model-value="handleModelChange"
 			>
 				<option v-if="modelsLoading && modelOptions.length === 0" value="" disabled>
 					Loading models...
@@ -109,7 +108,7 @@ function handleModelChange(event: Event): void {
 				<option v-for="model in modelOptions" :key="model" :value="model">
 					{{ model }}
 				</option>
-			</select>
+			</UiSelect>
 		</div>
 	</div>
 </template>
@@ -191,32 +190,10 @@ function handleModelChange(event: Event): void {
 	gap: 0.35rem;
 }
 
-.ai-select {
-	width: 100%;
-	min-width: 0;
+.ai-select-field :deep(.ui-select) {
 	padding: 0.35rem 0.5rem;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--input-border);
-	background: var(--input-bg);
-	color: var(--text-h);
-	font: inherit;
 	font-size: 0.8rem;
 	line-height: 1.3;
 	text-overflow: ellipsis;
-	cursor: pointer;
-}
-
-.ai-select:hover:not(:disabled) {
-	border-color: var(--accent-border);
-}
-
-.ai-select:focus {
-	outline: none;
-	border-color: var(--accent);
-}
-
-.ai-select:disabled {
-	opacity: 0.6;
-	cursor: default;
 }
 </style>
