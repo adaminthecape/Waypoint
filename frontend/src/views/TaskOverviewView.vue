@@ -389,6 +389,12 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 	text-align: left;
 }
 
+@media (max-width: 600px) {
+	.task-overview-page {
+		padding: 0.5rem 0.75rem var(--space-xl);
+	}
+}
+
 @media (max-height: 680px) {
 	.task-overview-page {
 		padding-top: var(--space-sm);

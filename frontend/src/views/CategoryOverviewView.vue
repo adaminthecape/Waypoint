@@ -221,6 +221,12 @@ async function handleCreateTask(payload: {
 	overflow: hidden;
 }
 
+@media (max-width: 600px) {
+	.overview-page {
+		padding: 0.5rem 0.75rem var(--space-md);
+	}
+}
+
 @media (max-height: 680px) {
 	.overview-page {
 		padding-top: var(--space-sm);

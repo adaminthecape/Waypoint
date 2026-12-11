@@ -376,6 +376,12 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 	box-sizing: border-box;
 }
 
+@media (max-width: 600px) {
+	.settings-view {
+		padding: 0.5rem 0.75rem var(--space-xl);
+	}
+}
+
 @media (max-height: 680px) {
 	.settings-view {
 		padding-top: var(--space-sm);
