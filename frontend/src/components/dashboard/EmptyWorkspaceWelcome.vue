@@ -35,7 +35,7 @@ function handleCreate(): void {
 		<UiCard padding="lg" class="welcome-card">
 			<div class="welcome-header">
 				<div class="welcome-icon" aria-hidden="true">
-					<AppIcon name="workspace" />
+					<img src="/favicon.svg" alt="" class="menu-btn-logo" />
 				</div>
 				<UiHeading
 					:level="1"
@@ -64,15 +64,17 @@ function handleCreate(): void {
 				</p>
 			</div>
 
-			<form v-if="!supportsLocalFolder" class="create-form" @submit.prevent="handleCreate">
+			<form v-if="!supportsLocalFolder" class="flex flex-col sm:flex-row sm:items-end gap-3" @submit.prevent="handleCreate">
 				<UiInput
 					v-model="workspaceName"
+					class="w-full sm:flex-1"
 					label="Create a new workspace"
 					placeholder="e.g. Personal, Work, Ideas"
 					:disabled="loading"
 				/>
 				<UiButton
 					type="submit"
+					class="w-full sm:w-auto sm:shrink-0"
 					variant="primary"
 					icon="plus"
 					:loading="loading"
@@ -94,7 +96,7 @@ function handleCreate(): void {
 				</UiButton>
 
 				<UiButton
-					variant="ghost"
+					variant="secondary"
 					icon="cog"
 					:disabled="loading"
 					@click="emit('openSettings')"
@@ -134,11 +136,10 @@ function handleCreate(): void {
 	align-items: center;
 	justify-content: center;
 	flex-shrink: 0;
-	width: 2.75rem;
-	height: 2.75rem;
+	width: 3.75rem;
+	height: 3.75rem;
 	border-radius: var(--radius-md);
 	background: var(--accent-bg);
-	border: 1px solid color-mix(in srgb, var(--accent) 30%, transparent);
 	color: var(--accent);
 	font-size: 1.25rem;
 }
@@ -173,17 +174,6 @@ function handleCreate(): void {
 	color: var(--accent);
 	margin-top: 0.15rem;
 	flex-shrink: 0;
-}
-
-.create-form {
-	display: flex;
-	flex-wrap: wrap;
-	align-items: flex-end;
-	gap: var(--space-sm);
-}
-
-.create-form > :first-child {
-	flex: 1 1 14rem;
 }
 
 .welcome-actions {
