@@ -45,7 +45,7 @@ export async function ensureDefaultBrowserIntegration(config: AppConfigStore): P
 		return current;
 	}
 
-	const defaultModel = LOCAL_MODEL_PRESETS[0]?.id ?? 'onnx-community/Qwen3-0.6B-ONNX';
+	const defaultModel = LOCAL_MODEL_PRESETS[0]?.id ?? 'HuggingFaceTB/SmolLM2-135M-Instruct';
 	const integrationId = existingInBrowser?.[0] ?? DEFAULT_BROWSER_INTEGRATION_ID;
 	const nextIntegrations = existingInBrowser
 		? current.integrations

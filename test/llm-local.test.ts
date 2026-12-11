@@ -206,7 +206,7 @@ describe('LocalLlmClient', () => {
 });
 
 describe('integrationSchema', () => {
-	const base = { base_url: '', api_key_ref: '', model: 'onnx-community/Qwen3-0.6B-ONNX' };
+	const base = { base_url: '', api_key_ref: '', model: 'HuggingFaceTB/SmolLM2-135M-Instruct' };
 
 	it('allows an in-browser integration without a credential reference', () => {
 		expect(integrationSchema.safeParse({ ...base, backend: 'in-browser' }).success).toBe(true);
