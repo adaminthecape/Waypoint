@@ -73,7 +73,13 @@ function handleClick(stage: Stage): void {
 				:tooltip="getStageTitle(stage)"
 				@click="handleClick(stage)"
 			>
-				<span v-if="stageColors?.[stage]" class="stage-dot" :style="getStageDotStyle(stage)" />
+				<span
+					v-if="stageColors?.[stage] || isCurrent(stage)"
+					class="stage-dot"
+					:class="{ 'is-current-dot': isCurrent(stage) }"
+					:style="getStageDotStyle(stage)"
+					aria-hidden="true"
+				/>
 				<span>{{ stage }}</span>
 			</UiButton>
 		</div>
@@ -119,6 +125,11 @@ function handleClick(stage: Stage): void {
 	flex-shrink: 0;
 }
 
+.stage-dot.is-current-dot {
+	background-color: var(--accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 25%, transparent);
+}
+
 .stage-btn.allowed {
 	cursor: pointer;
 }
@@ -127,10 +138,16 @@ function handleClick(stage: Stage): void {
 	border-color: var(--accent-border);
 }
 
-.stage-btn.current {
+.stage-btn.current,
+.stage-btn.current:disabled {
+	opacity: 1;
 	border-color: var(--accent);
-	background: var(--accent-bg);
-	font-weight: 500;
+	background: color-mix(in srgb, var(--accent) 16%, var(--code-bg));
+	color: var(--text-h);
+	font-weight: 600;
+	box-shadow:
+		0 0 0 2px color-mix(in srgb, var(--accent) 28%, transparent),
+		0 0 12px color-mix(in srgb, var(--accent) 20%, transparent);
 	cursor: default;
 }
 

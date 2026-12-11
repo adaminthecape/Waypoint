@@ -183,15 +183,15 @@ onUnmounted(() => {
 	width: 100%;
 	box-sizing: border-box;
 	padding: var(--space-sm) var(--space-md);
-	border: 1px solid var(--border);
+	border: 1px solid var(--input-border);
 	border-radius: var(--radius-md);
-	background: var(--bg);
+	background: var(--input-bg);
 	color: var(--text-h);
 	font-family: var(--sans);
 	font-size: 0.9rem;
 	line-height: 1.4;
 	resize: vertical;
-	transition: border-color 0.15s ease;
+	transition: border-color 0.15s ease, box-shadow 0.15s ease, background-color 0.15s ease;
 }
 
 .voice-textarea.has-voice-btn {
@@ -201,6 +201,7 @@ onUnmounted(() => {
 .voice-textarea:focus-visible {
 	outline: none;
 	border-color: var(--accent);
+	box-shadow: 0 0 0 2px color-mix(in srgb, var(--accent) 22%, transparent);
 }
 
 .voice-textarea:disabled {

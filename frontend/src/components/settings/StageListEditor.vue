@@ -227,8 +227,8 @@ function handleResetDefaults(): void {
 	min-width: 180px;
 	padding: 0.42rem 0.65rem;
 	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
+	border: 1px solid var(--input-border);
+	background: var(--input-bg);
 	color: var(--text-h);
 	font: inherit;
 	font-size: 0.88rem;

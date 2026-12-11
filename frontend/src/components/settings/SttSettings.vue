@@ -207,8 +207,8 @@ function handleModelChange(event: Event): void {
 	box-sizing: border-box;
 	padding: 0.45rem 0.6rem;
 	border-radius: var(--radius-md);
-	border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
-	background: color-mix(in srgb, var(--code-bg) 92%, white 8%);
+	border: 1px solid var(--input-border);
+	background: var(--input-bg);
 	color: var(--text-h);
 }
 
@@ -233,8 +233,8 @@ function handleModelChange(event: Event): void {
 .btn-secondary {
 	padding: 0.45rem 0.85rem;
 	border-radius: var(--radius-md);
-	border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
-	background: color-mix(in srgb, var(--code-bg) 92%, white 8%);
+	border: 1px solid var(--input-border);
+	background: var(--input-bg);
 	color: var(--text-h);
 	cursor: pointer;
 	font-size: 0.85rem;

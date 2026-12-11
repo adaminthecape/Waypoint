@@ -196,8 +196,8 @@ function handleModelChange(event: Event): void {
 	min-width: 0;
 	padding: 0.35rem 0.5rem;
 	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--code-bg);
+	border: 1px solid var(--input-border);
+	background: var(--input-bg);
 	color: var(--text-h);
 	font: inherit;
 	font-size: 0.8rem;

@@ -23,6 +23,8 @@
   --bg: #ffffff;
   --border: #d4d4d8;
   --code-bg: #f4f4f5;
+  --input-bg: color-mix(in srgb, var(--code-bg) 92%, white 8%);
+  --input-border: color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
   --accent: #0f766e;
   --accent-bg: #dff5f2;
   --accent-border: rgba(15, 118, 110, 0.5);

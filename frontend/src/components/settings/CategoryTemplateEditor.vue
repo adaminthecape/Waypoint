@@ -122,8 +122,8 @@ function handleConfirmClear(): void {
 	box-sizing: border-box;
 	padding: 0.6rem 0.75rem;
 	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
+	border: 1px solid var(--input-border);
+	background: var(--input-bg);
 	color: var(--text-h);
 	font-family: var(--mono);
 	font-size: 0.86rem;

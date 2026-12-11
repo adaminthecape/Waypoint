@@ -56,9 +56,9 @@ function onChange(event: Event): void {
 	width: 100%;
 	box-sizing: border-box;
 	padding: var(--space-sm) var(--space-md);
-	border: 1px solid color-mix(in srgb, var(--border) 75%, rgba(148, 163, 184, 0.35));
+	border: 1px solid var(--input-border);
 	border-radius: var(--radius-md);
-	background: color-mix(in srgb, var(--code-bg) 92%, white 8%);
+	background: var(--input-bg);
 	color: var(--text-h);
 	font-family: var(--sans);
 	font-size: 0.9rem;
