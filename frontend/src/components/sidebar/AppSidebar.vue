@@ -5,6 +5,7 @@ import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { ModelLoadStatus } from '@core/llm/local/model-load.js';
 import type { ActiveView } from '@/state/navigationState.js';
+import { APP_META } from '@/config/appMeta.js';
 import { formatTimerDisplay } from '@/state/focusState.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import SidebarAiPicker from '@/components/sidebar/SidebarAiPicker.vue';
@@ -79,9 +80,9 @@ const emit = defineEmits<{
 	<UiSidebarDrawer
 		:open="open"
 		:persistent="persistent"
-		title="Waypoint"
-		logo-src="/favicon.svg"
-		logo-alt="Waypoint logo"
+		:title="APP_META.name"
+		:logo-src="APP_META.logoSrc"
+		:logo-alt="APP_META.logoAlt"
 		@close="emit('close')"
 	>
 		<section v-if="focusActive" class="sidebar-focus-card" aria-label="Active Focus Mode">

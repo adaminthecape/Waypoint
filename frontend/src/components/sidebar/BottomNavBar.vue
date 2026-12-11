@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import { APP_META } from '@/config/appMeta.js';
 import type { AppIconName } from '@/services/icons.js';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiTooltip from '@/components/ui/UiTooltip.vue';
@@ -28,7 +29,7 @@ const props = withDefaults(
 	}>(),
 	{
 		pulseMenuButton: false,
-		menuIconSrc: '/favicon.svg',
+		menuIconSrc: APP_META.logoSrc,
 	},
 );
 

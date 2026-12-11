@@ -1,9 +1,31 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { AiQueueEntry } from '@core/llm/ai-queue-schema.js';
 
-defineProps<{
+export interface AiQueueColumn {
+	key: string;
+	label: string;
+	code?: boolean;
+	kind?: 'text' | 'status' | 'time' | 'detail';
+	value?: (entry: AiQueueEntry) => string;
+}
+
+const DEFAULT_COLUMNS: readonly AiQueueColumn[] = [
+	{ key: 'category', label: 'Category', value: (e) => e.category },
+	{ key: 'instanceId', label: 'Instance', code: true, value: (e) => e.instanceId },
+	{ key: 'stage', label: 'Stage', value: (e) => e.stage },
+	{ key: 'status', label: 'Status', kind: 'status' },
+	{ key: 'enqueuedAt', label: 'Queued', kind: 'time', value: (e) => e.enqueuedAt },
+	{ key: 'startedAt', label: 'Started', kind: 'time', value: (e) => e.startedAt ?? '' },
+	{ key: 'detail', label: 'Detail', kind: 'detail' },
+];
+
+const props = defineProps<{
 	entries: readonly AiQueueEntry[];
+	columns?: readonly AiQueueColumn[];
 }>();
+
+const resolvedColumns = computed(() => props.columns ?? DEFAULT_COLUMNS);
 
 const STATUS_LABELS: Record<AiQueueEntry['status'], string> = {
 	queued: 'Queued',
@@ -25,31 +47,35 @@ function formatTime(value: string | undefined): string {
 		<table class="ai-queue-table">
 			<thead>
 				<tr>
-					<th scope="col">Category</th>
-					<th scope="col">Instance</th>
-					<th scope="col">Stage</th>
-					<th scope="col">Status</th>
-					<th scope="col">Queued</th>
-					<th scope="col">Started</th>
-					<th scope="col">Detail</th>
+					<th v-for="col in resolvedColumns" :key="col.key" scope="col">{{ col.label }}</th>
 				</tr>
 			</thead>
 			<tbody>
 				<tr v-for="entry in entries" :key="`${entry.category}:${entry.id}`">
-					<td>{{ entry.category }}</td>
-					<td><code>{{ entry.instanceId }}</code></td>
-					<td>{{ entry.stage }}</td>
-					<td>
-						<span class="status" :class="`status-${entry.status}`">
-							<span v-if="entry.status === 'running'" class="status-dot" aria-hidden="true"></span>
-							{{ STATUS_LABELS[entry.status] }}
-						</span>
-					</td>
-					<td class="time">{{ formatTime(entry.enqueuedAt) }}</td>
-					<td class="time">{{ formatTime(entry.startedAt) }}</td>
-					<td class="detail">
-						<span>{{ entry.label }}</span>
-						<span v-if="entry.error" class="error-text">{{ entry.error }}</span>
+					<td
+						v-for="col in resolvedColumns"
+						:key="col.key"
+						:class="{ time: col.kind === 'time', detail: col.kind === 'detail' }"
+					>
+						<template v-if="col.kind === 'status'">
+							<span class="status" :class="`status-${entry.status}`">
+								<span v-if="entry.status === 'running'" class="status-dot" aria-hidden="true"></span>
+								{{ STATUS_LABELS[entry.status] }}
+							</span>
+						</template>
+						<template v-else-if="col.kind === 'detail'">
+							<span>{{ entry.label }}</span>
+							<span v-if="entry.error" class="error-text">{{ entry.error }}</span>
+						</template>
+						<template v-else-if="col.kind === 'time'">
+							{{ formatTime(col.value ? col.value(entry) : undefined) }}
+						</template>
+						<code v-else-if="col.code">
+							{{ col.value ? col.value(entry) : '' }}
+						</code>
+						<template v-else>
+							{{ col.value ? col.value(entry) : '' }}
+						</template>
 					</td>
 				</tr>
 			</tbody>

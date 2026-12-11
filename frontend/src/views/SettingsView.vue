@@ -35,11 +35,28 @@ import { useNotificationState } from '@/state/notificationState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
 
+const props = withDefaults(
+	defineProps<{
+		enabledCategories?: readonly AppSettingsCategoryId[];
+		defaultCategory?: AppSettingsCategoryId;
+		showAiQueueLink?: boolean;
+	}>(),
+	{
+		enabledCategories: undefined,
+		defaultCategory: 'workspaces',
+		showAiQueueLink: true,
+	},
+);
+
 const emit = defineEmits<{
 	back: [];
 }>();
 
-const activeCategory = ref<AppSettingsCategoryId>('workspaces');
+const activeCategory = ref<AppSettingsCategoryId>(
+	props.enabledCategories && !props.enabledCategories.includes(props.defaultCategory)
+		? (props.enabledCategories[0] ?? 'theme')
+		: props.defaultCategory,
+);
 
 const {
 	state,
@@ -143,10 +160,18 @@ async function handleTestCloud(payload: { cloudUrl: string; serverKey: string })
 const isTauri = isTauriRuntime();
 const supportsLocalFolder = canOpenLocalFolder();
 const settingsCategories = computed(() =>
-	getAppSettingsCategories({ isTauri, canOpenFolder: supportsLocalFolder }),
+	getAppSettingsCategories({
+		isTauri,
+		canOpenFolder: supportsLocalFolder,
+		enabledCategories: props.enabledCategories,
+	}),
 );
 const settingsSearchItems = computed(() =>
-	getAppSettingsSearchItems({ isTauri, canOpenFolder: supportsLocalFolder }),
+	getAppSettingsSearchItems({
+		isTauri,
+		canOpenFolder: supportsLocalFolder,
+		enabledCategories: props.enabledCategories,
+	}),
 );
 
 const workspacePendingRemoval = ref<string | null>(null);
@@ -284,6 +309,7 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				:selected-integration-id="state.selectedIntegrationId"
 				:configured-secrets="state.configuredSecrets"
 				:loading="state.loading"
+				:show-queue-link="props.showAiQueueLink"
 				@select="handleSelectIntegration"
 				@update="handleUpdateIntegration"
 				@remove="handleRemoveIntegration"
@@ -368,6 +394,8 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				v-else-if="isTauri && activeCategory === 'config'"
 				:settings="state.settings"
 			/>
+
+			<slot name="extra-sections" :active-category="activeCategory" />
 		</UiCategorizedNav>
 
 		<ConfirmDialog

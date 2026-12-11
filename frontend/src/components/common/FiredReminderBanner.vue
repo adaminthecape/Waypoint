@@ -3,13 +3,17 @@ import type { ScheduledReminderPayload } from '@/services/notifications.js';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 
-withDefaults(
+const props = withDefaults(
 	defineProps<{
 		reminder: ScheduledReminderPayload;
 		busy?: boolean;
+		title?: string;
+		titlePrefix?: string;
 	}>(),
 	{
 		busy: false,
+		title: undefined,
+		titlePrefix: 'Reminder',
 	},
 );
 
@@ -23,7 +27,7 @@ const emit = defineEmits<{
 	<UiBanner
 		variant="accent"
 		icon="bell"
-		:title="`Reminder · ${reminder.categoryId}`"
+		:title="props.title ?? `${props.titlePrefix} · ${props.reminder.categoryId}`"
 		:message="reminder.text"
 	>
 		<UiButton

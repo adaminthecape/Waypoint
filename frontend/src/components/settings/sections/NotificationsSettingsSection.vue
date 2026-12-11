@@ -6,12 +6,29 @@ import { canOpenLocalFolder } from '@/services/platform.js';
 
 const supportsLocalFolder = canOpenLocalFolder();
 
-const props = defineProps<{
-	enabled: boolean;
-	fireWhenClosed: boolean;
-	loading: boolean;
-	error: string | null;
-}>();
+const props = withDefaults(
+	defineProps<{
+		enabled: boolean;
+		fireWhenClosed: boolean;
+		loading: boolean;
+		error: string | null;
+		title?: string;
+		subtitle?: string;
+		enabledLabel?: string;
+		enabledDescription?: string;
+		fireWhenClosedLabel?: string;
+		fireWhenClosedDescription?: string;
+	}>(),
+	{
+		title: 'Notifications',
+		subtitle: undefined,
+		enabledLabel: 'Enable notifications',
+		enabledDescription: 'Turn reminder notifications on or off globally.',
+		fireWhenClosedLabel: 'Fire notifications when app is closed',
+		fireWhenClosedDescription:
+			'Keep the app running in the system tray when you close the window so due notifications still fire.',
+	},
+);
 
 const emit = defineEmits<{
 	toggleEnabled: [enabled: boolean];
@@ -32,12 +49,13 @@ function handleToggleFireWhenClosed(event: Event): void {
 		<UiHeading
 			:level="2"
 			:subtitle="
-				supportsLocalFolder
-					? 'Configure global reminder notifications and background behaviour when closing the app window.'
-					: 'Configure global reminder notifications across all workspaces.'
+				props.subtitle ??
+				(supportsLocalFolder
+					? 'Configure global notifications and background behaviour when closing the app window.'
+					: 'Configure global notifications.')
 			"
 		>
-			Notifications
+			{{ props.title }}
 		</UiHeading>
 
 		<ErrorBanner :message="props.error" />
@@ -45,9 +63,9 @@ function handleToggleFireWhenClosed(event: Event): void {
 		<div class="toggle-list">
 			<label class="toggle-row">
 				<div class="toggle-copy">
-					<span class="toggle-title">Enable notifications</span>
+					<span class="toggle-title">{{ props.enabledLabel }}</span>
 					<span class="toggle-description">
-						Turn reminder notifications on or off globally across all workspaces.
+						{{ props.enabledDescription }}
 					</span>
 				</div>
 				<input
@@ -60,9 +78,9 @@ function handleToggleFireWhenClosed(event: Event): void {
 
 			<label v-if="supportsLocalFolder" class="toggle-row">
 				<div class="toggle-copy">
-					<span class="toggle-title">Fire reminders when app is closed</span>
+					<span class="toggle-title">{{ props.fireWhenClosedLabel }}</span>
 					<span class="toggle-description">
-						Keep the app running in the system tray when you close the window so due reminders still fire.
+						{{ props.fireWhenClosedDescription }}
 					</span>
 				</div>
 				<input
