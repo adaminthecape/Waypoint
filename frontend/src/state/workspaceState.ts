@@ -399,7 +399,7 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 		exportedAt: now,
 		workspace: {
 			name: 'Family Hub',
-			description: 'Sample family productivity pipeline showcasing stages, stage agents, and task AI chats',
+			description: 'Sample family workspace showcasing stages, AI helpers, and task chats',
 		},
 		categories: [
 			{
@@ -607,7 +607,7 @@ export async function createSampleWorkspace(): Promise<boolean> {
 		id,
 		name: 'Family Hub',
 		path: `/${id}`,
-		description: 'Sample family productivity pipeline showcasing stages, stage agents, and task AI chats',
+		description: 'Sample family workspace showcasing stages, AI helpers, and task chats',
 		select: false,
 	});
 	if (!created) {

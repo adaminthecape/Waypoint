@@ -231,7 +231,7 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 			storage-key="task-overview-ai-voice"
 			icon="assistant"
 			title="In-Browser AI Assistant & Voice"
-			message="Open the Assistant tab to chat with the local WebGPU model right in your browser (the first response may take a moment to download and load the model). Use the microphone button in the composer to dictate messages with local Whisper."
+			message="Open the Assistant tab to chat with the local AI model right in your browser (the first response may take a moment to download and load the model). Use the microphone button in the composer to dictate messages with local Whisper."
 		/>
 
 		<p v-if="loading" class="status-note">Loading task...</p>

@@ -166,7 +166,7 @@ async function handleCreateTask(payload: {
 			storage-key="category-overview-sandbox"
 			icon="category"
 			title="Organize & Test Local AI"
-			message="Click Add Task to capture a task by typing or using the microphone button (local Whisper STT). Open any task and switch to its Assistant tab to chat with the in-browser WebGPU model, or move cards across stages."
+			message="Click Add Task to capture a task by typing or using the microphone button (local Whisper STT). Open any task and switch to its Assistant tab to chat with the in-browser AI model, or move cards across stages."
 		/>
 
 		<p v-if="loading" class="status-note">Loading category overview...</p>

@@ -42,7 +42,7 @@ function handleCreate(): void {
 				<UiHeading
 					:level="1"
 					align="center"
-					subtitle="A structured task pipeline with custom categories, lifecycle stages, and per-stage AI agents — running privately in your browser."
+					subtitle="A structured task organizer with custom categories, stages, and AI helpers at every step — running privately in your browser."
 				>
 					Welcome to Waypoint
 				</UiHeading>
@@ -52,22 +52,22 @@ function handleCreate(): void {
 				<div class="pipeline-step">
 					<AppIcon name="category" class="step-icon" />
 					<div>
-						<strong>Categorized Pipelines</strong>
-						<span>Each category defines its own stages, templates, and shared data.</span>
+						<strong>Organized Categories</strong>
+						<span>Each category has its own stages, task templates, and shared notes.</span>
 					</div>
 				</div>
 				<div class="pipeline-step">
 					<AppIcon name="assistant" class="step-icon" />
 					<div>
-						<strong>Per-Stage AI Agents</strong>
-						<span>Tasks move from pending to active and completed with stage-specific agents and task chat.</span>
+						<strong>AI Helpers at Every Step</strong>
+						<span>Tasks move from pending to active and completed with helpful AI assistants and task chat.</span>
 					</div>
 				</div>
 				<div class="pipeline-step">
 					<AppIcon name="save" class="step-icon" />
 					<div>
-						<strong>Zero-Install Sandbox</strong>
-						<span>Stored locally in your browser. Export as JSON anytime to continue in the Desktop app.</span>
+						<strong>Private Browser Storage</strong>
+						<span>Saved right in your browser with no account needed. Export anytime to move to the Desktop app.</span>
 					</div>
 				</div>
 			</div>
@@ -77,12 +77,12 @@ function handleCreate(): void {
 			<UiBanner
 				v-if="!supportsLocalFolder && !webGpuSupported"
 				variant="warning"
-				message="In-browser WebGPU AI preview isn't supported in this browser. You can still explore the full pipeline, or use Chrome/Edge or the Desktop app for AI features."
+				message="In-browser WebGPU AI preview isn't supported in this browser. You can still organize tasks and explore workflows, or use Chrome/Edge or the Desktop app for AI features."
 			/>
 
 			<div v-else-if="!supportsLocalFolder" class="ai-ready-note">
 				<div class="ai-ready-header">
-					<UiBadge variant="accent">Browser Sandbox</UiBadge>
+					<UiBadge variant="accent">Browser Demo</UiBadge>
 				</div>
 				<p class="ai-ready-copy">
 					<AppIcon name="assistant" class="ai-ready-icon" />

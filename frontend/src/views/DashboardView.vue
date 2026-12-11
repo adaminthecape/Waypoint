@@ -252,8 +252,8 @@ watch(
 			<OnboardingBanner
 				storage-key="dashboard-sandbox-overview"
 				icon="assistant"
-				title="Welcome to the Waypoint Sandbox"
-				message="Open any category to configure its lifecycle stages and stage agents, click a task to inspect its checklist and AI chat history, or export your workspace from Workspace Settings to continue on Desktop."
+				title="Welcome to Waypoint"
+				message="Open any category to customize its stages and AI helpers, click a task to inspect its checklist and AI chat history, or export your workspace from Workspace Settings to continue on Desktop."
 			/>
 
 			<section class="dashboard-section" aria-labelledby="categories-heading">

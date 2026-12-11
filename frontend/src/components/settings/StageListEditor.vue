@@ -65,7 +65,7 @@ function handleResetDefaults(): void {
 	<div class="stage-editor">
 		<div class="stage-editor-header">
 			<p class="stage-help">
-				Stages define the ordered pipeline columns for tasks in this category. The first stage is
+				Stages define the ordered board columns for tasks in this category. The first stage is
 				used for new tasks.
 			</p>
 			<UiButton
