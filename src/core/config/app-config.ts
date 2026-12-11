@@ -107,6 +107,7 @@ const sharedFields = {
 	lan_transfer_enabled: z.boolean().optional(),
 	speech_enabled: z.boolean().optional(),
 	persistent_sidebar: z.boolean().optional(),
+	dismissed_onboarding: z.record(z.string(), z.boolean()).optional(),
 	stt_model: z.string().min(1).optional(),
 	thinking: z.union([z.enum(NAMED_THINKING_LEVELS)]).optional(),
 	voice: z

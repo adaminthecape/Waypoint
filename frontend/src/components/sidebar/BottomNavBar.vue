@@ -2,6 +2,7 @@
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiTooltip from '@/components/ui/UiTooltip.vue';
 import type { BreadcrumbItem } from '@/components/sidebar/breadcrumbs.js';
 import type { NavigationHistoryEntry } from '@/state/navigationHistory.js';
 
@@ -285,17 +286,17 @@ onBeforeUnmount(() => {
 		class="bottom-nav-bar"
 		aria-label="Bottom navigation"
 	>
-		<UiButton
-			v-if="showMenuButton"
-			variant="secondary"
-			size="sm"
-			icon="bars"
-			class="menu-btn"
-			:class="{ 'is-pulsing': pulseMenuButton }"
-			aria-label="Open navigation menu"
-			tooltip="Menu"
-			@click="emit('openMenu')"
-		/>
+		<UiTooltip v-if="showMenuButton" text="Menu">
+			<button
+				type="button"
+				class="menu-btn"
+				:class="{ 'is-pulsing': pulseMenuButton }"
+				aria-label="Open navigation menu"
+				@click="emit('openMenu')"
+			>
+				<img src="/favicon.svg" alt="" class="menu-btn-logo" />
+			</button>
+		</UiTooltip>
 
 		<ol ref="listRef" class="breadcrumb-list">
 			<li
@@ -409,12 +410,41 @@ onBeforeUnmount(() => {
 
 .menu-btn {
 	position: relative;
+	display: inline-flex;
+	align-items: center;
+	justify-content: center;
 	width: 32px;
 	height: 32px;
-	background: var(--code-bg);
+	padding: 0;
+	border: none;
+	border-radius: 8px;
+	background: transparent;
+	cursor: pointer;
 	flex-shrink: 0;
 	user-select: none;
 	-webkit-user-select: none;
+	transition:
+		box-shadow 0.15s ease,
+		transform 0.15s ease;
+}
+
+.menu-btn:hover {
+	box-shadow: 0 0 0 3px var(--accent-bg);
+}
+
+.menu-btn:active {
+	transform: scale(0.95);
+}
+
+.menu-btn:focus-visible {
+	outline: 2px solid var(--accent);
+	outline-offset: 2px;
+}
+
+.menu-btn-logo {
+	width: 100%;
+	height: 100%;
+	display: block;
 }
 
 .menu-btn.is-pulsing::after {

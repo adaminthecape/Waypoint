@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import OnboardingBanner from '@/components/common/OnboardingBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
@@ -236,6 +237,13 @@ watch(
 		</p>
 
 		<template v-else>
+			<OnboardingBanner
+				storage-key="dashboard-sandbox-overview"
+				icon="assistant"
+				title="Welcome to the Waypoint Sandbox"
+				message="Everything here runs locally in your browser. Open a category to manage tasks, click Focus in the header to test hands-free voice logging with Whisper, or open Settings to choose your WebGPU model and voice."
+			/>
+
 			<section class="dashboard-section" aria-labelledby="categories-heading">
 				<!-- <h2 id="categories-heading" class="section-heading">Categories</h2> -->
 				<p v-if="categories.length === 0" class="status-note">

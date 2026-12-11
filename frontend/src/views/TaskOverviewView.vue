@@ -5,6 +5,7 @@ import ChatPanel from '@/components/chat/ChatPanel.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import MarkdownViewer from '@/components/common/MarkdownViewer.vue';
+import OnboardingBanner from '@/components/common/OnboardingBanner.vue';
 import DeleteTaskDialog from '@/components/task/DeleteTaskDialog.vue';
 import StageTransitionBar from '@/components/task/StageTransitionBar.vue';
 import TaskChecklist from '@/components/task/TaskChecklist.vue';
@@ -225,6 +226,13 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 		/>
 
 		<ErrorBanner :message="displayError" />
+
+		<OnboardingBanner
+			storage-key="task-overview-ai-voice"
+			icon="assistant"
+			title="In-Browser AI Assistant & Voice"
+			message="Open the Assistant tab to chat with the local WebGPU model right in your browser (the first response may take a moment to download and load the model). Use the microphone button in the composer to dictate messages with local Whisper."
+		/>
 
 		<p v-if="loading" class="status-note">Loading task...</p>
 

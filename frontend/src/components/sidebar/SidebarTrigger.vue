@@ -1,5 +1,5 @@
 <script setup lang="ts">
-import UiButton from '@/components/ui/UiButton.vue';
+import UiTooltip from '@/components/ui/UiTooltip.vue';
 
 const emit = defineEmits<{
 	open: [];
@@ -7,16 +7,16 @@ const emit = defineEmits<{
 </script>
 
 <template>
-	<UiButton
-		variant="secondary"
-		size="sm"
-		icon="bars"
-		class="sidebar-trigger"
-		aria-label="Open sidebar"
-		tooltip="Open sidebar"
-		tooltip-position="right"
-		@click="emit('open')"
-	/>
+	<UiTooltip text="Open sidebar" position="right">
+		<button
+			type="button"
+			class="sidebar-trigger"
+			aria-label="Open sidebar"
+			@click="emit('open')"
+		>
+			<img src="/favicon.svg" alt="" class="sidebar-trigger-logo" />
+		</button>
+	</UiTooltip>
 </template>
 
 <style scoped>
@@ -31,21 +31,18 @@ const emit = defineEmits<{
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	border-radius: var(--radius-md);
-	border: 1px solid var(--border);
-	background: var(--bg);
-	color: var(--text-h);
+	border-radius: 10px;
+	border: none;
+	background: transparent;
 	box-shadow: var(--shadow);
 	cursor: pointer;
 	transition:
-		border-color 0.2s ease,
-		background-color 0.2s ease,
+		box-shadow 0.2s ease,
 		transform 0.15s ease;
 }
 
 .sidebar-trigger:hover {
-	border-color: var(--accent-border);
-	background: var(--accent-bg);
+	box-shadow: 0 0 0 3px var(--accent-bg);
 }
 
 .sidebar-trigger:active {
@@ -55,5 +52,11 @@ const emit = defineEmits<{
 .sidebar-trigger:focus-visible {
 	outline: 2px solid var(--accent);
 	outline-offset: 2px;
+}
+
+.sidebar-trigger-logo {
+	width: 100%;
+	height: 100%;
+	display: block;
 }
 </style>

@@ -2,6 +2,7 @@
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { Stage } from '@core/pipeline/utils.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import OnboardingBanner from '@/components/common/OnboardingBanner.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import AddTaskDialog from '@/components/category/AddTaskDialog.vue';
 import KanbanBoard from '@/components/category/KanbanBoard.vue';
@@ -160,6 +161,13 @@ async function handleCreateTask(payload: {
 		/>
 
 		<ErrorBanner :message="displayError" />
+
+		<OnboardingBanner
+			storage-key="category-overview-sandbox"
+			icon="category"
+			title="Organize & Test Local AI"
+			message="Click Add Task to capture a task by typing or using the microphone button (local Whisper STT). Open any task and switch to its Assistant tab to chat with the in-browser WebGPU model, or move cards across stages."
+		/>
 
 		<p v-if="loading" class="status-note">Loading category overview...</p>
 

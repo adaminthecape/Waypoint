@@ -3,6 +3,7 @@ import { computed, nextTick, onMounted, onUnmounted, ref, watch } from 'vue';
 import type { ToolEvent } from '@core/llm/runner.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import OnboardingBanner from '@/components/common/OnboardingBanner.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
@@ -264,6 +265,13 @@ async function handleOpenSavedTask(): Promise<void> {
 
 		<!-- Active / Summarizing Phase -->
 		<div v-if="state.status === 'active' || state.status === 'summarizing'" class="focus-main">
+			<OnboardingBanner
+				storage-key="focus-mode-voice-ai"
+				icon="mic"
+				title="Voice & Local AI Focus Mode"
+				message="Tap the microphone orb (or speak when listening) to log updates with local Whisper speech-to-text. Say &quot;Hey Waypoint...&quot; or type below to ask the on-device WebGPU assistant, toggle Tools to create tasks or reminders, and click End &amp; Summarize when done."
+			/>
+
 			<div class="focus-context-bar" aria-label="Active focus context">
 				<AppIcon :name="activeContext.icon" class="focus-context-icon" />
 				<span class="focus-context-prefix">Context:</span>
