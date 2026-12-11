@@ -96,6 +96,14 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 	if (activeView === 'voice-test') {
 		return [
 			{
+				id: 'app-settings',
+				label: 'App Settings',
+				icon: 'cog',
+				kind: 'settings',
+				clickable: true,
+				active: false,
+			},
+			{
 				id: 'voice-test',
 				label: 'Voice Model Test',
 				icon: 'volume-high',

@@ -9,6 +9,7 @@ export type AppSettingsCategoryId =
 	| 'speech'
 	| 'notifications'
 	| 'theme'
+	| 'advanced'
 	| 'config';
 
 /** Top-level categories for the App Settings navigation container. */
@@ -47,6 +48,13 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 		description: 'Customize presets, colours, border radius, typography, and spacing.',
 		icon: 'palette',
 		keywords: ['theme', 'color', 'colour', 'dark', 'light', 'font', 'radius', 'padding', 'style'],
+	},
+	{
+		id: 'advanced',
+		label: 'Advanced',
+		description: 'Experimental and diagnostic tools for local models and runtime testing.',
+		icon: 'assistant',
+		keywords: ['advanced', 'experimental', 'voice', 'tts', 'kokoro', 'test', 'diagnostics'],
 	},
 	{
 		id: 'config',
@@ -149,6 +157,13 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 		label: 'Saved Custom Themes',
 		description: 'Save your current theme configuration and switch back to it later.',
 		keywords: ['save', 'custom', 'theme', 'preset', 'export'],
+	},
+	{
+		id: 'voice-model-test',
+		categoryId: 'advanced',
+		label: 'Voice Model Test',
+		description: 'Test local browser neural TTS models (Kokoro-82M, MMS-TTS) and Web Speech voices.',
+		keywords: ['voice', 'tts', 'kokoro', 'speech', 'audio', 'model', 'test', 'browser'],
 	},
 	{
 		id: 'settings-summary',

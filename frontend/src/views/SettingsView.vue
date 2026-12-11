@@ -20,6 +20,7 @@ import AiIntegrationsSettingsSection from '@/components/settings/sections/AiInte
 import SpeechSettingsSection from '@/components/settings/sections/SpeechSettingsSection.vue';
 import NotificationsSettingsSection from '@/components/settings/sections/NotificationsSettingsSection.vue';
 import ThemeSettingsSection from '@/components/settings/sections/ThemeSettingsSection.vue';
+import AdvancedSettingsSection from '@/components/settings/sections/AdvancedSettingsSection.vue';
 import SettingsFileSection from '@/components/settings/sections/SettingsFileSection.vue';
 import {
 	useAppState,
@@ -389,6 +390,11 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 					</UiButton>
 				</section>
 			</ThemeSettingsSection>
+
+			<AdvancedSettingsSection
+				v-else-if="activeCategory === 'advanced'"
+				@open-voice-test="navigateTo('voice-test')"
+			/>
 
 			<SettingsFileSection
 				v-else-if="isTauri && activeCategory === 'config'"

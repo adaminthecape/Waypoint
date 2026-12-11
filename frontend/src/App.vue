@@ -263,15 +263,6 @@ function handleOpenSettings(): void {
 	});
 }
 
-function handleOpenVoiceTest(): void {
-	guardLeaveFocusMode(() => {
-		navigateTo('voice-test');
-		if (!sidebar.isPersistentMode.value) {
-			sidebar.closeSidebar();
-		}
-	});
-}
-
 let isRestoringHistory = false;
 
 watch(
@@ -483,7 +474,6 @@ watch(
 				@select-integration="selectIntegration"
 				@select-model="setIntegrationModel"
 				@refresh-models="refreshModels"
-				@open-voice-test="handleOpenVoiceTest"
 				@open-settings="handleOpenSettings"
 			/>
 		</template>
