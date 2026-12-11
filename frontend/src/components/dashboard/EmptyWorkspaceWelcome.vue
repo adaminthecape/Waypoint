@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import ThemeDropdown from '@/components/theme/ThemeDropdown.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
@@ -104,6 +105,7 @@ function handleCreate(): void {
 					Open App Settings
 				</UiButton>
 			</div>
+			<ThemeDropdown class="theme-dropdown" :disabled="loading" />
 		</UiCard>
 	</div>
 </template>
@@ -184,5 +186,11 @@ function handleCreate(): void {
 	gap: var(--space-xs);
 	padding-top: var(--space-lg);
 	border-top: 1px solid color-mix(in srgb, var(--border) 55%, transparent);
+}
+
+.theme-dropdown {
+	width: 80%;
+	margin: 0 auto;
+	margin-top: var(--space-md);
 }
 </style>

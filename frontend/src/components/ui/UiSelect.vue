@@ -3,11 +3,13 @@ withDefaults(
 	defineProps<{
 		modelValue: string;
 		label?: string;
+		ariaLabel?: string;
 		disabled?: boolean;
 		id?: string;
 	}>(),
 	{
 		label: undefined,
+		ariaLabel: undefined,
 		disabled: false,
 		id: undefined,
 	},
@@ -30,6 +32,7 @@ function onChange(event: Event): void {
 			:id="id"
 			:value="modelValue"
 			:disabled="disabled"
+			:aria-label="ariaLabel"
 			class="ui-select"
 			@change="onChange"
 		>
