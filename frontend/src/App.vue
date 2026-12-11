@@ -9,6 +9,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import FiredReminderBanner from '@/components/common/FiredReminderBanner.vue';
 import DemoScreenshotButton from '@/components/common/DemoScreenshotButton.vue';
 import { buildScreenshotLocationName, isDemoScreenshotEnabled } from '@/services/screenshot.js';
+import UiAppShell from '@/components/ui/UiAppShell.vue';
 import UiBanner from '@/components/ui/UiBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import DashboardView from '@/views/DashboardView.vue';
@@ -424,203 +425,190 @@ watch(
 </script>
 
 <template>
-	<div class="app-shell">
-		<DemoScreenshotButton
-			v-if="!isTauriRuntime() && isDemoScreenshotEnabled()"
-			:location-name="buildScreenshotLocationName(breadcrumbs, activeView)"
-		/>
-		<AppSidebar
-			:open="sidebar.isOpen.value"
-			:persistent="sidebar.isPersistentMode.value"
-			:active-view="activeView"
-			:workspaces="appState.settings?.workspaces ?? {}"
-			:cloud-states="cloudStates"
-			:highlighted-workspace-id="highlightedWorkspaceId"
-			:highlighted-category-key="highlightedCategoryKey"
-			:highlighted-task-key="highlightedTaskKey"
-			:expanded-workspace-ids="sidebar.expandedWorkspaceIds.value"
-			:expanded-category-keys="sidebar.expandedCategoryKeys.value"
-			:workspace-categories="sidebar.workspaceCategories as any"
-			:loading-workspaces="sidebar.loadingWorkspaces"
-			:category-instances="sidebar.categoryInstances"
-			:loading-categories="sidebar.loadingCategories"
-			:integrations="appState.integrations"
-			:selected-integration-id="appState.selectedIntegrationId"
-			:selected-model="appState.selectedModel"
-			:available-models="appState.availableModels"
-			:models-loading="appState.modelsLoading"
-			:models-fallback-reason="appState.modelsFallbackReason"
-			:ai-selection-disabled="appState.loading"
-			:model-load="appState.modelLoad"
-			:focus-active="isFocusSessionActive"
-			:focus-status="focusState.status"
-			:focus-elapsed-seconds="focusState.elapsedSeconds"
-			:focus-context-label="focusContextLabel"
-			@close="sidebar.closeSidebar"
-			@return-to-focus="handleReturnToFocus"
-			@toggle-workspace="sidebar.toggleWorkspaceDropdown"
-			@select-workspace="handleSelectWorkspace"
-			@reconnect-workspace="reconnectCloudWorkspace"
-			@toggle-category="sidebar.toggleCategoryDropdown"
-			@select-category="handleSelectCategory"
-			@select-task="handleSelectTask"
-			@select-integration="selectIntegration"
-			@select-model="setIntegrationModel"
-			@refresh-models="refreshModels"
-			@open-settings="handleOpenSettings"
-		/>
+	<UiAppShell
+		:show-banners="
+			showWebGpuWarning ||
+			notificationState.firedReminders.length > 0 ||
+			(activeWorkspaceDisconnected &&
+				activeView !== 'settings' &&
+				activeView !== 'workspace-settings')
+		"
+	>
+		<template #sidebar>
+			<AppSidebar
+				:open="sidebar.isOpen.value"
+				:persistent="sidebar.isPersistentMode.value"
+				:active-view="activeView"
+				:workspaces="appState.settings?.workspaces ?? {}"
+				:cloud-states="cloudStates"
+				:highlighted-workspace-id="highlightedWorkspaceId"
+				:highlighted-category-key="highlightedCategoryKey"
+				:highlighted-task-key="highlightedTaskKey"
+				:expanded-workspace-ids="sidebar.expandedWorkspaceIds.value"
+				:expanded-category-keys="sidebar.expandedCategoryKeys.value"
+				:workspace-categories="sidebar.workspaceCategories as any"
+				:loading-workspaces="sidebar.loadingWorkspaces"
+				:category-instances="sidebar.categoryInstances"
+				:loading-categories="sidebar.loadingCategories"
+				:integrations="appState.integrations"
+				:selected-integration-id="appState.selectedIntegrationId"
+				:selected-model="appState.selectedModel"
+				:available-models="appState.availableModels"
+				:models-loading="appState.modelsLoading"
+				:models-fallback-reason="appState.modelsFallbackReason"
+				:ai-selection-disabled="appState.loading"
+				:model-load="appState.modelLoad"
+				:focus-active="isFocusSessionActive"
+				:focus-status="focusState.status"
+				:focus-elapsed-seconds="focusState.elapsedSeconds"
+				:focus-context-label="focusContextLabel"
+				@close="sidebar.closeSidebar"
+				@return-to-focus="handleReturnToFocus"
+				@toggle-workspace="sidebar.toggleWorkspaceDropdown"
+				@select-workspace="handleSelectWorkspace"
+				@reconnect-workspace="reconnectCloudWorkspace"
+				@toggle-category="sidebar.toggleCategoryDropdown"
+				@select-category="handleSelectCategory"
+				@select-task="handleSelectTask"
+				@select-integration="selectIntegration"
+				@select-model="setIntegrationModel"
+				@refresh-models="refreshModels"
+				@open-settings="handleOpenSettings"
+			/>
+		</template>
 
-		<div class="app-main">
-			<div class="app-main-content">
-				<div
-					v-if="
-						showWebGpuWarning ||
-						notificationState.firedReminders.length > 0 ||
-						(activeWorkspaceDisconnected &&
-							activeView !== 'settings' &&
-							activeView !== 'workspace-settings')
-					"
-					class="app-banners"
+		<template #banners>
+			<UiBanner
+				v-if="showWebGpuWarning"
+				variant="warning"
+				icon="plug"
+				title="WebGPU unavailable"
+				message="Your browser does not support WebGPU, so in-browser AI models cannot run here. Use Chrome or Edge, or configure an HTTP AI integration."
+				dismissible
+				@dismiss="webGpuWarningDismissed = true"
+			/>
+			<FiredReminderBanner
+				v-for="reminder in notificationState.firedReminders"
+				:key="`${reminder.workspaceId}:${reminder.categoryId}:${reminder.id}`"
+				:reminder="reminder"
+				@snooze="(minutes) => void snoozeFiredReminder(reminder, minutes)"
+				@dismiss="void dismissFiredReminder(reminder)"
+			/>
+			<UiBanner
+				v-if="
+					activeWorkspaceDisconnected &&
+					activeView !== 'settings' &&
+					activeView !== 'workspace-settings'
+				"
+				variant="warning"
+				:message="`Cloud workspace &quot;${appState.activeWorkspace?.name ?? appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
+			>
+				<UiButton
+					size="xs"
+					variant="secondary"
+					icon="reset"
+					:disabled="cloudStates[appState.activeWorkspaceId ?? '']?.status === 'connecting'"
+					@click="appState.activeWorkspaceId && reconnectCloudWorkspace(appState.activeWorkspaceId)"
 				>
-					<UiBanner
-						v-if="showWebGpuWarning"
-						variant="warning"
-						icon="plug"
-						title="WebGPU unavailable"
-						message="Your browser does not support WebGPU, so in-browser AI models cannot run here. Use Chrome or Edge, or configure an HTTP AI integration."
-						dismissible
-						@dismiss="webGpuWarningDismissed = true"
-					/>
-					<FiredReminderBanner
-						v-for="reminder in notificationState.firedReminders"
-						:key="`${reminder.workspaceId}:${reminder.categoryId}:${reminder.id}`"
-						:reminder="reminder"
-						@snooze="(minutes) => void snoozeFiredReminder(reminder, minutes)"
-						@dismiss="void dismissFiredReminder(reminder)"
-					/>
-					<UiBanner
-						v-if="
-							activeWorkspaceDisconnected &&
-							activeView !== 'settings' &&
-							activeView !== 'workspace-settings'
-						"
-						variant="warning"
-						:message="`Cloud workspace &quot;${appState.activeWorkspace?.name ?? appState.activeWorkspaceId}&quot; is currently ${cloudStates[appState.activeWorkspaceId ?? '']?.status ?? 'disconnected'}. Connect to the server to view or edit its data.`"
-					>
-						<UiButton
-							size="xs"
-							variant="secondary"
-							icon="reset"
-							:disabled="cloudStates[appState.activeWorkspaceId ?? '']?.status === 'connecting'"
-							@click="appState.activeWorkspaceId && reconnectCloudWorkspace(appState.activeWorkspaceId)"
-						>
-							Reconnect
-						</UiButton>
-					</UiBanner>
-				</div>
-				<DashboardView
-					v-if="activeView === 'dashboard'"
-					@open-settings="navigateTo('settings')"
-				/>
-				<CategoryOverviewView
-					v-else-if="activeView === 'category-overview'"
-					@back="navigateTo('dashboard')"
-				/>
-				<TaskOverviewView
-					v-else-if="activeView === 'task-overview'"
-					@back-to-category="openCategoryOverview"
-					@back-to-workspace="navigateTo('dashboard')"
-				/>
-				<WorkspaceSettingsView
-					v-else-if="activeView === 'workspace-settings'"
-					@back="navigateTo('dashboard')"
-				/>
-				<CategorySettingsView
-					v-else-if="activeView === 'category-settings'"
-					@back="navigateTo('dashboard')"
-				/>
-				<AiQueueView
-					v-else-if="activeView === 'ai-queue'"
-					@back="navigateTo('settings')"
-				/>
-				<FocusModeView
-					v-else-if="activeView === 'focus'"
-					@exit="navigateTo('dashboard')"
-				/>
-				<SettingsView
-					v-else
-					@back="navigateTo('dashboard')"
-				/>
-			</div>
+					Reconnect
+				</UiButton>
+			</UiBanner>
+		</template>
 
+		<DashboardView
+			v-if="activeView === 'dashboard'"
+			@open-settings="navigateTo('settings')"
+		/>
+		<CategoryOverviewView
+			v-else-if="activeView === 'category-overview'"
+			@back="navigateTo('dashboard')"
+		/>
+		<TaskOverviewView
+			v-else-if="activeView === 'task-overview'"
+			@back-to-category="openCategoryOverview"
+			@back-to-workspace="navigateTo('dashboard')"
+		/>
+		<WorkspaceSettingsView
+			v-else-if="activeView === 'workspace-settings'"
+			@back="navigateTo('dashboard')"
+		/>
+		<CategorySettingsView
+			v-else-if="activeView === 'category-settings'"
+			@back="navigateTo('dashboard')"
+		/>
+		<AiQueueView
+			v-else-if="activeView === 'ai-queue'"
+			@back="navigateTo('settings')"
+		/>
+		<FocusModeView
+			v-else-if="activeView === 'focus'"
+			@exit="navigateTo('dashboard')"
+		/>
+		<SettingsView
+			v-else
+			@back="navigateTo('dashboard')"
+		/>
+
+		<template #bottom-bar>
 			<BottomNavBar
 				:show-menu-button="!sidebar.isOpen.value || !sidebar.isPersistentMode.value"
 				:pulse-menu-button="appState.modelLoad.state === 'loading'"
-				:show-return-to-focus="isFocusSessionActive && activeView !== 'focus'"
 				:breadcrumbs="breadcrumbs"
 				:history-entries="historyEntries"
 				@open-menu="sidebar.openSidebar"
-				@return-to-focus="handleReturnToFocus"
 				@select-crumb="handleSelectBreadcrumb"
 				@back="handleNavigateBack"
 				@select-history="handleSelectHistoryEntry"
-			/>
-		</div>
+			>
+				<template #actions>
+					<UiButton
+						v-if="isFocusSessionActive && activeView !== 'focus'"
+						variant="secondary"
+						size="sm"
+						icon="bullseye"
+						class="focus-return-btn"
+						aria-label="Return to active Focus Mode"
+						tooltip="Return to Focus Mode"
+						@click="handleReturnToFocus"
+					/>
+				</template>
+			</BottomNavBar>
+		</template>
 
-		<ConfirmDialog
-			:open="leaveFocusConfirmOpen"
-			title="Leave Focus Mode?"
-			message="Focus Mode is currently active. Leaving this screen will keep your session running in the background so you can return anytime from the sidebar or bottom bar."
-			confirm-label="Leave & Keep Active"
-			cancel-label="Stay in Focus Mode"
-			@confirm="handleConfirmLeaveFocus"
-			@cancel="handleCancelLeaveFocus"
-		/>
-	</div>
+		<template #overlays>
+			<DemoScreenshotButton
+				v-if="!isTauriRuntime() && isDemoScreenshotEnabled()"
+				:location-name="buildScreenshotLocationName(breadcrumbs, activeView)"
+			/>
+			<ConfirmDialog
+				:open="leaveFocusConfirmOpen"
+				title="Leave Focus Mode?"
+				message="Focus Mode is currently active. Leaving this screen will keep your session running in the background so you can return anytime from the sidebar or bottom bar."
+				confirm-label="Leave & Keep Active"
+				cancel-label="Stay in Focus Mode"
+				@confirm="handleConfirmLeaveFocus"
+				@cancel="handleCancelLeaveFocus"
+			/>
+		</template>
+	</UiAppShell>
 </template>
 
 <style scoped>
-.app-shell {
-	display: flex;
-	flex-direction: row;
-	min-height: 100svh;
-	width: 100%;
-	background:
-		radial-gradient(
-			900px 520px at 12% -10%,
-			color-mix(in srgb, var(--accent) 7%, transparent),
-			transparent 65%
-		),
-		radial-gradient(
-			760px 460px at 90% 105%,
-			color-mix(in srgb, var(--accent) 5%, transparent),
-			transparent 65%
-		),
-		var(--bg);
+.focus-return-btn {
+	width: 32px;
+	height: 32px;
+	padding: 0;
+	flex-shrink: 0;
+	border-color: var(--accent-border);
+	background: color-mix(in srgb, var(--accent) 14%, var(--code-bg));
+	color: var(--accent);
+	user-select: none;
+	-webkit-user-select: none;
+	touch-action: manipulation;
 }
 
-.app-main {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-}
-
-.app-main-content {
-	flex: 1;
-	min-width: 0;
-	display: flex;
-	flex-direction: column;
-}
-
-.app-banners {
-	display: flex;
-	flex-direction: column;
-	gap: var(--space-sm);
-	max-width: 960px;
-	width: 100%;
-	margin: 0 auto;
-	padding: var(--space-md) var(--space-md) 0;
-	box-sizing: border-box;
+.focus-return-btn:hover {
+	border-color: var(--accent);
+	background: color-mix(in srgb, var(--accent) 22%, var(--code-bg));
 }
 </style>
