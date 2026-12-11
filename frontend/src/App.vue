@@ -60,7 +60,7 @@ const {
 	setIntegrationModel,
 	refreshModels,
 } = useAppState();
-const { loadDashboard } = useDashboardState();
+const { loadDashboard, categories: dashboardCategories } = useDashboardState();
 const sidebar = useSidebarState();
 useThemeState();
 const { cloudStates, initCloudListeners, reconnectCloudWorkspace, isWorkspaceUsable } =
@@ -117,6 +117,22 @@ const highlightedTaskKey = computed<string | null>(() => {
 	return null;
 });
 
+const breadcrumbWorkspaceCategories = computed(() => {
+	const merged: Record<string, any> = { ...sidebar.workspaceCategories };
+	const wid = appState.activeWorkspaceId;
+	if (wid && !merged[wid]?.length) {
+		if (dashboardCategories.value.length > 0) {
+			merged[wid] = dashboardCategories.value.map((cat) => ({
+				name: cat.id,
+				title: cat.title,
+			}));
+		} else if (appState.categories.length > 0) {
+			merged[wid] = appState.categories;
+		}
+	}
+	return merged;
+});
+
 const breadcrumbs = computed(() =>
 	buildBreadcrumbs({
 		activeView: activeView.value,
@@ -127,7 +143,7 @@ const breadcrumbs = computed(() =>
 		settingsCategoryTarget: settingsCategoryTarget.value,
 		focusTaskTarget: focusState.attachedTask,
 		workspaces: appState.settings?.workspaces ?? {},
-		workspaceCategories: sidebar.workspaceCategories as Record<string, any>,
+		workspaceCategories: breadcrumbWorkspaceCategories.value,
 		categoryInstances: sidebar.categoryInstances,
 	}),
 );

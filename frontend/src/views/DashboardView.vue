@@ -11,6 +11,7 @@ import AddCategoryDialog from '@/components/dashboard/AddCategoryDialog.vue';
 import EmptyWorkspaceWelcome from '@/components/dashboard/EmptyWorkspaceWelcome.vue';
 import TaskDetailModal from '@/components/dashboard/TaskDetailModal.vue';
 import WorkspaceTaskTable from '@/components/dashboard/WorkspaceTaskTable.vue';
+import { pickJsonFile } from '@/services/fileTransfer.js';
 import { canOpenLocalFolder, hasWebGpuSupport } from '@/services/platform.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useAppState } from '@/state/appState.js';
@@ -28,6 +29,7 @@ const {
 	error: workspaceActionError,
 	createBrowserWorkspace,
 	createSampleWorkspace,
+	importWorkspaceFromJson,
 } = useWorkspaceState();
 const supportsLocalFolder = canOpenLocalFolder();
 const webGpuSupported = hasWebGpuSupport();
@@ -190,7 +192,16 @@ async function handleCreateBrowserWorkspace(name: string): Promise<void> {
 async function handleCreateSampleWorkspace(): Promise<void> {
 	const ok = await createSampleWorkspace();
 	if (ok && appState.activeWorkspaceId) {
-		await loadDashboard();
+		await loadDashboard({ force: true });
+	}
+}
+
+async function handleImportWorkspace(): Promise<void> {
+	const jsonText = await pickJsonFile();
+	if (!jsonText) return;
+	const imported = await importWorkspaceFromJson(jsonText);
+	if (imported && appState.activeWorkspaceId) {
+		await loadDashboard({ force: true });
 	}
 }
 
@@ -219,7 +230,7 @@ watch(
 			:actions="headerActions"
 		/>
 
-		<ErrorBanner :message="error" />
+		<ErrorBanner :message="error || workspaceActionError" />
 
 		<EmptyWorkspaceWelcome
 			v-if="!appState.activeWorkspaceId && !loading"
@@ -229,6 +240,7 @@ watch(
 			:web-gpu-supported="webGpuSupported"
 			@create-workspace="handleCreateBrowserWorkspace"
 			@create-sample-workspace="handleCreateSampleWorkspace"
+			@import-workspace="handleImportWorkspace"
 			@open-settings="emit('openSettings')"
 		/>
 
@@ -241,7 +253,7 @@ watch(
 				storage-key="dashboard-sandbox-overview"
 				icon="assistant"
 				title="Welcome to the Waypoint Sandbox"
-				message="Everything here runs locally in your browser. Open a category to manage tasks, click Focus in the header to test hands-free voice logging with Whisper, or open Settings to choose your WebGPU model and voice."
+				message="Open any category to configure its lifecycle stages and stage agents, click a task to inspect its checklist and AI chat history, or export your workspace from Workspace Settings to continue on Desktop."
 			/>
 
 			<section class="dashboard-section" aria-labelledby="categories-heading">

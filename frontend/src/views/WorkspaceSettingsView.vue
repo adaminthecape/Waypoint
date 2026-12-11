@@ -3,6 +3,7 @@ import { computed, onMounted, ref, watch } from 'vue';
 import type { WorkspaceConfig } from '@core/config/app-config.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import WorkspaceSettings from '@/components/settings/WorkspaceSettings.vue';
+import { downloadJsonFile } from '@/services/fileTransfer.js';
 import { useAppState } from '@/state/appState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useSidebarState } from '@/state/sidebarState.js';
@@ -13,7 +14,7 @@ const emit = defineEmits<{
 }>();
 
 const { state: appState, initializeAppState, updateWorkspace, selectWorkspace } = useAppState();
-const { openWorkspaceFolder } = useWorkspaceState();
+const { openWorkspaceFolder, exportWorkspaceJson } = useWorkspaceState();
 const { settingsWorkspaceId, openCategorySettings } = useNavigationState();
 const sidebar = useSidebarState();
 
@@ -93,6 +94,17 @@ async function handleOpenFolder(): Promise<void> {
 	await openWorkspaceFolder(targetWorkspaceId.value);
 }
 
+async function handleExportWorkspace(): Promise<void> {
+	const wid = targetWorkspaceId.value;
+	if (!wid) {
+		return;
+	}
+	const json = await exportWorkspaceJson(wid);
+	if (json) {
+		downloadJsonFile(`${wid}.waypoint.json`, json);
+	}
+}
+
 function handleConfigureCategory(categoryId: string): void {
 	if (!targetWorkspaceId.value) {
 		return;
@@ -116,6 +128,7 @@ function handleConfigureCategory(categoryId: string): void {
 			@save="handleSave"
 			@select="handleSelect"
 			@open-folder="handleOpenFolder"
+			@export-workspace="handleExportWorkspace"
 			@configure-category="handleConfigureCategory"
 			@back="emit('back')"
 		/>

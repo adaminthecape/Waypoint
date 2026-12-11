@@ -20,6 +20,7 @@ const emit = defineEmits<{
 	configure: [id: string];
 	remove: [id: string];
 	reconnect: [id: string];
+	importWorkspace: [];
 }>();
 
 const supportsLocalFolder = canOpenLocalFolder();
@@ -41,10 +42,25 @@ function statusLabel(state?: CloudConnectionState): string {
 <template>
 	<UiCard padding="md">
 		<section class="workspace-list" aria-labelledby="workspaces-heading">
-			<UiHeading id="workspaces-heading" :level="2">Workspaces</UiHeading>
+			<div class="list-header">
+				<UiHeading id="workspaces-heading" :level="2">Workspaces</UiHeading>
+				<UiButton
+					size="sm"
+					variant="secondary"
+					icon="folder-open"
+					:disabled="loading"
+					@click="emit('importWorkspace')"
+				>
+					Import (.json)
+				</UiButton>
+			</div>
 
 			<p v-if="Object.keys(workspaces).length === 0" class="empty-note">
-				No workspaces configured yet. Add one below to connect a folder or cloud server.
+				{{
+					supportsLocalFolder
+						? 'No workspaces configured yet. Add one below to connect a folder or cloud server.'
+						: 'No workspaces yet. Create a browser workspace, import a .json export, or connect a self-hosted LAN server below.'
+				}}
 			</p>
 
 			<ul v-else class="items">
@@ -136,6 +152,14 @@ function statusLabel(state?: CloudConnectionState): string {
 	flex-direction: column;
 	gap: var(--space-sm);
 	text-align: left;
+}
+
+.list-header {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-sm);
 }
 
 .empty-note {

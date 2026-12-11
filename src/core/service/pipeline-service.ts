@@ -20,7 +20,13 @@ import {
 	type ToolEvent,
 } from '../llm/runner.js';
 import { assertThinkingLevel, type ThinkingLevel } from '../llm/thinking.js';
-import type { ChatHistoryTurn } from '../pipeline/chat-history.js';
+import type { ChatHistoryToolCall, ChatHistoryTurn } from '../pipeline/chat-history.js';
+import {
+	exportWorkspaceBundle,
+	importWorkspaceBundle,
+	type WorkspaceBundle,
+	type WorkspaceImportResult,
+} from './workspace-bundle.js';
 import type { ChatTurn } from '../llm/chat.js';
 import {
 	FocusAgent,
@@ -244,7 +250,7 @@ export interface PipelineService {
 	transitionInstance(
 		id: string,
 		target: Stage,
-		options?: { category?: string },
+		options?: { category?: string; skipStageAgent?: boolean },
 	): Promise<TransitionResult>;
 	/** Sends one message in a chat about an instance. The saved history is the context and is updated on success. */
 	chatWithInstance(input: {
@@ -270,6 +276,13 @@ export interface PipelineService {
 		workspaceId?: string;
 		category: string;
 		id: string;
+	}): Promise<void>;
+	/** Appends pre-formed turns to an instance's chat history without calling an LLM. */
+	appendChatHistory(input: {
+		workspaceId?: string;
+		category: string;
+		id: string;
+		turns: Array<{ role: ChatHistoryTurn['role']; text: string; tools?: ChatHistoryToolCall[] }>;
 	}): Promise<void>;
 	/** Runs one Focus Mode turn (silent logging/tool capture or brief spoken reply). */
 	runFocusTurn(input: {
@@ -330,6 +343,10 @@ export interface PipelineService {
 	listWorkspaces(): Promise<WorkspaceList>;
 	addWorkspace(input: { name: string; path: string; description?: string }): Promise<void>;
 	selectWorkspace(name: string): Promise<void>;
+	/** Exports a workspace's categories, agents, tasks, and chat histories as a portable bundle. */
+	exportWorkspaceBundle(workspaceId?: string): Promise<WorkspaceBundle>;
+	/** Imports a portable workspace bundle into the given or active workspace ID. */
+	importWorkspaceBundle(bundle: unknown, workspaceId?: string): Promise<WorkspaceImportResult>;
 	hasSecret(name: string): Promise<boolean>;
 	setSecret(name: string, value: string): Promise<void>;
 	deleteSecret(name: string): Promise<void>;
@@ -705,7 +722,7 @@ export function createPipelineService({
 			const wid = await this.wid();
 			return transitionInstance(app, wid, id, target, {
 				category: options.category,
-				queue,
+				queue: options.skipStageAgent ? undefined : queue,
 			});
 		},
 
@@ -793,6 +810,12 @@ export function createPipelineService({
 			assertCategoryName(input.category);
 			const wid = input.workspaceId ?? (await this.wid());
 			await new AgentOrchestrator(app, wid).clearChatHistory(input.category, input.id);
+		},
+
+		async appendChatHistory(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			await app.instances().appendChatHistory(wid, input.category, input.id, input.turns);
 		},
 
 		async runFocusTurn(input) {
@@ -1001,6 +1024,21 @@ export function createPipelineService({
 
 		async selectWorkspace(name) {
 			await workspaces.select(requireText(name, 'Workspace name'));
+		},
+
+		async exportWorkspaceBundle(workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			const appConfig = await config.get();
+			const ws = appConfig.workspaces[wid];
+			return exportWorkspaceBundle(app, wid, {
+				name: ws?.name ?? wid,
+				...(ws?.description ? { description: ws.description } : {}),
+			});
+		},
+
+		async importWorkspaceBundle(bundle, workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return importWorkspaceBundle(app, wid, bundle);
 		},
 
 		async hasSecret(name) {

@@ -6,6 +6,10 @@ import {
 	type LocalWorkspaceConfig,
 	type WorkspaceConfig,
 } from '@core/config/app-config.js';
+import { appendLinesToSection } from '@core/pipeline/instances/document-helpers.js';
+import { renderNoteBody } from '@core/pipeline/instances/templates.js';
+import { workspaceBundleSchema, type WorkspaceBundle } from '@core/service/workspace-bundle.js';
+import { localTimestamp } from '@core/utils/time.js';
 import {
 	canOpenLocalFolder,
 	openWorkspaceFolder as openFolderInPlatformExplorer,
@@ -357,21 +361,254 @@ export async function createBrowserWorkspace(name: string, description?: string)
 	});
 }
 
+function buildSampleWorkspaceBundle(): WorkspaceBundle {
+	const now = localTimestamp();
+	const makeInstance = (
+		id: string,
+		category: string,
+		categoryTitle: string,
+		stage: string,
+		body: string,
+		options?: { checklist?: Array<{ text: string; done?: boolean }>; notes?: string[] },
+	): string => {
+		let content = renderNoteBody(
+			{ id, category, status: stage, created_at: now },
+			categoryTitle,
+			'## Checklist\n\n## Notes\n',
+			body,
+		);
+		if (options?.checklist?.length) {
+			content = appendLinesToSection(
+				content,
+				'Checklist',
+				options.checklist.map((item) => `- [${item.done ? 'x' : ' '}] ${item.text}`),
+			);
+		}
+		if (options?.notes?.length) {
+			content = appendLinesToSection(
+				content,
+				'Notes',
+				options.notes.map((note, idx) => `- [${idx + 1}] (${now}) ${note}`),
+			);
+		}
+		return content;
+	};
+
+	return {
+		version: 1,
+		exportedAt: now,
+		workspace: {
+			name: 'Family Hub',
+			description: 'Sample family productivity pipeline showcasing stages, stage agents, and task AI chats',
+		},
+		categories: [
+			{
+				id: 'meals',
+				metadata: {
+					name: 'meals',
+					title: 'Meals & Groceries',
+					description: 'Plan weekly dinners, dietary notes, and grocery runs.',
+				},
+				template: '## Checklist\n\n## Notes\n',
+				data: {
+					dietary_notes: 'No peanuts; vegetarian Mondays',
+					weekly_budget: '$180',
+				},
+				agents: {
+					active: {
+						name: 'meal-planner',
+						description: 'Turns a meal idea into a grocery checklist and prep timeline when moved to active.',
+						tools: ['add_to_checklist', 'add_note'],
+						systemPrompt:
+							'You are a practical family meal planner. Respect category dietary notes and break the meal into a short grocery checklist and 15-minute prep steps.',
+					},
+					completed: {
+						name: 'pantry-logger',
+						description: 'Logs leftovers and reusable ingredients after a meal is completed.',
+						tools: ['add_note', 'set_category_data'],
+						systemPrompt:
+							'Summarize leftover ingredients and note whether this meal should be repeated.',
+					},
+				},
+				reminders: [],
+				instances: [
+					{
+						id: '2026-12-11_100000',
+						stage: 'active',
+						content: makeInstance(
+							'2026-12-11_100000',
+							'meals',
+							'Meals & Groceries',
+							'active',
+							'# Taco Night & Grocery Run\n\nThursday family dinner for 4 people. Keep it peanut-free and quick to prep after work.',
+							{
+								checklist: [
+									{ text: 'Corn tortillas & black beans', done: true },
+									{ text: 'Avocados, lime, cilantro, salsa' },
+									{ text: 'Shredded cheese & sour cream' },
+									{ text: 'Marinate chicken / season tofu at 5:30 PM' },
+								],
+							},
+						),
+						chatHistory: [
+							{
+								role: 'user',
+								text: 'Break this down into a quick grocery list and prep order for 4 people.',
+								tools: [],
+								created_at: now,
+							},
+							{
+								role: 'assistant',
+								text: 'I added a 4-item grocery and prep checklist based on your Meals & Groceries rules (peanut-free, 4 servings). Start the protein/tofu at 5:30 PM while warming tortillas so dinner is ready by 6:00 PM.',
+								tools: [{ name: 'add_to_checklist', ok: true, detail: 'Added 4 grocery & prep items' }],
+								created_at: now,
+							},
+						],
+					},
+					{
+						id: '2026-12-11_100001',
+						stage: 'pending',
+						content: makeInstance(
+							'2026-12-11_100001',
+							'meals',
+							'Meals & Groceries',
+							'pending',
+							'# Sunday Meal Prep: Overnight Oats & Soup\n\nBatch-prep breakfasts and lunches for Monday–Wednesday. Move this task to Active to trigger the meal-planner stage agent.',
+						),
+						chatHistory: [],
+					},
+					{
+						id: '2026-12-11_100002',
+						stage: 'completed',
+						content: makeInstance(
+							'2026-12-11_100002',
+							'meals',
+							'Meals & Groceries',
+							'completed',
+							'# Monday Vegetarian Pasta Bake\n\nRoasted zucchini, marinara, and mozzarella bake.',
+							{
+								notes: ['Kids loved the crispy cheese topping — 2 lunch portions left for Tuesday.'],
+							},
+						),
+						chatHistory: [],
+					},
+				],
+			},
+			{
+				id: 'home',
+				metadata: {
+					name: 'home',
+					title: 'Home & Chores',
+					description: 'Household repairs, maintenance checklists, and weekend projects.',
+				},
+				template: '## Checklist\n\n## Notes\n',
+				data: {},
+				agents: {
+					active: {
+						name: 'chore-planner',
+						description: 'Lists tools, parts, and safety checks when a home task starts.',
+						tools: ['add_to_checklist', 'add_note'],
+						systemPrompt:
+							'You are a helpful home-maintenance assistant. List required tools, parts, and step-by-step safety checks.',
+					},
+				},
+				reminders: [],
+				instances: [
+					{
+						id: '2026-12-11_100003',
+						stage: 'active',
+						content: makeInstance(
+							'2026-12-11_100003',
+							'home',
+							'Home & Chores',
+							'active',
+							'# Fix Leaky Kitchen Faucet\n\nSlow drip from the single-handle Moen kitchen tap when shut off.',
+							{
+								checklist: [
+									{ text: 'Shut off hot & cold valves under sink' },
+									{ text: 'Remove handle cap with hex wrench' },
+									{ text: 'Replace 1255 cartridge & test for drips' },
+								],
+							},
+						),
+						chatHistory: [
+							{
+								role: 'user',
+								text: 'What should I check before taking the handle off?',
+								tools: [],
+								created_at: now,
+							},
+							{
+								role: 'assistant',
+								text: 'Turn off both supply valves under the sink and open the faucet briefly to release water pressure. Keep a towel and small bowl handy for residual water in the cartridge housing.',
+								tools: [{ name: 'add_to_checklist', ok: true, detail: 'Added shutoff & cartridge steps' }],
+								created_at: now,
+							},
+						],
+					},
+					{
+						id: '2026-12-11_100004',
+						stage: 'paused',
+						content: makeInstance(
+							'2026-12-11_100004',
+							'home',
+							'Home & Chores',
+							'paused',
+							'# Organize Garage Shelves\n\nSort camping gear, seasonal bins, and kids bikes.',
+							{
+								notes: ['Paused until the clear 60L storage totes arrive on Friday.'],
+							},
+						),
+						chatHistory: [],
+					},
+				],
+			},
+			{
+				id: 'trips',
+				metadata: {
+					name: 'trips',
+					title: 'Weekend Trips',
+					description: 'Outings, packing lists, and booking reminders.',
+				},
+				template: '## Checklist\n\n## Notes\n',
+				data: {},
+				agents: {},
+				reminders: [],
+				instances: [
+					{
+						id: '2026-12-11_100005',
+						stage: 'pending',
+						content: makeInstance(
+							'2026-12-11_100005',
+							'trips',
+							'Weekend Trips',
+							'pending',
+							'# Saturday Botanical Garden Visit\n\nPack water bottles, sunscreen, and snacks. Open this task to chat with the in-browser AI or test voice logging in Focus Mode.',
+						),
+						chatHistory: [],
+					},
+				],
+			},
+		],
+	};
+}
+
 /**
- * Creates a pre-populated sample workspace so first-time users can explore categories and tasks immediately.
+ * Creates a pre-populated Family Hub sample workspace so first-time users immediately see
+ * categories, lifecycle stages, stage agents, checklists, and AI chat history in action.
  */
 export async function createSampleWorkspace(): Promise<boolean> {
 	const { settings } = useSettingsState();
 	const existingIds = Object.keys(settings.value?.workspaces ?? {});
-	const id = slugifyWorkspaceId('Getting Started', existingIds);
+	const id = slugifyWorkspaceId('Family Hub', existingIds);
 
 	const created = await addWorkspace({
 		type: 'local',
 		id,
-		name: 'Getting Started',
+		name: 'Family Hub',
 		path: `/${id}`,
-		description: 'Sample workspace to explore Waypoint',
-		select: true,
+		description: 'Sample family productivity pipeline showcasing stages, stage agents, and task AI chats',
+		select: false,
 	});
 	if (!created) {
 		return false;
@@ -379,23 +616,76 @@ export async function createSampleWorkspace(): Promise<boolean> {
 
 	const seeded = await runner.run(async () => {
 		const service = await getPipelineService();
-		await service.createCategory('inbox', 'Inbox', '', { workspaceId: id });
-		await service.createCategory('projects', 'Projects', '', { workspaceId: id });
-		await service.createNote({
-			category: 'inbox',
-			text: 'Try chatting with the in-browser AI assistant on this task, or test voice input with the microphone button.',
-		});
-		await service.createNote({
-			category: 'inbox',
-			text: 'Click "Add Task" or "Add Category" on the dashboard to organize your own work.',
-		});
-		await service.createNote({
-			category: 'projects',
-			text: 'Explore App Settings anytime to switch themes, pick a different WebGPU/Whisper model, or connect a LAN cloud server.',
-		});
+		await service.importWorkspaceBundle(buildSampleWorkspaceBundle(), id);
 		return true;
 	});
-	return seeded ?? false;
+	if (!seeded) {
+		return false;
+	}
+
+	await selectWorkspace(id);
+	return true;
+}
+
+/**
+ * Exports a workspace's categories, agents, tasks, and chat histories as a formatted JSON string.
+ */
+export async function exportWorkspaceJson(workspaceId?: string): Promise<string | null> {
+	const result = await runner.run(async () => {
+		const service = await getPipelineService();
+		const bundle = await service.exportWorkspaceBundle(workspaceId);
+		return JSON.stringify(bundle, null, 2);
+	});
+	return result ?? null;
+}
+
+/**
+ * Imports a portable workspace bundle JSON string into a new workspace and selects it.
+ */
+export async function importWorkspaceFromJson(
+	jsonText: string,
+): Promise<{ workspaceId: string; categoriesImported: number; instancesImported: number } | null> {
+	const result = await runner.run(async () => {
+		let parsed: unknown;
+		try {
+			parsed = JSON.parse(jsonText);
+		} catch {
+			throw new Error('Selected file is not valid JSON.');
+		}
+		const validation = workspaceBundleSchema.safeParse(parsed);
+		if (!validation.success) {
+			throw new Error('Selected file is not a valid Waypoint workspace export.');
+		}
+		const bundle = validation.data;
+		const bundleName = bundle.workspace.name.trim() || 'Imported Workspace';
+		const bundleDescription = bundle.workspace.description;
+
+		const { settings } = useSettingsState();
+		const existingIds = Object.keys(settings.value?.workspaces ?? {});
+		const id = slugifyWorkspaceId(bundleName, existingIds);
+
+		const created = await addWorkspace({
+			type: 'local',
+			id,
+			name: bundleName,
+			path: `/${id}`,
+			description: bundleDescription,
+			select: false,
+		});
+		if (!created) {
+			throw new Error('Failed to register imported workspace.');
+		}
+
+		const service = await getPipelineService();
+		const importResult = await service.importWorkspaceBundle(parsed, id);
+		await selectWorkspace(id);
+		return {
+			workspaceId: id,
+			categoriesImported: importResult.categoriesImported,
+			instancesImported: importResult.instancesImported,
+		};
+	});
+	return result ?? null;
 }
 
 /** Exposes reactive workspace selection state and management actions. */
@@ -419,6 +709,8 @@ export function useWorkspaceState() {
 		addWorkspace,
 		createBrowserWorkspace,
 		createSampleWorkspace,
+		exportWorkspaceJson,
+		importWorkspaceFromJson,
 		updateWorkspace,
 		removeWorkspace,
 		openWorkspaceFolder,

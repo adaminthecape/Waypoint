@@ -19,6 +19,7 @@ const props = defineProps<{
 const emit = defineEmits<{
 	createWorkspace: [name: string];
 	createSampleWorkspace: [];
+	importWorkspace: [];
 	openSettings: [];
 }>();
 
@@ -41,10 +42,34 @@ function handleCreate(): void {
 				<UiHeading
 					:level="1"
 					align="center"
-					subtitle="Organize tasks, automate workflows with AI, and capture ideas by voice — saved privately in your browser."
+					subtitle="A structured task pipeline with custom categories, lifecycle stages, and per-stage AI agents — running privately in your browser."
 				>
 					Welcome to Waypoint
 				</UiHeading>
+			</div>
+
+			<div class="pipeline-steps" aria-label="How Waypoint works">
+				<div class="pipeline-step">
+					<AppIcon name="category" class="step-icon" />
+					<div>
+						<strong>Categorized Pipelines</strong>
+						<span>Each category defines its own stages, templates, and shared data.</span>
+					</div>
+				</div>
+				<div class="pipeline-step">
+					<AppIcon name="assistant" class="step-icon" />
+					<div>
+						<strong>Per-Stage AI Agents</strong>
+						<span>Tasks move from pending to active and completed with stage-specific agents and task chat.</span>
+					</div>
+				</div>
+				<div class="pipeline-step">
+					<AppIcon name="save" class="step-icon" />
+					<div>
+						<strong>Zero-Install Sandbox</strong>
+						<span>Stored locally in your browser. Export as JSON anytime to continue in the Desktop app.</span>
+					</div>
+				</div>
 			</div>
 
 			<UiBanner v-if="error" variant="error" :message="error" />
@@ -52,16 +77,16 @@ function handleCreate(): void {
 			<UiBanner
 				v-if="!supportsLocalFolder && !webGpuSupported"
 				variant="warning"
-				message="Built-in AI features aren't supported in this browser. Use Chrome or Edge for on-device AI, or continue managing tasks here."
+				message="In-browser WebGPU AI preview isn't supported in this browser. You can still explore the full pipeline, or use Chrome/Edge or the Desktop app for AI features."
 			/>
 
 			<div v-else-if="!supportsLocalFolder" class="ai-ready-note">
 				<div class="ai-ready-header">
-					<UiBadge variant="accent">Private &amp; Built-in</UiBadge>
+					<UiBadge variant="accent">Browser Sandbox</UiBadge>
 				</div>
 				<p class="ai-ready-copy">
 					<AppIcon name="assistant" class="ai-ready-icon" />
-					<span>Smart AI assistant and voice features run privately right in your browser — no account or setup required.</span>
+					<span>Includes a lightweight offline AI preview (WebGPU) and local Whisper voice input. For full-power local or cloud AI models, export your workspace to the Desktop app.</span>
 				</p>
 			</div>
 
@@ -93,7 +118,16 @@ function handleCreate(): void {
 					:disabled="loading"
 					@click="emit('createSampleWorkspace')"
 				>
-					Try Sample Workspace
+					Explore Sample Workspace
+				</UiButton>
+
+				<UiButton
+					variant="secondary"
+					icon="folder-open"
+					:disabled="loading"
+					@click="emit('importWorkspace')"
+				>
+					Import Workspace
 				</UiButton>
 
 				<UiButton
@@ -102,7 +136,7 @@ function handleCreate(): void {
 					:disabled="loading"
 					@click="emit('openSettings')"
 				>
-					Open App Settings
+					App Settings
 				</UiButton>
 			</div>
 			<ThemeDropdown class="theme-dropdown" :disabled="loading" />
@@ -144,6 +178,39 @@ function handleCreate(): void {
 	background: transparent;
 	color: var(--accent);
 	font-size: 1.25rem;
+}
+
+.pipeline-steps {
+	display: grid;
+	gap: var(--space-xs);
+}
+
+.pipeline-step {
+	display: flex;
+	align-items: flex-start;
+	gap: var(--space-sm);
+	padding: var(--space-sm) var(--space-md);
+	border-radius: var(--radius-md);
+	border: 1px solid var(--border);
+	background: var(--bg);
+	font-size: 0.85rem;
+	line-height: 1.4;
+}
+
+.pipeline-step strong {
+	display: block;
+	color: var(--text-h);
+	font-size: 0.875rem;
+}
+
+.pipeline-step span {
+	color: var(--text);
+}
+
+.step-icon {
+	color: var(--accent);
+	margin-top: 0.2rem;
+	flex-shrink: 0;
 }
 
 .ai-ready-note {

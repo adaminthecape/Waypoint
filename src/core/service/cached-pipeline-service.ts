@@ -76,6 +76,11 @@ export class CachedPipelineService implements PipelineService {
 				this.cache.delete(key);
 			}
 		}
+		for (const key of this.inflight.keys()) {
+			if (key.startsWith(prefix)) {
+				this.inflight.delete(key);
+			}
+		}
 	}
 
 	private setCached(key: string, ttlMs: number, value: unknown): void {
@@ -527,7 +532,7 @@ export class CachedPipelineService implements PipelineService {
 	async transitionInstance(
 		id: string,
 		target: Stage,
-		options?: { category?: string },
+		options?: { category?: string; skipStageAgent?: boolean },
 	): Promise<TransitionResult> {
 		const wid = await this.wid();
 		const result = await this.inner.transitionInstance(id, target, options);
@@ -571,6 +576,12 @@ export class CachedPipelineService implements PipelineService {
 	}): Promise<void> {
 		const wid = await this.resolveWid(input.workspaceId);
 		await this.inner.clearChatHistory({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:chat`);
+	}
+
+	async appendChatHistory(input: Parameters<PipelineService['appendChatHistory']>[0]): Promise<void> {
+		const wid = await this.resolveWid(input.workspaceId);
+		await this.inner.appendChatHistory({ ...input, workspaceId: wid });
 		this.invalidatePrefix(`ws:${wid}:inst:${input.category}:${input.id}:chat`);
 	}
 
@@ -694,6 +705,18 @@ export class CachedPipelineService implements PipelineService {
 	async selectWorkspace(name: string): Promise<void> {
 		await this.inner.selectWorkspace(name);
 		this.invalidatePrefix('app:');
+	}
+
+	async exportWorkspaceBundle(workspaceId?: string) {
+		const wid = await this.resolveWid(workspaceId);
+		return this.inner.exportWorkspaceBundle(wid);
+	}
+
+	async importWorkspaceBundle(bundle: unknown, workspaceId?: string) {
+		const wid = await this.resolveWid(workspaceId);
+		const result = await this.inner.importWorkspaceBundle(bundle, wid);
+		this.invalidatePrefix(`ws:${wid}:`);
+		return result;
 	}
 
 	async hasSecret(name: string): Promise<boolean> {

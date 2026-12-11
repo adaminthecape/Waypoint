@@ -114,10 +114,14 @@ function handleSubmit(): void {
 						:disabled="loading"
 						@click="mode = 'cloud'"
 					>
-						Cloud Server
+						{{ supportsLocalFolder ? 'Cloud Server' : 'Self-Hosted (LAN)' }}
 					</UiButton>
 				</div>
 			</div>
+
+			<p v-if="mode === 'cloud' && !supportsLocalFolder" class="self-hosted-note">
+				Advanced: connects to a self-hosted Waypoint LAN server you run yourself (not a hosted cloud service).
+			</p>
 
 			<form class="form-grid" @submit.prevent="handleSubmit">
 				<UiInput
@@ -232,6 +236,13 @@ function handleSubmit(): void {
 	align-items: center;
 	justify-content: space-between;
 	gap: var(--space-sm);
+}
+
+.self-hosted-note {
+	margin: 0;
+	font-size: 0.85rem;
+	color: var(--text);
+	line-height: 1.4;
 }
 
 .mode-toggle {

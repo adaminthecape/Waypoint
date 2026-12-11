@@ -20,6 +20,7 @@ const emit = defineEmits<{
 	configure: [id: string];
 	remove: [id: string];
 	reconnect: [id: string];
+	importWorkspace: [];
 	add: [payload: NewWorkspaceInput];
 	testCloud: [payload: { cloudUrl: string; serverKey: string }];
 }>();
@@ -36,6 +37,7 @@ const emit = defineEmits<{
 			@configure="emit('configure', $event)"
 			@remove="emit('remove', $event)"
 			@reconnect="emit('reconnect', $event)"
+			@import-workspace="emit('importWorkspace')"
 		/>
 
 		<AddWorkspaceForm

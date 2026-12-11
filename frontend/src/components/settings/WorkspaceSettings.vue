@@ -24,6 +24,7 @@ const emit = defineEmits<{
 	save: [payload: WorkspaceConfig];
 	select: [];
 	openFolder: [];
+	exportWorkspace: [];
 	configureCategory: [categoryId: string];
 	back: [];
 }>();
@@ -47,6 +48,16 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 			variant: 'secondary',
 			disabled: props.loading || !props.workspace,
 			onClick: () => emit('openFolder'),
+		});
+	}
+	if (props.workspace && !isCloud.value) {
+		actions.push({
+			id: 'export-workspace',
+			label: 'Export JSON',
+			icon: 'save',
+			variant: 'secondary',
+			disabled: props.loading,
+			onClick: () => emit('exportWorkspace'),
 		});
 	}
 	if (!props.isActive && props.workspace) {

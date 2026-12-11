@@ -288,4 +288,21 @@ export class InstanceService {
 	async clearChatHistory(wid: string, cid: string, id: string): Promise<void> {
 		await this.adm.instance(wid, cid).removeChatHistory(id);
 	}
+	/** Creates an instance directly with raw Markdown content, falling back to a fresh ID if taken. */
+	async createRawInstance(
+		wid: string,
+		cid: string,
+		stage: Stage,
+		preferredId: string,
+		content: string,
+	): Promise<string> {
+		const instanceApi = this.adm.instance(wid, cid);
+		const created = await instanceApi.createInstance({ stage, id: preferredId }, content);
+		if (created) {
+			return preferredId;
+		}
+		const fallbackId = await instanceApi.getNextAvailableInstanceId(new Date());
+		await instanceApi.createInstance({ stage, id: fallbackId }, content);
+		return fallbackId;
+	}
 }

@@ -59,10 +59,10 @@ const categories = computed<WorkspaceCategoryItem[]>(() => {
 /**
  * Loads dashboard categories and all task instances across categories for the active workspace.
  */
-export async function loadDashboard(): Promise<void> {
+export async function loadDashboard(options?: { force?: boolean }): Promise<void> {
 	const { state: appState } = useAppState();
 	const targetWid = appState.activeWorkspaceId ?? null;
-	if (inflightLoad && inflightLoad.wid === targetWid) {
+	if (!options?.force && inflightLoad && inflightLoad.wid === targetWid) {
 		return inflightLoad.promise;
 	}
 	const generation = ++loadGeneration;

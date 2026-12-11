@@ -4,6 +4,7 @@ import type { ThemeColorKey } from '@core/config/theme.js';
 import { isCloudWorkspace } from '@core/config/app-config.js';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import { pickJsonFile } from '@/services/fileTransfer.js';
 import { canOpenLocalFolder, isTauriRuntime } from '@/services/platform.js';
 import UiCategorizedNav from '@/components/ui/UiCategorizedNav.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
@@ -28,6 +29,7 @@ import {
 import { useNavigationState } from '@/state/navigationState.js';
 import { useSidebarState } from '@/state/sidebarState.js';
 import { useSttState } from '@/state/sttState.js';
+import { useWorkspaceState } from '@/state/workspaceState.js';
 import { useNotificationState } from '@/state/notificationState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
@@ -53,6 +55,7 @@ const {
 } = useAppState();
 
 const { openWorkspaceSettings, navigateTo } = useNavigationState();
+const { importWorkspaceFromJson } = useWorkspaceState();
 const { persistentSidebarSetting, setPersistentSidebar } = useSidebarState();
 const { cloudStates, reconnectCloudWorkspace, testCloudConnection } = useCloudState();
 const testingCloud = ref(false);
@@ -115,6 +118,12 @@ async function handleAddWorkspace(payload: NewWorkspaceInput): Promise<void> {
 	if (ok) {
 		addResetCount.value += 1;
 	}
+}
+
+async function handleImportWorkspace(): Promise<void> {
+	const jsonText = await pickJsonFile();
+	if (!jsonText) return;
+	await importWorkspaceFromJson(jsonText);
 }
 
 async function handleTestCloud(payload: { cloudUrl: string; serverKey: string }): Promise<void> {
@@ -263,6 +272,7 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				@configure="openWorkspaceSettings"
 				@remove="handleRemoveWorkspace"
 				@reconnect="handleReconnectWorkspace"
+				@import-workspace="handleImportWorkspace"
 				@test-cloud="handleTestCloud"
 				@add="handleAddWorkspace"
 			/>
