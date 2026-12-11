@@ -9,6 +9,7 @@ export type AppSettingsCategoryId =
 	| 'speech'
 	| 'notifications'
 	| 'theme'
+	| 'advanced'
 	| 'config';
 
 /** Top-level categories for the App Settings navigation container. */
@@ -47,6 +48,13 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 		description: 'Customize presets, colours, border radius, typography, and spacing.',
 		icon: 'palette',
 		keywords: ['theme', 'color', 'colour', 'dark', 'light', 'font', 'radius', 'padding', 'style'],
+	},
+	{
+		id: 'advanced',
+		label: 'Advanced',
+		description: 'Experimental and diagnostic tools for local models and runtime testing.',
+		icon: 'assistant',
+		keywords: ['advanced', 'experimental', 'voice', 'tts', 'kokoro', 'test', 'diagnostics'],
 	},
 	{
 		id: 'config',
@@ -151,6 +159,13 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 		keywords: ['save', 'custom', 'theme', 'preset', 'export'],
 	},
 	{
+		id: 'voice-model-test',
+		categoryId: 'advanced',
+		label: 'Voice Model Test',
+		description: 'Test local browser neural TTS models (Kokoro-82M, MMS-TTS) and Web Speech voices.',
+		keywords: ['voice', 'tts', 'kokoro', 'speech', 'audio', 'model', 'test', 'browser'],
+	},
+	{
 		id: 'settings-summary',
 		categoryId: 'config',
 		label: 'App Settings File',
@@ -162,13 +177,19 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 export interface AppSettingsPlatformOptions {
 	isTauri: boolean;
 	canOpenFolder: boolean;
+	enabledCategories?: readonly AppSettingsCategoryId[];
 }
 
 /** Returns App Settings categories filtered and tailored for the active runtime. */
 export function getAppSettingsCategories(
 	options: AppSettingsPlatformOptions,
 ): readonly CategorizedNavItem[] {
-	return APP_SETTINGS_CATEGORIES.filter((cat) => options.isTauri || cat.id !== 'config').map(
+	return APP_SETTINGS_CATEGORIES.filter((cat) => {
+		if (options.enabledCategories && !options.enabledCategories.includes(cat.id as AppSettingsCategoryId)) {
+			return false;
+		}
+		return options.isTauri || cat.id !== 'config';
+	}).map(
 		(cat) => {
 			if (cat.id === 'workspaces' && !options.canOpenFolder) {
 				return {
@@ -192,6 +213,12 @@ export function getAppSettingsSearchItems(
 	options: AppSettingsPlatformOptions,
 ): readonly CategorizedSearchItem[] {
 	return APP_SETTINGS_SEARCH_ITEMS.filter((item) => {
+		if (
+			options.enabledCategories &&
+			!options.enabledCategories.includes(item.categoryId as AppSettingsCategoryId)
+		) {
+			return false;
+		}
 		if (!options.isTauri && item.categoryId === 'config') {
 			return false;
 		}

@@ -6,6 +6,7 @@ import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import { pickJsonFile } from '@/services/fileTransfer.js';
 import { canOpenLocalFolder, isTauriRuntime } from '@/services/platform.js';
+import UiButton from '@/components/ui/UiButton.vue';
 import UiCategorizedNav from '@/components/ui/UiCategorizedNav.vue';
 import UiPageHeader, { type PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import {
@@ -19,6 +20,7 @@ import AiIntegrationsSettingsSection from '@/components/settings/sections/AiInte
 import SpeechSettingsSection from '@/components/settings/sections/SpeechSettingsSection.vue';
 import NotificationsSettingsSection from '@/components/settings/sections/NotificationsSettingsSection.vue';
 import ThemeSettingsSection from '@/components/settings/sections/ThemeSettingsSection.vue';
+import AdvancedSettingsSection from '@/components/settings/sections/AdvancedSettingsSection.vue';
 import SettingsFileSection from '@/components/settings/sections/SettingsFileSection.vue';
 import {
 	useAppState,
@@ -27,18 +29,35 @@ import {
 	type NewWorkspaceInput,
 } from '@/state/appState.js';
 import { useNavigationState } from '@/state/navigationState.js';
-import { useSidebarState } from '@/state/sidebarState.js';
+import { useSidebarShellState } from '@/state/sidebarShellState.js';
 import { useSttState } from '@/state/sttState.js';
 import { useWorkspaceState } from '@/state/workspaceState.js';
 import { useNotificationState } from '@/state/notificationState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
 
+const props = withDefaults(
+	defineProps<{
+		enabledCategories?: readonly AppSettingsCategoryId[];
+		defaultCategory?: AppSettingsCategoryId;
+		showAiQueueLink?: boolean;
+	}>(),
+	{
+		enabledCategories: undefined,
+		defaultCategory: 'workspaces',
+		showAiQueueLink: true,
+	},
+);
+
 const emit = defineEmits<{
 	back: [];
 }>();
 
-const activeCategory = ref<AppSettingsCategoryId>('workspaces');
+const activeCategory = ref<AppSettingsCategoryId>(
+	props.enabledCategories && !props.enabledCategories.includes(props.defaultCategory)
+		? (props.enabledCategories[0] ?? 'theme')
+		: props.defaultCategory,
+);
 
 const {
 	state,
@@ -56,7 +75,7 @@ const {
 
 const { openWorkspaceSettings, navigateTo } = useNavigationState();
 const { importWorkspaceFromJson } = useWorkspaceState();
-const { persistentSidebarSetting, setPersistentSidebar } = useSidebarState();
+const { persistentSidebarSetting, setPersistentSidebar } = useSidebarShellState();
 const { cloudStates, reconnectCloudWorkspace, testCloudConnection } = useCloudState();
 const testingCloud = ref(false);
 const cloudTestResult = ref<CloudTestStatus | null>(null);
@@ -142,10 +161,18 @@ async function handleTestCloud(payload: { cloudUrl: string; serverKey: string })
 const isTauri = isTauriRuntime();
 const supportsLocalFolder = canOpenLocalFolder();
 const settingsCategories = computed(() =>
-	getAppSettingsCategories({ isTauri, canOpenFolder: supportsLocalFolder }),
+	getAppSettingsCategories({
+		isTauri,
+		canOpenFolder: supportsLocalFolder,
+		enabledCategories: props.enabledCategories,
+	}),
 );
 const settingsSearchItems = computed(() =>
-	getAppSettingsSearchItems({ isTauri, canOpenFolder: supportsLocalFolder }),
+	getAppSettingsSearchItems({
+		isTauri,
+		canOpenFolder: supportsLocalFolder,
+		enabledCategories: props.enabledCategories,
+	}),
 );
 
 const workspacePendingRemoval = ref<string | null>(null);
@@ -283,6 +310,7 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				:selected-integration-id="state.selectedIntegrationId"
 				:configured-secrets="state.configuredSecrets"
 				:loading="state.loading"
+				:show-queue-link="props.showAiQueueLink"
 				@select="handleSelectIntegration"
 				@update="handleUpdateIntegration"
 				@remove="handleRemoveIntegration"
@@ -328,7 +356,6 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				:font-size="resolvedTheme.fontSizeKey"
 				:padding="resolvedTheme.paddingKey"
 				:saved-themes="savedThemes"
-				:persistent-sidebar="persistentSidebarSetting"
 				:disabled="themeSaving"
 				@select-preset="handleSelectPreset"
 				@change-color="handleChangeColor"
@@ -337,17 +364,44 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				@change-font-family="(v) => void setFontFamily(v)"
 				@change-font-size="(v) => void setFontSize(v)"
 				@change-padding="(v) => void setPadding(v)"
-				@change-persistent-sidebar="(v) => void setPersistentSidebar(v)"
 				@save-theme="(label) => void saveCustomTheme(label)"
 				@apply-saved-theme="(id) => void applySavedTheme(id)"
 				@delete-saved-theme="(id) => void deleteSavedTheme(id)"
 				@reset="handleResetTheme"
+			>
+				<section class="layout-setting" aria-labelledby="theme-sidebar-heading">
+					<div class="layout-setting-info">
+						<h3 id="theme-sidebar-heading" class="layout-setting-title">
+							Persistent Desktop Sidebar
+						</h3>
+						<p class="layout-setting-desc">
+							Keep the navigation sidebar docked open on wide screens (&ge; 768px). Narrower
+							screens always use the slide-over drawer. Not affected by theme resets.
+						</p>
+					</div>
+					<UiButton
+						:variant="persistentSidebarSetting ? 'primary' : 'secondary'"
+						size="sm"
+						:disabled="themeSaving"
+						:aria-pressed="persistentSidebarSetting"
+						@click="void setPersistentSidebar(!persistentSidebarSetting)"
+					>
+						{{ persistentSidebarSetting ? 'Persistent: On' : 'Persistent: Off' }}
+					</UiButton>
+				</section>
+			</ThemeSettingsSection>
+
+			<AdvancedSettingsSection
+				v-else-if="activeCategory === 'advanced'"
+				@open-voice-test="navigateTo('voice-test')"
 			/>
 
 			<SettingsFileSection
 				v-else-if="isTauri && activeCategory === 'config'"
 				:settings="state.settings"
 			/>
+
+			<slot name="extra-sections" :active-category="activeCategory" />
 		</UiCategorizedNav>
 
 		<ConfirmDialog
@@ -402,5 +456,36 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 	display: flex;
 	flex-wrap: wrap;
 	gap: var(--space-sm);
+}
+
+.layout-setting {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: var(--space-md);
+	padding-top: var(--space-md);
+	border-top: 1px solid var(--border);
+	text-align: left;
+}
+
+.layout-setting-info {
+	flex: 1 1 240px;
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-xs);
+}
+
+.layout-setting-title {
+	margin: 0;
+	font-size: 0.95rem;
+	font-weight: 600;
+	color: var(--text-h);
+}
+
+.layout-setting-desc {
+	margin: 0;
+	font-size: 0.85rem;
+	color: var(--text);
 }
 </style>

@@ -161,8 +161,8 @@ const showReasoning = ref(false);
 }
 
 .tool-pill.err {
-	border-color: #ef4444;
-	color: #ef4444;
+	border-color: var(--danger);
+	color: var(--danger);
 }
 
 .user-text {

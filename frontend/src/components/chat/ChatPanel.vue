@@ -133,8 +133,8 @@ const emit = defineEmits<{
 }
 
 .btn-clear-chat:hover:not(:disabled) {
-	border-color: #ef4444;
-	color: #ef4444;
+	border-color: var(--danger);
+	color: var(--danger);
 }
 
 .btn-clear-chat:disabled {

@@ -1,25 +1,40 @@
 <script setup lang="ts">
 import { computed, nextTick, onBeforeUnmount, onMounted, ref, watch } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import { APP_META } from '@/config/appMeta.js';
+import type { AppIconName } from '@/services/icons.js';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiTooltip from '@/components/ui/UiTooltip.vue';
-import type { BreadcrumbItem } from '@/components/sidebar/breadcrumbs.js';
 import type { NavigationHistoryEntry } from '@/state/navigationHistory.js';
+
+export interface BottomNavBreadcrumbItem {
+	id: string;
+	label: string;
+	icon: AppIconName;
+	clickable: boolean;
+	active: boolean;
+	collapsible?: boolean;
+}
 
 const LONG_PRESS_MS = 450;
 const TOUCH_MOVE_THRESHOLD_PX = 10;
 
-const props = defineProps<{
-	showMenuButton: boolean;
-	pulseMenuButton?: boolean;
-	showReturnToFocus?: boolean;
-	breadcrumbs: readonly BreadcrumbItem[];
-	historyEntries: readonly NavigationHistoryEntry[];
-}>();
+const props = withDefaults(
+	defineProps<{
+		showMenuButton: boolean;
+		pulseMenuButton?: boolean;
+		menuIconSrc?: string;
+		breadcrumbs: readonly BottomNavBreadcrumbItem[];
+		historyEntries: readonly NavigationHistoryEntry[];
+	}>(),
+	{
+		pulseMenuButton: false,
+		menuIconSrc: APP_META.logoSrc,
+	},
+);
 
 const emit = defineEmits<{
 	openMenu: [];
-	returnToFocus: [];
 	selectCrumb: [id: string];
 	back: [];
 	selectHistory: [index: number];
@@ -36,7 +51,7 @@ const hasHistory = computed(() => props.historyEntries.length > 0);
 const collapsibleIndices = computed(() => {
 	const indices: number[] = [];
 	props.breadcrumbs.forEach((crumb, index) => {
-		if (!crumb.active && (crumb.kind === 'workspace' || crumb.kind === 'category')) {
+		if (!crumb.active && crumb.collapsible) {
 			indices.push(index);
 		}
 	});
@@ -80,7 +95,7 @@ async function updateCrumbFit(): Promise<void> {
 	}
 }
 
-function handleCrumbClick(crumb: BreadcrumbItem): void {
+function handleCrumbClick(crumb: BottomNavBreadcrumbItem): void {
 	if (crumb.active || !crumb.clickable) {
 		return;
 	}
@@ -296,7 +311,7 @@ onBeforeUnmount(() => {
 				aria-label="Open navigation menu"
 				@click="emit('openMenu')"
 			>
-				<img src="/favicon.svg" alt="" class="menu-btn-logo" />
+				<img :src="menuIconSrc" alt="" class="menu-btn-logo" />
 			</button>
 		</UiTooltip>
 
@@ -332,16 +347,7 @@ onBeforeUnmount(() => {
 			</li>
 		</ol>
 
-		<UiButton
-			v-if="showReturnToFocus"
-			variant="secondary"
-			size="sm"
-			icon="bullseye"
-			class="focus-return-btn"
-			aria-label="Return to active Focus Mode"
-			tooltip="Return to Focus Mode"
-			@click="emit('returnToFocus')"
-		/>
+		<slot name="actions" />
 
 		<div ref="historyControlRef" class="history-control">
 			<div
@@ -583,24 +589,6 @@ onBeforeUnmount(() => {
 	user-select: none;
 	-webkit-user-select: none;
 	touch-action: manipulation;
-}
-
-.focus-return-btn {
-	width: 32px;
-	height: 32px;
-	padding: 0;
-	flex-shrink: 0;
-	border-color: var(--accent-border);
-	background: color-mix(in srgb, var(--accent) 14%, var(--code-bg));
-	color: var(--accent);
-	user-select: none;
-	-webkit-user-select: none;
-	touch-action: manipulation;
-}
-
-.focus-return-btn:hover {
-	border-color: var(--accent);
-	background: color-mix(in srgb, var(--accent) 22%, var(--code-bg));
 }
 
 .history-dropdown {

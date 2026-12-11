@@ -7,12 +7,18 @@ import AiQueueSettingsLink from '@/components/settings/AiQueueSettingsLink.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiHeading from '@/components/ui/UiHeading.vue';
 
-defineProps<{
-	integrations: Record<string, Integration>;
-	selectedIntegrationId: string | null;
-	configuredSecrets: Record<string, boolean>;
-	loading: boolean;
-}>();
+withDefaults(
+	defineProps<{
+		integrations: Record<string, Integration>;
+		selectedIntegrationId: string | null;
+		configuredSecrets: Record<string, boolean>;
+		loading: boolean;
+		showQueueLink?: boolean;
+	}>(),
+	{
+		showQueueLink: true,
+	},
+);
 
 const emit = defineEmits<{
 	select: [id: string];
@@ -46,7 +52,7 @@ const emit = defineEmits<{
 			</section>
 		</UiCard>
 
-		<AiQueueSettingsLink @open="emit('openQueue')" />
+		<AiQueueSettingsLink v-if="showQueueLink" @open="emit('openQueue')" />
 	</div>
 </template>
 

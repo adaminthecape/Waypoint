@@ -439,7 +439,7 @@ function handleConfirmRemove(): void {
 .validation-error {
 	margin: 0;
 	font-size: 0.84rem;
-	color: #dc2626;
+	color: var(--danger);
 }
 
 button {
@@ -472,7 +472,7 @@ button:disabled {
 }
 
 .btn-danger-outline:hover:not(:disabled) {
-	border-color: #ef4444;
-	color: #dc2626;
+	border-color: var(--danger);
+	color: var(--danger);
 }
 </style>

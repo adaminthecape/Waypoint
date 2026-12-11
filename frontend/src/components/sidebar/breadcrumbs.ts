@@ -17,6 +17,7 @@ export interface BreadcrumbItem {
 	kind: 'workspace' | 'category' | 'task' | 'settings';
 	clickable: boolean;
 	active: boolean;
+	collapsible?: boolean;
 }
 
 export interface BuildBreadcrumbsInput {
@@ -92,6 +93,27 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 		];
 	}
 
+	if (activeView === 'voice-test') {
+		return [
+			{
+				id: 'app-settings',
+				label: 'App Settings',
+				icon: 'cog',
+				kind: 'settings',
+				clickable: true,
+				active: false,
+			},
+			{
+				id: 'voice-test',
+				label: 'Voice Model Test',
+				icon: 'volume-high',
+				kind: 'settings',
+				clickable: false,
+				active: true,
+			},
+		];
+	}
+
 	if (activeView === 'settings') {
 		return [
 			{
@@ -160,6 +182,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 				kind: 'workspace',
 				clickable: true,
 				active: false,
+				collapsible: true,
 			},
 			{
 				id: `cat:${workspaceId}:${categoryId}`,
@@ -168,6 +191,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 				kind: 'category',
 				clickable: true,
 				active: false,
+				collapsible: true,
 			},
 			{
 				id: 'category-settings',
@@ -190,6 +214,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 				kind: 'workspace',
 				clickable: true,
 				active: false,
+				collapsible: true,
 			},
 			{
 				id: `cat:${workspaceId}:${categoryId}`,
@@ -212,6 +237,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 				kind: 'workspace',
 				clickable: true,
 				active: false,
+				collapsible: true,
 			},
 			{
 				id: `cat:${workspaceId}:${categoryId}`,
@@ -220,6 +246,7 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 				kind: 'category',
 				clickable: true,
 				active: false,
+				collapsible: true,
 			},
 			{
 				id: `task:${taskId}`,

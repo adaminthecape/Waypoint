@@ -1,5 +1,5 @@
 import { readonly, ref } from 'vue';
-import type { ChatHistoryToolCall, ChatHistoryTurn } from '@core/pipeline/chat-history.js';
+import type { ChatToolCall, ChatTurn } from '@/types/chat.js';
 import { toErrorMessage } from '@/state/asyncState.js';
 
 export interface ChatMessageItem {
@@ -7,7 +7,7 @@ export interface ChatMessageItem {
 	role: 'user' | 'assistant';
 	text: string;
 	reasoning?: string;
-	tools?: ChatHistoryToolCall[];
+	tools?: ChatToolCall[];
 	createdAt?: string;
 	streaming?: boolean;
 }
@@ -15,18 +15,18 @@ export interface ChatMessageItem {
 export interface ChatStreamCallbacks {
 	onDelta?: (chunk: string) => void;
 	onReasoningDelta?: (chunk: string) => void;
-	onToolCall?: (tool: ChatHistoryToolCall) => void;
+	onToolCall?: (tool: ChatToolCall) => void;
 }
 
 export interface ChatSendResult {
 	reply: string;
 	reasoning?: string;
-	toolEvents?: ChatHistoryToolCall[];
+	toolEvents?: ChatToolCall[];
 	toolErrors?: number;
 }
 
 export interface ChatSessionAdapter {
-	loadHistory: () => Promise<ChatHistoryTurn[]>;
+	loadHistory: () => Promise<ChatTurn[]>;
 	sendMessage: (message: string, callbacks: ChatStreamCallbacks) => Promise<ChatSendResult>;
 	clearHistory: () => Promise<void>;
 	onTurnComplete?: (result: ChatSendResult) => Promise<void> | void;
@@ -37,12 +37,12 @@ function createMessageId(prefix: string): string {
 	return `${prefix}-${nextMessageId++}`;
 }
 
-function mapTurnsToMessages(turns: readonly ChatHistoryTurn[]): ChatMessageItem[] {
+function mapTurnsToMessages(turns: readonly ChatTurn[]): ChatMessageItem[] {
 	return turns.map((turn) => ({
 		id: createMessageId(turn.role),
 		role: turn.role,
 		text: turn.text,
-		tools: turn.tools.length > 0 ? [...turn.tools] : undefined,
+		tools: turn.tools && turn.tools.length > 0 ? [...turn.tools] : undefined,
 		createdAt: turn.created_at,
 		streaming: false,
 	}));

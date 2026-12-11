@@ -8,6 +8,13 @@ import { isTauriRuntime } from '@/services/platform.js';
 
 export type AppRuntime = TauriApp;
 
+export interface AiRuntimeService {
+	modelChoices: () => Promise<{ models: string[]; reason?: string }>;
+	hasSecret: (keyRef: string) => Promise<boolean>;
+	setSecret: (keyRef: string, value: string) => Promise<void>;
+	deleteSecret: (keyRef: string) => Promise<void>;
+}
+
 /** Injection key for the singleton AppRuntime promise provided at app startup. */
 export const TAURI_APP_KEY: InjectionKey<Promise<AppRuntime>> = Symbol('TauriApp');
 
@@ -48,6 +55,17 @@ export function getTauriApp(): Promise<AppRuntime> {
 export async function getPipelineService(): Promise<PipelineService> {
 	const { service } = await getTauriApp();
 	return service;
+}
+
+/** Convenience accessor for the AI runtime capabilities (model discovery & secret checks). */
+export async function getAiRuntimeService(): Promise<AiRuntimeService> {
+	const { service } = await getTauriApp();
+	return service;
+}
+
+/** Alias for `getTauriApp()` emphasizing its Tauri/Browser runtime-agnostic role. */
+export function getAppRuntime(): Promise<AppRuntime> {
+	return getTauriApp();
 }
 
 /** Convenience accessor for the core `CloudService`. */
