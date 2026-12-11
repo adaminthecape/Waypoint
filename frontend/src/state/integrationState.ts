@@ -1,6 +1,6 @@
 import { computed, readonly, ref, watch } from 'vue';
 import { AppSettings, type AppConfig, type Integration } from '@core/config/app-config.js';
-import { getPipelineService } from '@/services/tauriApp.js';
+import { getAiRuntimeService } from '@/services/tauriApp.js';
 import { supportsByokIntegrations } from '@/services/platform.js';
 import {
 	emptyAppConfig,
@@ -8,6 +8,44 @@ import {
 	useSettingsState,
 } from '@/state/settingsState.js';
 import { createAsyncRunner, toErrorMessage } from '@/state/asyncState.js';
+
+export interface AiProviderRuntime {
+	listModels: () => Promise<{ models: string[]; reason?: string }>;
+	hasSecret: (keyRef: string) => Promise<boolean>;
+	setSecret: (keyRef: string, value: string) => Promise<void>;
+	deleteSecret: (keyRef: string) => Promise<void>;
+}
+
+let activeAiRuntime: AiProviderRuntime | null = null;
+
+function getAiProviderRuntime(): AiProviderRuntime {
+	if (!activeAiRuntime) {
+		activeAiRuntime = {
+			listModels: async () => {
+				const runtime = await getAiRuntimeService();
+				return runtime.modelChoices();
+			},
+			hasSecret: async (keyRef) => {
+				const runtime = await getAiRuntimeService();
+				return runtime.hasSecret(keyRef);
+			},
+			setSecret: async (keyRef, value) => {
+				const runtime = await getAiRuntimeService();
+				return runtime.setSecret(keyRef, value);
+			},
+			deleteSecret: async (keyRef) => {
+				const runtime = await getAiRuntimeService();
+				return runtime.deleteSecret(keyRef);
+			},
+		};
+	}
+	return activeAiRuntime;
+}
+
+/** Overrides the default pipeline-backed AI provider runtime (e.g. for custom backends). */
+export function setAiProviderRuntime(runtime: AiProviderRuntime): void {
+	activeAiRuntime = runtime;
+}
 
 export interface IntegrationPayload extends Integration {
 	apiKey?: string;
@@ -42,8 +80,7 @@ export async function refreshModels(): Promise<void> {
 	modelsLoading.value = true;
 	modelsFallbackReason.value = null;
 	try {
-		const service = await getPipelineService();
-		const choices = await service.modelChoices();
+		const choices = await getAiProviderRuntime().listModels();
 		if (requestId !== modelsRequestId) {
 			return;
 		}
@@ -83,9 +120,9 @@ export async function refreshIntegrationSecrets(): Promise<void> {
 	const { settings } = useSettingsState();
 	const integrations = settings.value?.integrations ?? {};
 	const refs = [...new Set(Object.values(integrations).map((item) => item.api_key_ref).filter(Boolean))];
-	const service = await getPipelineService();
+	const runtime = getAiProviderRuntime();
 	const entries = await Promise.all(
-		refs.map(async (refName) => [refName, await service.hasSecret(refName)] as const),
+		refs.map(async (refName) => [refName, await runtime.hasSecret(refName)] as const),
 	);
 	configuredSecrets.value = Object.fromEntries(entries);
 }
@@ -215,8 +252,7 @@ export async function addIntegration(input: NewIntegrationInput): Promise<boolea
 	const ok = await runner.run(async () => {
 		const trimmedKey = input.apiKey?.trim();
 		if (trimmedKey) {
-			const service = await getPipelineService();
-			await service.setSecret(normalized.value!.api_key_ref, trimmedKey);
+			await getAiProviderRuntime().setSecret(normalized.value!.api_key_ref, trimmedKey);
 		}
 		const saved = await saveAppSettings(updated);
 		if (saved) {
@@ -252,8 +288,7 @@ export async function updateIntegration(
 	const ok = await runner.run(async () => {
 		const trimmedKey = next.apiKey?.trim();
 		if (trimmedKey) {
-			const service = await getPipelineService();
-			await service.setSecret(normalized.value!.api_key_ref, trimmedKey);
+			await getAiProviderRuntime().setSecret(normalized.value!.api_key_ref, trimmedKey);
 		}
 		const saved = await saveAppSettings({
 			...current,
@@ -295,8 +330,9 @@ export async function removeIntegration(id: string): Promise<boolean> {
 				(item) => item.api_key_ref === removed.api_key_ref,
 			);
 			if (!stillReferenced && removed.api_key_ref) {
-				const service = await getPipelineService();
-				await service.deleteSecret(removed.api_key_ref).catch(() => undefined);
+				await getAiProviderRuntime()
+					.deleteSecret(removed.api_key_ref)
+					.catch(() => undefined);
 			}
 			await refreshIntegrationSecrets();
 		}
