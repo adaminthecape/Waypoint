@@ -196,10 +196,17 @@ async function handleOpenFolder(): Promise<void> {
 	max-width: 1120px;
 	width: 100%;
 	margin: 0 auto;
-	padding: var(--space-lg) var(--space-md) var(--space-xl);
+	padding: var(--space-md) var(--space-md) var(--space-xl);
 	display: flex;
 	flex-direction: column;
-	gap: var(--space-lg);
+	gap: var(--space-md);
 	box-sizing: border-box;
+}
+
+@media (max-height: 680px) {
+	.settings-view {
+		padding-top: var(--space-sm);
+		gap: var(--space-sm);
+	}
 }
 </style>

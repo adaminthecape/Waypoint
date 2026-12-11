@@ -381,12 +381,19 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 	max-width: 960px;
 	width: 100%;
 	margin: 0 auto;
-	padding: var(--space-lg) var(--space-md) var(--space-xl);
+	padding: var(--space-md) var(--space-md) var(--space-xl);
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-md);
 	box-sizing: border-box;
 	text-align: left;
+}
+
+@media (max-height: 680px) {
+	.task-overview-page {
+		padding-top: var(--space-sm);
+		gap: var(--space-sm);
+	}
 }
 
 .task-overview-page.fill-viewport {

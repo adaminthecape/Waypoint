@@ -212,13 +212,20 @@ async function handleCreateTask(payload: {
 	width: 100%;
 	height: calc(100svh - 44px);
 	margin: 0 auto;
-	padding: 1.25rem;
+	padding: var(--space-md);
 	display: flex;
 	flex-direction: column;
-	gap: 0.85rem;
+	gap: var(--space-md);
 	box-sizing: border-box;
 	text-align: left;
 	overflow: hidden;
+}
+
+@media (max-height: 680px) {
+	.overview-page {
+		padding-top: var(--space-sm);
+		gap: var(--space-sm);
+	}
 }
 
 .overview-header {

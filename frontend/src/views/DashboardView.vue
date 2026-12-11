@@ -326,11 +326,18 @@ watch(
 	max-width: 960px;
 	width: 100%;
 	margin: 0 auto;
-	padding: 1.25rem 1rem 2.5rem;
+	padding: var(--space-md) var(--space-md) var(--space-xl);
 	display: flex;
 	flex-direction: column;
-	gap: 1.15rem;
+	gap: var(--space-md);
 	box-sizing: border-box;
+}
+
+@media (max-height: 680px) {
+	.dashboard {
+		padding-top: var(--space-sm);
+		gap: var(--space-sm);
+	}
 }
 
 .workspace-header {
@@ -468,7 +475,7 @@ watch(
 
 @media (max-width: 600px) {
 	.dashboard {
-		padding: 1rem 0.75rem 2rem;
+		padding: 0.5rem 0.75rem 2rem;
 	}
 
 	.workspace-actions {

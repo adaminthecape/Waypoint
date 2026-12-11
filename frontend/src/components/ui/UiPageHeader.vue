@@ -170,4 +170,21 @@ withDefaults(
 		display: inline-flex;
 	}
 }
+
+@media (max-height: 680px) {
+	.ui-page-header {
+		min-height: 2.1rem;
+		padding-bottom: var(--space-xs);
+		gap: var(--space-sm);
+	}
+
+	.page-icon {
+		font-size: 1rem;
+	}
+
+	.page-title {
+		font-size: 1.15rem;
+		line-height: 1.2;
+	}
+}
 </style>

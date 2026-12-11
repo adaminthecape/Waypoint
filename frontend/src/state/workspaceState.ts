@@ -473,7 +473,7 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 							'meals',
 							'Meals & Groceries',
 							'pending',
-							'# Sunday Meal Prep: Overnight Oats & Soup\n\nBatch-prep breakfasts and lunches for Monday–Wednesday. Move this task to Active to trigger the meal-planner stage agent.',
+							'### Sunday Meal Prep: Overnight Oats & Soup\n\nBatch-prep breakfasts and lunches for Monday–Wednesday. Move this task to Active to trigger the meal-planner stage agent.',
 						),
 						chatHistory: [],
 					},
@@ -485,7 +485,7 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 							'meals',
 							'Meals & Groceries',
 							'completed',
-							'# Monday Vegetarian Pasta Bake\n\nRoasted zucchini, marinara, and mozzarella bake.',
+							'### Monday Vegetarian Pasta Bake\n\nRoasted zucchini, marinara, and mozzarella bake.',
 							{
 								notes: ['Kids loved the crispy cheese topping — 2 lunch portions left for Tuesday.'],
 							},
@@ -522,7 +522,7 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 							'home',
 							'Home & Chores',
 							'active',
-							'# Fix Leaky Kitchen Faucet\n\nSlow drip from the single-handle Moen kitchen tap when shut off.',
+							'### Fix Leaky Kitchen Faucet\n\nSlow drip from the single-handle Moen kitchen tap when shut off.',
 							{
 								checklist: [
 									{ text: 'Shut off hot & cold valves under sink' },
@@ -554,7 +554,7 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 							'home',
 							'Home & Chores',
 							'paused',
-							'# Organize Garage Shelves\n\nSort camping gear, seasonal bins, and kids bikes.',
+							'### Organize Garage Shelves\n\nSort camping gear, seasonal bins, and kids bikes.',
 							{
 								notes: ['Paused until the clear 60L storage totes arrive on Friday.'],
 							},
@@ -583,7 +583,7 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 							'trips',
 							'Weekend Trips',
 							'pending',
-							'# Saturday Botanical Garden Visit\n\nPack water bottles, sunscreen, and snacks. Open this task to chat with the in-browser AI or test voice logging in Focus Mode.',
+							'### Saturday Botanical Garden Visit\n\nPack water bottles, sunscreen, and snacks. Open this task to chat with the in-browser AI or test voice logging in Focus Mode.',
 						),
 						chatHistory: [],
 					},
