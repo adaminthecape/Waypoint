@@ -139,7 +139,7 @@ function handleCreate(): void {
 	width: 3.75rem;
 	height: 3.75rem;
 	border-radius: var(--radius-md);
-	background: var(--accent-bg);
+	background: transparent;
 	color: var(--accent);
 	font-size: 1.25rem;
 }
