@@ -13,8 +13,10 @@ import UiSelect from '@/components/ui/UiSelect.vue';
 import UiTextarea from '@/components/ui/UiTextarea.vue';
 import {
 	BROWSER_TTS_PRESETS,
+	KOKORO_VOICES,
 	listWebSpeechVoices,
 	loadBrowserTtsModel,
+	resolveTtsEngine,
 	synthesizeBrowserSpeech,
 	type BrowserTtsDevice,
 } from '@/services/browserTts.js';
@@ -26,6 +28,8 @@ const CUSTOM_MODEL_VALUE = '__custom__';
 const selectedPresetId = ref(BROWSER_TTS_PRESETS[0].id);
 const customModelId = ref('');
 const device = ref<BrowserTtsDevice>(hasWebGpuSupport() ? 'webgpu' : 'wasm');
+const kokoroVoice = ref(KOKORO_VOICES[0].id);
+const kokoroSpeed = ref('1');
 const text = ref(BROWSER_TTS_PRESETS[0].sampleText);
 
 const loadingModel = ref(false);
@@ -60,6 +64,12 @@ const selectedPreset = computed(() =>
 	BROWSER_TTS_PRESETS.find((preset) => preset.id === selectedPresetId.value),
 );
 
+const activeEngine = computed(() =>
+	resolveTtsEngine(activeModelId.value, selectedPreset.value?.engine),
+);
+
+const isKokoroSelected = computed(() => activeEngine.value === 'kokoro');
+
 watch(selectedPresetId, (nextId) => {
 	const preset = BROWSER_TTS_PRESETS.find((item) => item.id === nextId);
 	if (preset) {
@@ -87,12 +97,17 @@ async function handleLoadModel(): Promise<void> {
 	loadProgress.value = null;
 	loadFileLabel.value = 'Initializing...';
 	try {
-		const res = await loadBrowserTtsModel(activeModelId.value, device.value, (info) => {
-			if (typeof info.progress === 'number') {
-				loadProgress.value = Math.round(info.progress);
-			}
-			loadFileLabel.value = info.file ? `${info.status}: ${info.file}` : info.status;
-		});
+		const res = await loadBrowserTtsModel(
+			activeModelId.value,
+			device.value,
+			(info) => {
+				if (typeof info.progress === 'number') {
+					loadProgress.value = Math.round(info.progress);
+				}
+				loadFileLabel.value = info.file ? `${info.status}: ${info.file}` : info.status;
+			},
+			activeEngine.value,
+		);
 		loadedModelKey.value = `${activeModelId.value}:${device.value}`;
 		lastLoadMs.value = res.loadMs;
 		loadFileLabel.value = 'Model ready';
@@ -108,6 +123,7 @@ async function handleGenerateAndPlay(): Promise<void> {
 	synthesizing.value = true;
 	loadProgress.value = null;
 	try {
+		const speedNum = Number(kokoroSpeed.value);
 		const result = await synthesizeBrowserSpeech(
 			activeModelId.value,
 			device.value,
@@ -117,6 +133,11 @@ async function handleGenerateAndPlay(): Promise<void> {
 					loadProgress.value = Math.round(info.progress);
 				}
 				loadFileLabel.value = info.file ? `${info.status}: ${info.file}` : info.status;
+			},
+			{
+				engine: activeEngine.value,
+				voice: kokoroVoice.value,
+				speed: Number.isFinite(speedNum) ? speedNum : 1,
 			},
 		);
 		loadedModelKey.value = `${activeModelId.value}:${device.value}`;
@@ -208,7 +229,14 @@ onBeforeUnmount(() => {
 
 		<UiCard padding="md" class="voice-card">
 			<div class="card-header">
-				<UiHeading :level="2" subtitle="Runs locally via @huggingface/transformers (ONNX)">
+				<UiHeading
+					:level="2"
+					:subtitle="
+						isKokoroSelected
+							? 'Runs locally via kokoro-js (fp32 on WebGPU, q8 on WASM)'
+							: 'Runs locally via @huggingface/transformers (ONNX)'
+					"
+				>
 					Neural Browser Voice Model
 				</UiHeading>
 				<UiBadge :variant="isCurrentModelLoaded ? 'accent' : 'default'">
@@ -243,6 +271,36 @@ onBeforeUnmount(() => {
 						WebGPU {{ hasWebGpuSupport() ? '(GPU)' : '(Unavailable)' }}
 					</option>
 					<option value="wasm">WASM (CPU)</option>
+				</UiSelect>
+			</div>
+
+			<div v-if="isKokoroSelected" class="controls-grid">
+				<UiSelect
+					id="kokoro-voice-select"
+					v-model="kokoroVoice"
+					label="Kokoro Voice"
+					:disabled="loadingModel || synthesizing"
+				>
+					<option
+						v-for="voice in KOKORO_VOICES"
+						:key="voice.id"
+						:value="voice.id"
+					>
+						{{ voice.label }}
+					</option>
+				</UiSelect>
+
+				<UiSelect
+					id="kokoro-speed-select"
+					v-model="kokoroSpeed"
+					label="Speed"
+					:disabled="loadingModel || synthesizing"
+				>
+					<option value="0.8">0.8x (Slow)</option>
+					<option value="0.9">0.9x</option>
+					<option value="1">1.0x (Normal)</option>
+					<option value="1.15">1.15x</option>
+					<option value="1.3">1.3x</option>
 				</UiSelect>
 			</div>
 
