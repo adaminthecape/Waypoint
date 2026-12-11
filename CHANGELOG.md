@@ -6,6 +6,19 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ---
 
+## [1.1.0] - 2026-12-11
+
+### Added
+- **Browser Voice Model Test & Kokoro TTS:** Added an in-browser voice model test view (`VoiceModelTestView`) under **Settings → Advanced** to test ONNX TTS models with WebGPU/WASM and compare with Web Speech voices, powered by `kokoro-js` running in a background Web Worker (`browserTts.worker.ts`) with voice and speed controls.
+- **Base-App Customization & Configurable Frontend:** Centralized app metadata/branding (`frontend/src/config/appMeta.ts`), added a customization guide (`docs/base-app-customization.md`), and exposed props to tailor settings categories and copy, hide the AI queue link, customize queue columns and empty states, and adapt reminder banner titles.
+- **Reusable App Shell & Sidebar Drawer:** Extracted `UiAppShell`, `UiSidebarDrawer`, and `sidebarShellState` to separate responsive sidebar shell state from workspace navigation and make bottom navigation actions and breadcrumbs configurable.
+- **Decoupled Runtime & Storage Interfaces:** Added frontend chat types (`frontend/src/types/chat.ts`), an overridable AI provider runtime in `integrationState.ts` for model discovery and secret management, and a pluggable theme storage adapter in `themeState.ts`.
+
+### Changed
+- **Settings & UI Standardization:** Moved the persistent sidebar toggle into Settings, standardized components on the danger theme token and `UiSelect`, and removed obsolete components and unused CSS rules (`AppHeader.vue`, `SectionCard.vue`, `SidebarTrigger.vue`).
+
+---
+
 ## [1.0.0] - 2026-12-11
 
 **Waypoint 1.0.0** is the first stable, production-ready release of the local-first personal organizer, task pipeline, and AI assistant. Previously developed under `0.x` as `agent-pipeline`, this release formalizes the **Waypoint** branding across desktop, web, and Android.
