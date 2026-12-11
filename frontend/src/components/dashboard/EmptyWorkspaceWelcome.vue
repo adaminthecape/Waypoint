@@ -21,7 +21,7 @@ const emit = defineEmits<{
 	openSettings: [];
 }>();
 
-const workspaceName = ref('');
+const workspaceName = ref('My Workspace');
 
 function handleCreate(): void {
 	const trimmed = workspaceName.value.trim();
