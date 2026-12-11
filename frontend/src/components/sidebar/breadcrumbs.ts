@@ -93,6 +93,19 @@ export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[]
 		];
 	}
 
+	if (activeView === 'voice-test') {
+		return [
+			{
+				id: 'voice-test',
+				label: 'Voice Model Test',
+				icon: 'volume-high',
+				kind: 'settings',
+				clickable: false,
+				active: true,
+			},
+		];
+	}
+
 	if (activeView === 'settings') {
 		return [
 			{

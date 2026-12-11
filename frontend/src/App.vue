@@ -20,6 +20,7 @@ import WorkspaceSettingsView from '@/views/WorkspaceSettingsView.vue';
 import CategorySettingsView from '@/views/CategorySettingsView.vue';
 import AiQueueView from '@/views/AiQueueView.vue';
 import FocusModeView from '@/views/FocusModeView.vue';
+import VoiceModelTestView from '@/views/VoiceModelTestView.vue';
 import { useAppState } from '@/state/appState.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useNavigationState } from '@/state/navigationState.js';
@@ -262,6 +263,15 @@ function handleOpenSettings(): void {
 	});
 }
 
+function handleOpenVoiceTest(): void {
+	guardLeaveFocusMode(() => {
+		navigateTo('voice-test');
+		if (!sidebar.isPersistentMode.value) {
+			sidebar.closeSidebar();
+		}
+	});
+}
+
 let isRestoringHistory = false;
 
 watch(
@@ -473,6 +483,7 @@ watch(
 				@select-integration="selectIntegration"
 				@select-model="setIntegrationModel"
 				@refresh-models="refreshModels"
+				@open-voice-test="handleOpenVoiceTest"
 				@open-settings="handleOpenSettings"
 			/>
 		</template>
@@ -544,6 +555,7 @@ watch(
 			v-else-if="activeView === 'focus'"
 			@exit="navigateTo('dashboard')"
 		/>
+		<VoiceModelTestView v-else-if="activeView === 'voice-test'" />
 		<SettingsView
 			v-else
 			@back="navigateTo('dashboard')"

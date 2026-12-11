@@ -6,6 +6,7 @@ export type ActiveView =
 	| 'category-overview'
 	| 'task-overview'
 	| 'focus'
+	| 'voice-test'
 	| 'settings'
 	| 'workspace-settings'
 	| 'category-settings'

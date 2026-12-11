@@ -72,6 +72,7 @@ const emit = defineEmits<{
 	selectModel: [model: string];
 	refreshModels: [];
 	openSettings: [];
+	openVoiceTest: [];
 	returnToFocus: [];
 }>();
 </script>
@@ -152,6 +153,16 @@ const emit = defineEmits<{
 				@select-integration="(id) => emit('selectIntegration', id)"
 				@select-model="(model) => emit('selectModel', model)"
 				@refresh-models="emit('refreshModels')"
+			/>
+			<UiButton
+				variant="secondary"
+				size="sm"
+				icon="volume-high"
+				label="Voice Test"
+				block
+				:active="activeView === 'voice-test'"
+				class="settings-link"
+				@click="emit('openVoiceTest')"
 			/>
 			<UiButton
 				variant="secondary"
