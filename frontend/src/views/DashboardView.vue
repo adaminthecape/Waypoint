@@ -11,7 +11,7 @@ import AddCategoryDialog from '@/components/dashboard/AddCategoryDialog.vue';
 import EmptyWorkspaceWelcome from '@/components/dashboard/EmptyWorkspaceWelcome.vue';
 import TaskDetailModal from '@/components/dashboard/TaskDetailModal.vue';
 import WorkspaceTaskTable from '@/components/dashboard/WorkspaceTaskTable.vue';
-import { pickJsonFile } from '@/services/fileTransfer.js';
+import { downloadJsonFile, pickJsonFile } from '@/services/fileTransfer.js';
 import { canOpenLocalFolder, hasWebGpuSupport } from '@/services/platform.js';
 import { useDashboardState } from '@/state/dashboardState.js';
 import { useAppState } from '@/state/appState.js';
@@ -29,6 +29,7 @@ const {
 	error: workspaceActionError,
 	createBrowserWorkspace,
 	createSampleWorkspace,
+	exportWorkspaceJson,
 	importWorkspaceFromJson,
 } = useWorkspaceState();
 const supportsLocalFolder = canOpenLocalFolder();
@@ -103,6 +104,17 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 				void startFocusSession({ targetCategory: categories.value[0]?.id });
 			},
 		},
+		...(appState.activeWorkspace?.type !== 'cloud'
+			? [
+					{
+						id: 'export-workspace',
+						label: 'Export JSON',
+						icon: 'save' as const,
+						variant: 'secondary' as const,
+						onClick: () => void handleExportWorkspace(),
+					},
+				]
+			: []),
 		{
 			id: 'workspace-settings',
 			label: 'Settings',
@@ -202,6 +214,15 @@ async function handleImportWorkspace(): Promise<void> {
 	const imported = await importWorkspaceFromJson(jsonText);
 	if (imported && appState.activeWorkspaceId) {
 		await loadDashboard({ force: true });
+	}
+}
+
+async function handleExportWorkspace(): Promise<void> {
+	const wid = appState.activeWorkspaceId;
+	if (!wid) return;
+	const json = await exportWorkspaceJson(wid);
+	if (json) {
+		downloadJsonFile(`${wid}.waypoint.json`, json);
 	}
 }
 

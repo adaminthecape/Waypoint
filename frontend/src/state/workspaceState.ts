@@ -366,14 +366,14 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 	const makeInstance = (
 		id: string,
 		category: string,
-		categoryTitle: string,
+		taskTitle: string,
 		stage: string,
 		body: string,
 		options?: { checklist?: Array<{ text: string; done?: boolean }>; notes?: string[] },
 	): string => {
 		let content = renderNoteBody(
 			{ id, category, status: stage, created_at: now },
-			categoryTitle,
+			taskTitle,
 			'## Checklist\n\n## Notes\n',
 			body,
 		);
@@ -438,9 +438,9 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 						content: makeInstance(
 							'2026-12-11_100000',
 							'meals',
-							'Meals & Groceries',
+							'Taco Night & Grocery Run',
 							'active',
-							'# Taco Night & Grocery Run\n\nThursday family dinner for 4 people. Keep it peanut-free and quick to prep after work.',
+							'Thursday family dinner for 4 people. Keep it peanut-free and quick to prep after work.',
 							{
 								checklist: [
 									{ text: 'Corn tortillas & black beans', done: true },
@@ -471,9 +471,9 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 						content: makeInstance(
 							'2026-12-11_100001',
 							'meals',
-							'Meals & Groceries',
+							'Sunday Meal Prep: Overnight Oats & Soup',
 							'pending',
-							'### Sunday Meal Prep: Overnight Oats & Soup\n\nBatch-prep breakfasts and lunches for Monday–Wednesday. Move this task to Active to trigger the meal-planner stage agent.',
+							'Batch-prep breakfasts and lunches for Monday–Wednesday. Move this task to Active to trigger the meal-planner AI helper.',
 						),
 						chatHistory: [],
 					},
@@ -483,9 +483,9 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 						content: makeInstance(
 							'2026-12-11_100002',
 							'meals',
-							'Meals & Groceries',
+							'Monday Vegetarian Pasta Bake',
 							'completed',
-							'### Monday Vegetarian Pasta Bake\n\nRoasted zucchini, marinara, and mozzarella bake.',
+							'Roasted zucchini, marinara, and mozzarella bake.',
 							{
 								notes: ['Kids loved the crispy cheese topping — 2 lunch portions left for Tuesday.'],
 							},
@@ -520,9 +520,9 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 						content: makeInstance(
 							'2026-12-11_100003',
 							'home',
-							'Home & Chores',
+							'Fix Leaky Kitchen Faucet',
 							'active',
-							'### Fix Leaky Kitchen Faucet\n\nSlow drip from the single-handle Moen kitchen tap when shut off.',
+							'Slow drip from the single-handle Moen kitchen tap when shut off.',
 							{
 								checklist: [
 									{ text: 'Shut off hot & cold valves under sink' },
@@ -552,9 +552,9 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 						content: makeInstance(
 							'2026-12-11_100004',
 							'home',
-							'Home & Chores',
+							'Organize Garage Shelves',
 							'paused',
-							'### Organize Garage Shelves\n\nSort camping gear, seasonal bins, and kids bikes.',
+							'Sort camping gear, seasonal bins, and kids bikes.',
 							{
 								notes: ['Paused until the clear 60L storage totes arrive on Friday.'],
 							},
@@ -581,9 +581,9 @@ function buildSampleWorkspaceBundle(): WorkspaceBundle {
 						content: makeInstance(
 							'2026-12-11_100005',
 							'trips',
-							'Weekend Trips',
+							'Saturday Botanical Garden Visit',
 							'pending',
-							'### Saturday Botanical Garden Visit\n\nPack water bottles, sunscreen, and snacks. Open this task to chat with the in-browser AI or test voice logging in Focus Mode.',
+							'Pack water bottles, sunscreen, and snacks. Open this task to chat with the in-browser AI or test voice logging in Focus Mode.',
 						),
 						chatHistory: [],
 					},
