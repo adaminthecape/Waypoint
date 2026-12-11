@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { ref } from 'vue';
 import AppIcon from '@/components/common/AppIcon.vue';
+import { APP_META } from '@/config/appMeta';
 import ThemeDropdown from '@/components/theme/ThemeDropdown.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiBanner from '@/components/ui/UiBanner.vue';
@@ -37,7 +38,7 @@ function handleCreate(): void {
 		<UiCard padding="lg" class="welcome-card">
 			<div class="welcome-header">
 				<div class="welcome-icon" aria-hidden="true">
-					<img src="/favicon.svg" alt="" class="menu-btn-logo" />
+					<img :src="APP_META.logoSrc" alt="" class="menu-btn-logo" />
 				</div>
 				<UiHeading
 					:level="1"

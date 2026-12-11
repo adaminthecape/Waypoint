@@ -13,6 +13,6 @@ export interface AppMetaConfig {
  */
 export const APP_META: AppMetaConfig = {
 	name: 'Waypoint',
-	logoSrc: '/favicon.svg',
+	logoSrc: `${import.meta.env.BASE_URL}favicon.svg`,
 	logoAlt: 'Waypoint logo',
 };
