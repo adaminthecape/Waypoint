@@ -27,7 +27,8 @@
 		"gui:build": "node scripts/tauri-cli.mjs build",
 		"android:build:debug": "npm run tauri android build -- --debug --target aarch64",
 		"android:build:release": "npm run tauri android build -- --target aarch64",
-		"bump": "node scripts/bump-version.mjs"
+		"bump": "node scripts/bump-version.mjs",
+		"version:check": "node scripts/check-version.mjs"
 	},
 	"dependencies": {
 		"@huggingface/transformers": "^4.3.2",

@@ -2,44 +2,47 @@ import { spawnSync } from 'node:child_process';
 import fs from 'node:fs';
 import path from 'node:path';
 import { configDotenv } from 'dotenv';
+import { computeNextVersion } from './semver.mjs';
 
 configDotenv({ path: ['.env.local', '.env'], quiet: true });
 
-const SEMVER_RE = /^(\d+)\.(\d+)\.(\d+)$/;
-
 /**
- * Compute the next semver string given the current version and bump kind.
- * @param {string} current
- * @param {string} bumpArg
- * @returns {string}
+ * Promote `## [Unreleased]` in CHANGELOG.md to `## [<nextVersion>] - YYYY-MM-DD`,
+ * keeping a fresh `## [Unreleased]` section above it.
+ * @param {string} rootDir
+ * @param {string} nextVersion
+ * @param {boolean} dryRun
+ * @returns {boolean} True if CHANGELOG.md was updated (or would be in dry-run).
  */
-function computeNextVersion(current, bumpArg) {
-	const match = SEMVER_RE.exec(current);
-	if (!match) {
-		throw new Error(`Current package.json version "${current}" is not valid X.Y.Z semver.`);
+function promoteChangelog(rootDir, nextVersion, dryRun) {
+	const changelogPath = path.join(rootDir, 'CHANGELOG.md');
+	if (!fs.existsSync(changelogPath)) {
+		return false;
 	}
 
-	const [, majorStr, minorStr, patchStr] = match;
-	const major = Number(majorStr);
-	const minor = Number(minorStr);
-	const patch = Number(patchStr);
-
-	if (bumpArg === 'patch') {
-		return `${major}.${minor}.${patch + 1}`;
-	}
-	if (bumpArg === 'minor') {
-		return `${major}.${minor + 1}.0`;
-	}
-	if (bumpArg === 'major') {
-		return `${major + 1}.0.0`;
-	}
-	if (SEMVER_RE.test(bumpArg)) {
-		return bumpArg;
+	const raw = fs.readFileSync(changelogPath, 'utf8');
+	const escaped = nextVersion.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+	if (new RegExp(`^##\\s+\\[${escaped}\\]`, 'm').test(raw)) {
+		return false;
 	}
 
-	throw new Error(
-		`Invalid version argument "${bumpArg}". Use "patch", "minor", "major", or an explicit "X.Y.Z" version.`,
+	const unreleasedRe = /^(##\s+\[Unreleased\][^\r\n]*\r?\n)/m;
+	if (!unreleasedRe.test(raw)) {
+		return false;
+	}
+
+	const today = new Date().toISOString().slice(0, 10);
+	const eol = raw.includes('\r\n') ? '\r\n' : '\n';
+	const updated = raw.replace(
+		unreleasedRe,
+		`$1${eol}---${eol}${eol}## [${nextVersion}] - ${today}${eol}`,
 	);
+
+	console.log(`Updated CHANGELOG.md -> [${nextVersion}] - ${today}${dryRun ? ' (dry-run)' : ''}`);
+	if (!dryRun) {
+		fs.writeFileSync(changelogPath, updated, 'utf8');
+	}
+	return true;
 }
 
 /**
@@ -170,7 +173,11 @@ function main() {
 	const rawArgs = process.argv.slice(2);
 	const dryRun = rawArgs.includes('--dry-run');
 	const skipBuild = rawArgs.includes('--skip-build');
-	const positionalArgs = rawArgs.filter((arg) => arg !== '--dry-run' && arg !== '--skip-build');
+	const skipChangelog = rawArgs.includes('--no-changelog');
+	const createTag = rawArgs.includes('--tag');
+	const preIdArg = rawArgs.find((arg) => arg.startsWith('--preid='));
+	const preId = preIdArg ? preIdArg.slice('--preid='.length) : 'rc';
+	const positionalArgs = rawArgs.filter((arg) => !arg.startsWith('--'));
 	const bumpArg = positionalArgs[0] ?? 'patch';
 
 	const rootDir = process.cwd();
@@ -181,7 +188,7 @@ function main() {
 	const pkg = JSON.parse(fs.readFileSync(pkgPath, 'utf8'));
 
 	const currentVersion = pkg.version;
-	const nextVersion = computeNextVersion(currentVersion, bumpArg);
+	const nextVersion = computeNextVersion(currentVersion, bumpArg, preId);
 	const msiSrc = resolveMsiPath(rootDir, nextVersion);
 
 	console.log(`Bumping version: ${currentVersion} -> ${nextVersion}${dryRun ? ' (dry-run)' : ''}`);
@@ -195,6 +202,10 @@ function main() {
 
 	for (const { filePath, pattern } of versionTargets) {
 		updateVersionFile(filePath, pattern, nextVersion, dryRun);
+	}
+
+	if (!skipChangelog) {
+		promoteChangelog(rootDir, nextVersion, dryRun);
 	}
 
 	runCommand('npm', ['install'], dryRun);
@@ -239,6 +250,21 @@ function main() {
 		if (!fs.existsSync(dest)) {
 			throw new Error(`Copy completed but destination file was not found: ${dest}`);
 		}
+	}
+
+	if (createTag) {
+		const filesToStage = [
+			'package.json',
+			'package-lock.json',
+			'frontend/package.json',
+			'src-tauri/tauri.conf.json',
+			'src-tauri/Cargo.toml',
+			'CHANGELOG.md',
+		].filter((rel) => fs.existsSync(path.join(rootDir, rel)));
+
+		runCommand('git', ['add', ...filesToStage], dryRun);
+		runCommand('git', ['commit', '-m', `"Release ${nextVersion}"`], dryRun);
+		runCommand('git', ['tag', '-a', `v${nextVersion}`, '-m', `"Release version ${nextVersion}"`], dryRun);
 	}
 
 	console.log(`\nRelease ${nextVersion} complete.`);

@@ -160,6 +160,7 @@ A few capabilities sit outside the core organizer:
 
 - **[Technical README](./TECH_README.md)** — Engineering highlights, architecture, WebGPU LLM & speech pipelines, and tech stack.
 - **[Project Summary](./PROJECT_SUMMARY.md)** — Detailed overview of the project structure and capabilities.
+- **[Changelog](./CHANGELOG.md)** & **[Versioning Policy](./docs/versioning.md)** — Waypoint adheres to [Semantic Versioning 2.0.0](https://semver.org/).
 
 ---
 
