@@ -12,8 +12,8 @@ frontend/src/
 ├── main.ts                    # App entry point and Tauri service provider setup
 ├── style.css                  # Central CSS custom properties, Tailwind @theme inline mappings, and base styles
 ├── components/
-│   ├── ui/                    # Standardized UI primitives (UiButton, UiCard, UiPageHeader, UiTabs, UiActionMenu, UiCategorizedNav, UiModal, etc.)
-│   ├── common/                # Shared domain-agnostic components (AppIcon, ConfirmDialog, ErrorBanner, MarkdownViewer, SectionCard, etc.)
+│   ├── ui/                    # Standardized UI primitives (UiAppShell, UiSidebarDrawer, UiButton, UiCard, UiPageHeader, UiTabs, UiActionMenu, UiCategorizedNav, UiModal, etc.)
+│   ├── common/                # Shared domain-agnostic components (AppIcon, ConfirmDialog, ErrorBanner, MarkdownViewer, etc.)
 │   ├── sidebar/               # Responsive sidebar, bottom nav bar, breadcrumbs, and AI picker
 │   ├── dashboard/             # Presentational components for the workspace dashboard
 │   ├── category/              # Category Kanban board, columns, cards, task creation dialog, and action bar
@@ -23,18 +23,25 @@ frontend/src/
 │   ├── speech/                # Voice dictation input component
 │   ├── theme/                 # Theme preset picker, color editor, and style editor
 │   └── settings/              # App, workspace, and category settings UI, *Registry.ts files, and sections/
+├── config/
+│   └── appMeta.ts             # Central branding metadata (APP_META: name, logoSrc, logoAlt)
 ├── services/
 │   ├── tauriApp.ts            # Singleton TauriApp wrapper (getTauriApp, getPipelineService, getCloudService, provideTauriApp, useTauriApp)
 │   ├── theme.ts               # Live application of ThemeConfig tokens to :root CSS custom properties
 │   ├── icons.ts               # Named icon registry consumed by AppIcon.vue
 │   ├── platform.ts            # Platform capability checks (e.g., local folder actions)
 │   ├── audioRecorder.ts       # Audio capture for voice dictation
+│   ├── browserTts.ts          # In-browser Kokoro TTS manager (WebGPU/WASM via Web Worker)
+│   ├── browserTts.worker.ts   # Background Web Worker running kokoro-js TTS inference
+│   ├── fileTransfer.ts        # Workspace import/export file transfer helpers
 │   ├── focusAudio.ts          # Focus Mode audio cues and chimes
 │   ├── nativeStt.ts           # Native speech-to-text integration
+│   ├── notifications.ts       # Notification router and browser notification adapter
+│   ├── screenshot.ts          # Demo screenshot capture helper
 │   ├── tts.ts                 # Text-to-speech playback wrapper
 │   └── wakeLock.ts            # Screen Wake Lock helper for Focus Mode
 ├── state/                     # Modular state composables and facades
-├── types/                     # UI-only view-model types (dashboard.ts)
+├── types/                     # UI-only view-model types (chat.ts, dashboard.ts)
 ├── utils/                     # Pure frontend utilities (taskDocument.ts)
 └── views/                     # Container views (state orchestrators)
 ```
@@ -44,7 +51,7 @@ frontend/src/
 ## 1. Component Rules
 
 ### Standardized UI Primitives (`src/components/ui/` & `AppIcon.vue`)
-- **Use `Ui*` primitives**: Use `UiButton`, `UiCard`, `UiPageHeader`, `UiTabs`, `UiActionMenu`, `UiCategorizedNav`, `UiModal`, `UiInput`, `UiSelect`, `UiTextarea`, `UiBadge`, `UiBanner`, `UiHeading`, and `UiTooltip` instead of raw `<button>`, `<input>`, `<select>`, `<textarea>`, or custom modal overlays in feature views.
+- **Use `Ui*` primitives**: Use `UiAppShell`, `UiSidebarDrawer`, `UiButton`, `UiCard`, `UiPageHeader`, `UiTabs`, `UiActionMenu`, `UiCategorizedNav`, `UiModal`, `UiInput`, `UiSelect`, `UiTextarea`, `UiBadge`, `UiBanner`, `UiHeading`, and `UiTooltip` instead of raw `<button>`, `<input>`, `<select>`, `<textarea>`, or custom modal overlays in feature views.
 - **Unified page headers**: Views and top-level settings pages use `UiPageHeader.vue`, declaring header buttons as `PageHeaderAction[]` data.
 - **Centralized icons**: Render all icons via `AppIcon.vue` using named keys from `src/services/icons.ts` rather than inline SVGs or raw FontAwesome imports.
 - **Categorized navigation & search**: Large multi-section views (such as `SettingsView.vue`) follow the four-part pattern: a `*Registry.ts` module defining `CategorizedNavItem[]` and `CategorizedSearchItem[]`, presentational `sections/*Section.vue` components, `UiCategorizedNav.vue`, and an orchestrating view.
@@ -57,7 +64,7 @@ frontend/src/
 - **Script setup & TypeScript**: Use `<script setup lang="ts">` with typed `defineProps<{ ... }>()` and `defineEmits<{ ... }>()`.
 
 ### Container Views (`src/views/**`) & `App.vue`
-- **Orchestration only**: Views (`DashboardView`, `CategoryOverviewView`, `TaskOverviewView`, `FocusModeView`, `AiQueueView`, `SettingsView`, `WorkspaceSettingsView`, `CategorySettingsView`) connect composables from `src/state/` to dumb display components, passing props down and handling emitted events.
+- **Orchestration only**: Views (`DashboardView`, `CategoryOverviewView`, `TaskOverviewView`, `FocusModeView`, `VoiceModelTestView`, `AiQueueView`, `SettingsView`, `WorkspaceSettingsView`, `CategorySettingsView`) connect composables from `src/state/` to dumb display components, passing props down and handling emitted events.
 - **Minimal markup & styling**: Keep layout wrappers and view-level grids in views; delegate item rendering, forms, banners, and cards to dumb components.
 - **Explicit lifecycle loading**: Trigger initial data loads in `onMounted` (or target watchers) via composable actions (e.g., `loadDashboard()`, `loadAppSettings()`).
 
@@ -70,11 +77,12 @@ frontend/src/
   - `settingsState.ts`: App-level `AppConfig` loading, initialization state, and saving.
   - `workspaceState.ts`: Active workspace selection, addition, updating, and removal.
   - `categoryState.ts`: Category listing and creation for the active workspace.
-  - `integrationState.ts`: AI integration configuration, secrets, and model selection.
+  - `integrationState.ts`: AI integration configuration, secrets, model selection, and overridable `AiProviderRuntime`.
   - `appState.ts`: Thin facade composing `settingsState`, `workspaceState`, `categoryState`, and `integrationState` for views.
-  - `navigationState.ts`: View switching (`'dashboard' | 'category-overview' | 'task-overview' | 'focus' | 'settings' | 'workspace-settings' | 'category-settings' | 'ai-queue'`) and stage-aware navigation targets (`CategoryTarget`, `TaskTarget`).
+  - `navigationState.ts`: View switching (`'dashboard' | 'category-overview' | 'task-overview' | 'focus' | 'voice-test' | 'settings' | 'workspace-settings' | 'category-settings' | 'ai-queue'`) and stage-aware navigation targets (`CategoryTarget`, `TaskTarget`).
   - `navigationHistory.ts`: In-app back/forward navigation history stack.
-  - `sidebarState.ts`: Sidebar open/collapsed state and workspace/category tree state.
+  - `sidebarShellState.ts`: Responsive drawer open/collapsed state and `persistent_sidebar` preference.
+  - `sidebarState.ts`: Workspace/category sidebar tree state.
   - `dashboardState.ts`: Batched dashboard data loading, derived counts, and UI state.
   - `categoryOverviewState.ts`: Batched category overview/Kanban board loading and stage moves.
   - `categorySettingsState.ts`: Category data, template, and per-stage agent editing.
@@ -83,7 +91,7 @@ frontend/src/
   - `taskChatState.ts` & `chatState.ts`: Per-task AI chat history, messaging, and streaming/submission state.
   - `aiQueueState.ts`: AI job queue inspection and status updates.
   - `cloudState.ts`: Cloud workspace connection testing and management.
-  - `themeState.ts`: Theme customization and saved custom theme presets.
+  - `themeState.ts`: Theme customization, saved custom theme presets, and pluggable `ThemeStorageAdapter`.
   - `sttState.ts`: Speech-to-text / voice dictation state.
 - **No duplicated async boilerplate**: Always use `createAsyncRunner()` from `@/state/asyncState.js` instead of writing inline `try / catch / finally` loading and error blocks.
 - **Compose instead of duplicating**: Higher-level composables (such as `appState.ts` and `dashboardState.ts`) compose lower-level composables rather than re-implementing storage or selection logic.

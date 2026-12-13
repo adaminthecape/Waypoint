@@ -29,7 +29,7 @@ Every workspace is stored as human-readable Markdown, JSON, and append-only audi
 
 ### 3. Local-First Speech Pipeline (STT & TTS)
 - **In-Browser Whisper STT:** `BrowserSttClient` runs quantized Whisper models (`whisper-tiny.en`, `whisper-base.en`, `whisper-tiny`) client-side via `@huggingface/transformers` on WebGPU/WASM for hands-free Focus Mode.
-- **Native & Node Audio Engines:** Desktop/Node environments support local neural TTS via `sherpa-onnx-node` (Kokoro) and native STT via `tauri-plugin-stt-api` and `sherpa-onnx-node`, while the browser sandbox pairs Whisper STT with Web Speech synthesis (`speechSynthesis`).
+- **Native & Browser Audio Engines:** Desktop/Node environments support local neural TTS via `sherpa-onnx-node` (Kokoro) and native STT via `tauri-plugin-stt-api` and `sherpa-onnx-node`, while the browser sandbox pairs Whisper STT with Web Speech synthesis (`speechSynthesis`) and an in-browser Kokoro TTS engine (`kokoro-js` running in a background Web Worker via WebGPU/WASM, testable in **Settings → Advanced** via `VoiceModelTestView`).
 
 ### 4. Security, Privacy & Optional Cloud Sync
 - **OS Keyring Integration:** In the Tauri native client, BYOK API keys are stored in the operating system's native keyring via Tauri IPC (`get_secret` / `set_secret` / `delete_secret`), never in plain-text config files.
@@ -46,7 +46,7 @@ Every workspace is stored as human-readable Markdown, JSON, and append-only audi
 | **Storage Backend** | Native local filesystem (Markdown/JSON) | IndexedDB (`waypoint-storage`) | Native local filesystem |
 | **Credential Store** | OS-level Keyring (via Tauri IPC) | Browser-local storage | `.env` / process environment |
 | **AI Inference** | Hybrid (Cloud BYOK OpenAI-compatible + Local) | Local WebGPU (`@huggingface/transformers`) + Cloud BYOK | Cloud BYOK OpenAI-compatible |
-| **Speech (STT / TTS)** | `tauri-plugin-stt-api` / Web Speech | Whisper (WebGPU/WASM) / Web Speech | `sherpa-onnx-node` (Whisper + Kokoro TTS) |
+| **Speech (STT / TTS)** | `tauri-plugin-stt-api` / Web Speech | Whisper (WebGPU/WASM) / Kokoro TTS (`kokoro-js` Worker) & Web Speech | `sherpa-onnx-node` (Whisper + Kokoro TTS) |
 
 ---
 

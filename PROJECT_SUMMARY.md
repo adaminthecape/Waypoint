@@ -47,11 +47,12 @@
 │       ├── main.ts                       # App entry (createApp + mount)
 │       ├── style.css                     # Central CSS custom properties & Tailwind @theme inline mappings
 │       ├── components/                   # ui/, common/, sidebar/, dashboard/, category/, task/, chat/, ai-queue/, speech/, theme/, settings/
-│       ├── services/                     # tauriApp.ts, theme.ts, icons.ts, platform.ts, audioRecorder.ts, focusAudio.ts, nativeStt.ts, tts.ts, wakeLock.ts
-│       ├── state/                        # Modular state composables (appState, dashboardState, navigationState, focusState, etc.)
-│       ├── types/                        # UI view-model types (dashboard.ts)
+│       ├── config/                       # appMeta.ts (centralized branding metadata)
+│       ├── services/                     # tauriApp.ts, theme.ts, icons.ts, platform.ts, audioRecorder.ts, browserTts.ts, browserTts.worker.ts, focusAudio.ts, nativeStt.ts, notifications.ts, tts.ts, wakeLock.ts
+│       ├── state/                        # Modular state composables (appState, dashboardState, navigationState, sidebarShellState, focusState, etc.)
+│       ├── types/                        # UI view-model types (chat.ts, dashboard.ts)
 │       ├── utils/                        # Pure frontend utilities (taskDocument.ts)
-│       └── views/                        # Container views (DashboardView, CategoryOverviewView, TaskOverviewView, FocusModeView, AiQueueView, SettingsView, WorkspaceSettingsView, CategorySettingsView)
+│       └── views/                        # Container views (DashboardView, CategoryOverviewView, TaskOverviewView, FocusModeView, VoiceModelTestView, AiQueueView, SettingsView, WorkspaceSettingsView, CategorySettingsView)
 ├── src-tauri/                            # Rust Tauri host & capabilities
 ├── scripts/                              # bump-version.mjs, check-core-boundary.mjs, tauri-cli.mjs
 ├── docs/                                 # Architecture, feature docs (focus-mode.md, chain-of-command.md), plans/, staging/, old-docs/
@@ -134,9 +135,10 @@ Multi-section views (`SettingsView.vue`, `CategorySettingsView.vue`) use a four-
 | `dashboardState.ts` | Batched dashboard data loading and derived counts |
 | `focusState.ts` | Focus Mode session timer, voice triggers, and summary persistence |
 | `integrationState.ts` | AI integrations, secrets, and model selection |
-| `navigationState.ts` | Active view (`dashboard`, `category-overview`, `task-overview`, `focus`, `settings`, `workspace-settings`, `category-settings`, `ai-queue`) and targets |
+| `navigationState.ts` | Active view (`dashboard`, `category-overview`, `task-overview`, `focus`, `voice-test`, `settings`, `workspace-settings`, `category-settings`, `ai-queue`) and targets |
 | `navigationHistory.ts` | In-app back/forward navigation history |
-| `sidebarState.ts` | Sidebar open/collapsed state and workspace/category tree |
+| `sidebarShellState.ts` | Responsive sidebar drawer open/collapsed state and `persistent_sidebar` preference |
+| `sidebarState.ts` | Workspace/category sidebar tree state |
 | `taskState.ts` | Stage-aware task loading, document updates, stage transitions, and deletion |
 | `taskChatState.ts` & `chatState.ts` | Per-task AI chat history and messaging |
 | `aiQueueState.ts` | AI job queue inspection and status updates |
@@ -170,6 +172,9 @@ Multi-section views (`SettingsView.vue`, `CategorySettingsView.vue`) use a four-
 | `src/core/service/pipeline-service.ts` | `PipelineService` orchestration |
 | `src/tauri/composition.ts` | Tauri composition root (`createTauriApp`) |
 | `src/node/composition.ts` | Node composition root (`createNodeApp`) |
+| `frontend/src/config/appMeta.ts` | Central frontend branding metadata (`APP_META`) |
+| `frontend/src/components/ui/UiAppShell.vue` | Reusable responsive app shell layout |
+| `frontend/src/components/ui/UiSidebarDrawer.vue` | Reusable responsive sidebar drawer |
 | `frontend/src/services/tauriApp.ts` | Frontend singleton wrapper (`getPipelineService`, `getCloudService`) |
 | `frontend/src/services/theme.ts` | Applies resolved theme to `:root` CSS custom properties |
 | `frontend/src/main.ts` | Frontend entry point |

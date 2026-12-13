@@ -74,11 +74,13 @@ All frontend views and feature components must use the centralized theme tokens 
 - **Theme Configuration & Tokens**:
   - Defined in `src/core/config/theme.ts` and validated in `src/core/config/app-config.ts`.
   - Applied live to `:root` CSS custom properties by `frontend/src/services/theme.ts` and mapped into Tailwind `@theme inline` in `frontend/src/style.css`.
-  - **Colours**: `--bg`, `--code-bg` (surface), `--text`, `--text-h` (heading), `--border`, `--accent`, `--accent-bg` (hover), `--accent-border`.
+  - **Colours**: `--bg`, `--code-bg` (surface), `--text`, `--text-h` (heading), `--border`, `--accent`, `--accent-bg` (hover), `--accent-border`, `--danger`, `--danger-bg`, `--danger-border`.
   - **Border Radius**: `--radius-sm`, `--radius-md`, `--radius-lg`, `--radius-pill` (customizable via `theme.radius`: `'none' | 'sm' | 'md' | 'lg' | 'xl'`).
   - **Typography**: `--sans`, `--heading`, `--mono`, `--font-size-base` (customizable via `theme.fontFamily` and `theme.fontSize`).
   - **Spacing / Padding**: `--pad`, `--space-xs`, `--space-sm`, `--space-md`, `--space-lg`, `--space-xl` (customizable via `theme.padding`: `'xs' | 'sm' | 'md' | 'lg' | 'xl'`, or legacy `theme.density`).
 - **Standardized UI Primitives (`frontend/src/components/ui/`)**:
+  - `UiAppShell.vue`: Responsive flex shell with `#sidebar`, `#banners`, default content, `#bottom-bar`, and `#overlays` slots.
+  - `UiSidebarDrawer.vue`: Responsive sidebar drawer supporting mobile overlay and persistent desktop modes.
   - `UiButton.vue`: Standard button (`variant`: `'primary' | 'secondary' | 'ghost' | 'danger'`, `size`: `'sm' | 'md'`, optional `icon` and `loading`).
   - `UiHeading.vue`: Section/page heading (`level`: `1 | 2 | 3 | 4`, optional `subtitle`).
   - `UiPageHeader.vue`: Unified page header with title, subtitle, back navigation, and `PageHeaderAction[]` action buttons.
