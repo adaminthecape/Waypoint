@@ -347,8 +347,9 @@ export class CadenceService {
 				stage === REPEATABLE_STAGE ? REPEAT_AUDIT_NOTE_PATTERN.exec(record.notes) : null;
 			const isCompletionMove =
 				record.stage === 'completed' && record.notes.includes('to=completed');
+			const isSparkWin = record.notes === 'spark win';
 
-			if (!repeatMatch && !isCompletionMove) {
+			if (!repeatMatch && !isCompletionMove && !isSparkWin) {
 				continue;
 			}
 
@@ -367,7 +368,7 @@ export class CadenceService {
 				timestamp: record.ts,
 				kind: repeatMatch ? 'repeat' : 'completed',
 				...(repeatMatch ? { repeatNumber: Number(repeatMatch[1]) } : {}),
-				fromSparks: sparkSet.has(key) || stage === REPEATABLE_STAGE,
+				fromSparks: sparkSet.has(key) || stage === REPEATABLE_STAGE || isSparkWin,
 				bucket: bucketMap.get(key),
 			});
 		}

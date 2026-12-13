@@ -100,18 +100,23 @@ export async function completeSparkItem(
 	workspaceId: string,
 	item: SparkEntry,
 ): Promise<void> {
-	const service = await getPipelineService();
-	await service.completeSpark({
-		workspaceId,
-		category: item.category,
-		stage: item.instance.stage,
-		id: item.id,
-	});
-	await Promise.all([
-		refreshSparks(workspaceId),
-		refreshCompletedToday(workspaceId),
-		triggerCelebration(item.instance.title),
-	]);
+	sparksError.value = null;
+	try {
+		const service = await getPipelineService();
+		await service.completeSpark({
+			workspaceId,
+			category: item.category,
+			stage: item.instance.stage,
+			id: item.id,
+		});
+		await Promise.all([
+			refreshSparks(workspaceId),
+			refreshCompletedToday(workspaceId),
+			triggerCelebration(item.instance.title),
+		]);
+	} catch (err) {
+		sparksError.value = err instanceof Error ? err.message : String(err);
+	}
 }
 
 export async function logTaskRepeat(

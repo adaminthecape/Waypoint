@@ -1156,14 +1156,16 @@ export function createPipelineService({
 				const res = await app.instances().logInstanceRepeat(wid, input.category, input.stage, input.id);
 				return { kind: 'repeat', repeatNumber: res.repeatNumber };
 			}
-			await app.instances().moveInstance(
+			await app.instances().addTimelineEntryToInstance(
 				wid,
-				{ id: input.id, category: input.category, stage: input.stage },
-				'completed',
+				input.category,
+				input.stage,
+				input.id,
+				'spark win',
 			);
 			await app.appendToAuditLog(wid, {
 				category: input.category,
-				stage: 'completed',
+				stage: input.stage,
 				id: input.id,
 				notes: 'spark win',
 			});
