@@ -13,6 +13,7 @@
 		"cli": "tsx src/cli.ts",
 		"api": "tsx src/api/server.ts",
 		"cloud-server": "tsx src/cloud-server/server.ts",
+		"bundle:cloud-server": "node scripts/bundle-cloud-server.mjs",
 		"tui": "tsx src/tui/index.ts",
 		"build": "tsc -p tsconfig.build.json",
 		"check:boundary": "node scripts/check-core-boundary.mjs",

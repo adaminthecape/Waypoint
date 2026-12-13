@@ -64,7 +64,10 @@ const isEntrypoint =
 	(process.argv[1].endsWith('cloud-server/server.ts') ||
 		process.argv[1].endsWith('cloud-server\\server.ts') ||
 		process.argv[1].endsWith('cloud-server/server.js') ||
-		process.argv[1].endsWith('cloud-server\\server.js'));
+		process.argv[1].endsWith('cloud-server\\server.js') ||
+		process.argv[1].endsWith('/server.mjs') ||
+		process.argv[1].endsWith('\\server.mjs') ||
+		process.argv[1] === 'server.mjs');
 
 if (isEntrypoint) {
 	// Load .env.local first (if present), then .env without overriding already-set vars
