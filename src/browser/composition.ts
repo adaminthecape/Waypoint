@@ -2,6 +2,7 @@ import { AppConfigStore, isCloudWorkspace, type AppConfig } from '../core/config
 import { LOCAL_MODEL_PRESETS } from '../core/llm/local/client.js';
 import { WorkspaceRegistry } from '../core/config/workspace-config.js';
 import { CloudConnectionManager, type CloudService } from '../core/cloud/CloudConnectionManager.js';
+import { SyncCoordinator, type SyncService } from '../core/sync/SyncCoordinator.js';
 import { DataAccessApi } from '../core/files/DataAccessApi.js';
 import { RoutingDataAccessLayer } from '../core/files/RoutingDataAccessLayer.js';
 import { createDefaultPipelineService } from '../core/service/default.js';
@@ -19,6 +20,7 @@ import { BrowserSttClient } from './speech/client.js';
 export interface BrowserApp {
 	service: PipelineService;
 	cloud: CloudService;
+	sync: SyncService;
 	/** Download and load status of the in-browser model, for the sidebar. */
 	modelLoad: ModelLoadTracker;
 	speech: undefined;
@@ -84,10 +86,17 @@ export async function createBrowserApp(): Promise<BrowserApp> {
 		getAppSettings: () => config.get(),
 	});
 	const cloud = new CloudConnectionManager({ credentials });
+	const sync = new SyncCoordinator({
+		localDal,
+		getAppSettings: () => config.get(),
+		credentials,
+		cloud,
+	});
 	const dal = new RoutingDataAccessLayer({
 		localDal,
 		getAppSettings: () => config.get(),
 		getRemoteDal: (workspaceId, wsConfig) => cloud.getRemoteDal(workspaceId, wsConfig),
+		wrapLocalDal: (workspaceId, wsConfig) => sync.getTrackingDal(workspaceId, wsConfig),
 	});
 	const workspaces = new WorkspaceRegistry(config, dal, (wsConfig) =>
 		cloud.provisionAndConnect(wsConfig.name, wsConfig),
@@ -106,17 +115,23 @@ export async function createBrowserApp(): Promise<BrowserApp> {
 		}),
 	);
 
-	// Ensure an in-browser integration is always available & selected, and connect cloud workspaces
+	sync.onRemoteSynced((wid) => {
+		service.clearCache(wid);
+	});
+
+	// Ensure an in-browser integration is always available & selected, and connect cloud/sync workspaces
 	const currentConfig = await ensureDefaultBrowserIntegration(config);
 	for (const [id, ws] of Object.entries(currentConfig.workspaces)) {
 		if (isCloudWorkspace(ws)) {
 			cloud.connect(id, ws).catch(() => {});
 		}
 	}
+	sync.syncAllEnabled().catch(() => {});
 
 	return {
 		service,
 		cloud,
+		sync,
 		modelLoad,
 		speech: undefined,
 	};

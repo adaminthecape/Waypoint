@@ -4,7 +4,12 @@ import type {
 	FileSystemPath,
 	WorkspaceDashboardData,
 } from '../../types.js';
-import { isCloudWorkspace, type AppConfig, type CloudWorkspaceConfig } from '../config/app-config.js';
+import {
+	isCloudWorkspace,
+	type AppConfig,
+	type CloudWorkspaceConfig,
+	type LocalWorkspaceConfig,
+} from '../config/app-config.js';
 import type { DirEntry, FolderLocation } from '../ports.js';
 import { PipelineError } from '../utils/errors.js';
 
@@ -12,6 +17,11 @@ export interface RoutingDataAccessLayerOptions {
 	localDal: DataAccessLayer;
 	getAppSettings: () => Promise<AppConfig | null>;
 	getRemoteDal: (workspaceId: string, config: CloudWorkspaceConfig) => DataAccessLayer;
+	wrapLocalDal?: (
+		workspaceId: string,
+		config: LocalWorkspaceConfig,
+		localDal: DataAccessLayer,
+	) => DataAccessLayer;
 }
 
 /**
@@ -24,11 +34,13 @@ export class RoutingDataAccessLayer implements DataAccessLayer {
 	private readonly localDal: DataAccessLayer;
 	private readonly getAppSettings: () => Promise<AppConfig | null>;
 	private readonly getRemoteDal: (workspaceId: string, config: CloudWorkspaceConfig) => DataAccessLayer;
+	private readonly wrapLocalDal?: RoutingDataAccessLayerOptions['wrapLocalDal'];
 
 	constructor(options: RoutingDataAccessLayerOptions) {
 		this.localDal = options.localDal;
 		this.getAppSettings = options.getAppSettings;
 		this.getRemoteDal = options.getRemoteDal;
+		this.wrapLocalDal = options.wrapLocalDal;
 	}
 
 	private async resolveDal(key: FileSystemPath): Promise<DataAccessLayer> {
@@ -42,6 +54,9 @@ export class RoutingDataAccessLayer implements DataAccessLayer {
 		const ws = settings?.workspaces?.[key.workspace];
 		if (ws && isCloudWorkspace(ws)) {
 			return this.getRemoteDal(key.workspace, ws);
+		}
+		if (ws && !isCloudWorkspace(ws) && this.wrapLocalDal) {
+			return this.wrapLocalDal(key.workspace, ws, this.localDal);
 		}
 		return this.localDal;
 	}

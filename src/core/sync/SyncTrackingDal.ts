@@ -119,11 +119,15 @@ export class SyncJournal {
  * and marks mutated workspace documents dirty in `SyncJournal` for background sync.
  */
 export class SyncTrackingDal implements DataAccessLayer {
+	private readonly resolveKeyBundle: () => Promise<SyncKeyBundle>;
+
 	constructor(
 		private readonly localDal: DataAccessLayer,
 		private readonly journal: SyncJournal,
-		private readonly keyBundle: SyncKeyBundle,
-	) {}
+		keyBundle: SyncKeyBundle | (() => Promise<SyncKeyBundle>),
+	) {
+		this.resolveKeyBundle = typeof keyBundle === 'function' ? keyBundle : async () => keyBundle;
+	}
 
 	keyToPath(key: FileSystemPath): Promise<string> {
 		return this.localDal.keyToPath(key);
@@ -139,17 +143,17 @@ export class SyncTrackingDal implements DataAccessLayer {
 
 	async writeJson(key: FileSystemPath, value: unknown): Promise<void> {
 		await this.localDal.writeJson(key, value);
-		await this.journal.recordChange(this.keyBundle, key, 'json', false);
+		await this.journal.recordChange(await this.resolveKeyBundle(), key, 'json', false);
 	}
 
 	async updateJson(key: FileSystemPath, value: unknown): Promise<void> {
 		await this.localDal.updateJson(key, value);
-		await this.journal.recordChange(this.keyBundle, key, 'json', false);
+		await this.journal.recordChange(await this.resolveKeyBundle(), key, 'json', false);
 	}
 
 	async deleteJson(key: FileSystemPath): Promise<void> {
 		await this.localDal.deleteJson(key);
-		await this.journal.recordChange(this.keyBundle, key, 'json', true);
+		await this.journal.recordChange(await this.resolveKeyBundle(), key, 'json', true);
 	}
 
 	readText(key: FileSystemPath): Promise<string | null> {
@@ -158,22 +162,22 @@ export class SyncTrackingDal implements DataAccessLayer {
 
 	async writeText(key: FileSystemPath, content: string): Promise<void> {
 		await this.localDal.writeText(key, content);
-		await this.journal.recordChange(this.keyBundle, key, 'text', false);
+		await this.journal.recordChange(await this.resolveKeyBundle(), key, 'text', false);
 	}
 
 	async updateText(key: FileSystemPath, content: string): Promise<void> {
 		await this.localDal.updateText(key, content);
-		await this.journal.recordChange(this.keyBundle, key, 'text', false);
+		await this.journal.recordChange(await this.resolveKeyBundle(), key, 'text', false);
 	}
 
 	async appendText(key: FileSystemPath, content: string): Promise<void> {
 		await this.localDal.appendText(key, content);
-		await this.journal.recordChange(this.keyBundle, key, 'text', false);
+		await this.journal.recordChange(await this.resolveKeyBundle(), key, 'text', false);
 	}
 
 	async deleteText(key: FileSystemPath): Promise<void> {
 		await this.localDal.deleteText(key);
-		await this.journal.recordChange(this.keyBundle, key, 'text', true);
+		await this.journal.recordChange(await this.resolveKeyBundle(), key, 'text', true);
 	}
 
 	createDirectory(path: FileSystemPath): Promise<void> {

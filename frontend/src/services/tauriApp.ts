@@ -1,6 +1,7 @@
 import { inject, type App as VueApp, type InjectionKey } from 'vue';
 import type { TauriApp } from '@tauri/composition.js';
 import type { CloudService } from '@core/cloud/CloudConnectionManager.js';
+import type { SyncService } from '@core/sync/SyncCoordinator.js';
 import type { PipelineService } from '@core/service/pipeline-service.js';
 import { getNativeSttRouter } from '@/services/nativeStt.js';
 import { BrowserNotificationAdapter, getNotificationRouter } from '@/services/notifications.js';
@@ -72,6 +73,12 @@ export function getAppRuntime(): Promise<AppRuntime> {
 export async function getCloudService(): Promise<CloudService> {
 	const { cloud } = await getTauriApp();
 	return cloud;
+}
+
+/** Convenience accessor for the core `SyncService`. */
+export async function getSyncService(): Promise<SyncService> {
+	const { sync } = await getTauriApp();
+	return sync;
 }
 
 /** Registers the TauriApp container on the Vue application instance. */

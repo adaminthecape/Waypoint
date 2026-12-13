@@ -1,12 +1,14 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
-import type { WorkspaceConfig } from '@core/config/app-config.js';
+import { isCloudWorkspace, type WorkspaceConfig } from '@core/config/app-config.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import WorkspaceSettings from '@/components/settings/WorkspaceSettings.vue';
+import WorkspaceSyncCard from '@/components/settings/WorkspaceSyncCard.vue';
 import { downloadJsonFile } from '@/services/fileTransfer.js';
 import { useAppState } from '@/state/appState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useSidebarState } from '@/state/sidebarState.js';
+import { useSyncState, type EnableSyncInput } from '@/state/syncState.js';
 import { useWorkspaceState } from '@/state/workspaceState.js';
 
 const emit = defineEmits<{
@@ -17,9 +19,19 @@ const { state: appState, initializeAppState, updateWorkspace, selectWorkspace } 
 const { openWorkspaceFolder, exportWorkspaceJson } = useWorkspaceState();
 const { settingsWorkspaceId, openCategorySettings } = useNavigationState();
 const sidebar = useSidebarState();
+const {
+	initSyncListeners,
+	getWorkspaceSyncState,
+	syncWorkspaceNow,
+	enableWorkspaceSync,
+	disableWorkspaceSync,
+} = useSyncState();
 
 const saving = ref(false);
 const saved = ref(false);
+const syncBusy = ref(false);
+const generatedSyncKey = ref<string | null>(null);
+const syncError = ref<string | null>(null);
 
 const targetWorkspaceId = computed(
 	() => settingsWorkspaceId.value ?? appState.activeWorkspaceId ?? '',
@@ -48,6 +60,7 @@ async function ensureLoaded(): Promise<void> {
 	if (!appState.initialized) {
 		await initializeAppState();
 	}
+	await initSyncListeners();
 	if (targetWorkspaceId.value) {
 		await sidebar.loadWorkspaceCategories(targetWorkspaceId.value);
 	}
@@ -111,6 +124,51 @@ function handleConfigureCategory(categoryId: string): void {
 	}
 	openCategorySettings(targetWorkspaceId.value, categoryId);
 }
+
+const currentSyncState = computed(() => getWorkspaceSyncState(targetWorkspaceId.value));
+
+async function handleEnableSync(payload: EnableSyncInput): Promise<void> {
+	if (!targetWorkspaceId.value) return;
+	syncBusy.value = true;
+	syncError.value = null;
+	generatedSyncKey.value = null;
+	try {
+		const res = await enableWorkspaceSync(targetWorkspaceId.value, payload);
+		if (res.generatedKey) {
+			generatedSyncKey.value = res.generatedKey;
+		}
+	} catch (err) {
+		syncError.value = err instanceof Error ? err.message : String(err);
+	} finally {
+		syncBusy.value = false;
+	}
+}
+
+async function handleDisableSync(): Promise<void> {
+	if (!targetWorkspaceId.value) return;
+	syncBusy.value = true;
+	syncError.value = null;
+	try {
+		await disableWorkspaceSync(targetWorkspaceId.value);
+	} catch (err) {
+		syncError.value = err instanceof Error ? err.message : String(err);
+	} finally {
+		syncBusy.value = false;
+	}
+}
+
+async function handleSyncNow(): Promise<void> {
+	if (!targetWorkspaceId.value) return;
+	syncBusy.value = true;
+	syncError.value = null;
+	try {
+		await syncWorkspaceNow(targetWorkspaceId.value);
+	} catch (err) {
+		syncError.value = err instanceof Error ? err.message : String(err);
+	} finally {
+		syncBusy.value = false;
+	}
+}
 </script>
 
 <template>
@@ -131,6 +189,19 @@ function handleConfigureCategory(categoryId: string): void {
 			@export-workspace="handleExportWorkspace"
 			@configure-category="handleConfigureCategory"
 			@back="emit('back')"
+		/>
+
+		<WorkspaceSyncCard
+			v-if="targetWorkspace && !isCloudWorkspace(targetWorkspace)"
+			:workspace-id="targetWorkspaceId"
+			:workspace="targetWorkspace"
+			:sync-state="currentSyncState"
+			:busy="syncBusy"
+			:generated-key="generatedSyncKey"
+			:error-message="syncError"
+			@enable="handleEnableSync"
+			@disable="handleDisableSync"
+			@sync-now="handleSyncNow"
 		/>
 	</main>
 </template>
