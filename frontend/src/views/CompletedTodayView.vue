@@ -139,7 +139,8 @@ watch(
 					v-for="(win, idx) in completedToday.wins"
 					:key="`${win.category}:${win.id}:${win.timestamp}:${idx}`"
 					class="win-row"
-					@click="handleOpenWin(win)"
+					title="Double-click to open task"
+					@dblclick="handleOpenWin(win)"
 				>
 					<div class="win-main">
 						<span class="win-title">{{ win.title }}</span>

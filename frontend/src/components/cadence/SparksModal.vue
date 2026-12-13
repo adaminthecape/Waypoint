@@ -3,6 +3,7 @@ import { computed, ref } from 'vue';
 import type { SparkEntry } from '@core/domain/CadenceService.js';
 import { REPEATABLE_STAGE } from '@core/pipeline/utils.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
+import SparksHelpModal from '@/components/cadence/SparksHelpModal.vue';
 import UiBadge from '@/components/ui/UiBadge.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiModal from '@/components/ui/UiModal.vue';
@@ -29,6 +30,7 @@ const {
 
 const pickedKey = ref<string | null>(null);
 const busyKey = ref<string | null>(null);
+const helpOpen = ref(false);
 
 const hasItems = computed(() => sparks.value.length > 0);
 
@@ -144,9 +146,14 @@ function handleOpenWins(): void {
 		</ul>
 
 		<template #footer>
+			<UiButton variant="ghost" size="sm" icon="file" @click="helpOpen = true">
+				How Sparks Work
+			</UiButton>
 			<UiButton variant="secondary" size="sm" @click="closeSparks">Close</UiButton>
 		</template>
 	</UiModal>
+
+	<SparksHelpModal :open="helpOpen" @close="helpOpen = false" />
 </template>
 
 <style scoped>
