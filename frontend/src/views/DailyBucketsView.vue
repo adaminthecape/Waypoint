@@ -233,6 +233,12 @@ watch(
 
 <style scoped>
 .daily-buckets-view {
+	max-width: 1280px;
+	width: 100%;
+	min-width: 0;
+	margin: 0 auto;
+	padding: var(--space-sm) var(--space-md) var(--space-xl);
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-md);
@@ -244,14 +250,23 @@ watch(
 
 .buckets-board {
 	display: grid;
-	grid-template-columns: repeat(3, minmax(240px, 1fr));
+	grid-template-columns: repeat(3, minmax(210px, 1fr));
 	gap: var(--space-md);
 	align-items: start;
+	width: 100%;
+	min-width: 0;
+	overflow-x: auto;
+	padding-bottom: var(--space-xs);
 }
 
-@media (max-width: 900px) {
+@media (max-width: 760px) {
+	.daily-buckets-view {
+		padding: var(--space-sm) var(--space-md);
+	}
+
 	.buckets-board {
 		grid-template-columns: 1fr;
+		overflow-x: visible;
 	}
 }
 

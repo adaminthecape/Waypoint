@@ -162,6 +162,12 @@ watch(
 
 <style scoped>
 .completed-today-view {
+	max-width: 1120px;
+	width: 100%;
+	min-width: 0;
+	margin: 0 auto;
+	padding: var(--space-sm) var(--space-md) var(--space-xl);
+	box-sizing: border-box;
 	display: flex;
 	flex-direction: column;
 	gap: var(--space-md);
