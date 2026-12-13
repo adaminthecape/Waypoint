@@ -26,10 +26,10 @@ export interface ProvisionResult {
  * `DataAccessApi` + `NodeFileSystem` for full parity with the local client DAL.
  */
 export class CloudWorkspaceStore {
-	private readonly fs: NodeFileSystem;
+	readonly fs: NodeFileSystem;
 	private readonly folderInspector: NodeFolderInspector;
 
-	constructor(private readonly cloudRoot: string) {
+	constructor(public readonly cloudRoot: string) {
 		this.fs = new NodeFileSystem(cloudRoot);
 		this.folderInspector = new NodeFolderInspector(cloudRoot);
 	}

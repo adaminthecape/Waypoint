@@ -6,10 +6,12 @@ import { buildCategoryOverview, buildWorkspaceDashboard } from '../core/service/
 import { PipelineError, formatZodIssues, type ErrorKind } from '../core/utils/errors.js';
 import type { FileSystemPath } from '../types.js';
 import { signJwt, verifyJwt, verifyServerKey } from './jwt.js';
+import { CloudSyncStore } from './sync-store.js';
 import { assertValidWorkspaceId, type CloudWorkspaceStore } from './workspace-store.js';
 
 export interface CloudAppOptions {
 	store: CloudWorkspaceStore;
+	syncStore?: CloudSyncStore;
 	serverKey: string;
 	jwtSecret: string;
 	jwtTtlSeconds?: number;
@@ -44,6 +46,22 @@ const writeJsonBodySchema = z.object({
 const writeTextBodySchema = z.object({
 	key: fileSystemPathSchema,
 	content: z.string(),
+});
+
+const syncPullBodySchema = z.object({
+	blobIds: z.array(z.string().min(1)).max(1000),
+});
+
+const syncPushChangeSchema = z.object({
+	blobId: z.string().min(1),
+	ciphertext: z.string().nullable(),
+	expectedHash: z.string().nullable().optional(),
+	deleted: z.boolean().optional(),
+	deviceId: z.string().min(1).max(128),
+});
+
+const syncPushBodySchema = z.object({
+	changes: z.array(syncPushChangeSchema).max(500),
 });
 
 function parseBody<S extends z.ZodType>(schema: S, input: unknown): z.output<S> {
@@ -103,6 +121,7 @@ function requireJwt(jwtSecret: string): RequestHandler {
 export function createCloudApp(options: CloudAppOptions): Express {
 	const {
 		store,
+		syncStore = new CloudSyncStore(store.fs),
 		serverKey,
 		jwtSecret,
 		jwtTtlSeconds = 60 * 60 * 24 * 7,
@@ -189,6 +208,41 @@ export function createCloudApp(options: CloudAppOptions): Express {
 		const dal = await store.getDal(wid);
 		const data = await buildCategoryOverview(new App(new AppDataManager(dal)), wid, cid);
 		res.json(data);
+	});
+
+	app.get('/workspaces/:wid/sync/manifest', auth, async (req, res) => {
+		const wid = String(req.params.wid);
+		assertValidWorkspaceId(wid);
+		if (!(await store.workspaceExists(wid))) {
+			throw new PipelineError(`Cloud workspace not found: ${wid}`, 'not_found');
+		}
+		const manifest = await syncStore.getManifest(wid);
+		res.json({ manifest });
+	});
+
+	app.post('/workspaces/:wid/sync/pull', auth, async (req, res) => {
+		const wid = String(req.params.wid);
+		assertValidWorkspaceId(wid);
+		if (!(await store.workspaceExists(wid))) {
+			throw new PipelineError(`Cloud workspace not found: ${wid}`, 'not_found');
+		}
+		const { blobIds } = parseBody(syncPullBodySchema, req.body);
+		const blobs = await syncStore.pullBlobs(wid, blobIds);
+		res.json({ blobs });
+	});
+
+	app.post('/workspaces/:wid/sync/push', auth, async (req, res) => {
+		const wid = String(req.params.wid);
+		assertValidWorkspaceId(wid);
+		if (!(await store.workspaceExists(wid))) {
+			throw new PipelineError(`Cloud workspace not found: ${wid}`, 'not_found');
+		}
+		const { changes } = parseBody(syncPushBodySchema, req.body);
+		const result = await syncStore.pushChanges(wid, changes);
+		if (Object.keys(result.applied).length > 0) {
+			onDalChanged?.(wid, { scope: 'workspace', type: 'json', workspace: wid, name: '_sync' }, 'sync:push');
+		}
+		res.json(result);
 	});
 
 	app.post('/workspaces/:wid/dal/:method', auth, async (req, res) => {

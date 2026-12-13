@@ -24,11 +24,21 @@ import { THEME_FONT_FAMILIES } from './theme.js';
  * here: an integration names the credential it uses, and the CredentialStore resolves it.
  */
 
+export const workspaceSyncConfigSchema = z.strictObject({
+	enabled: z.boolean(),
+	cloudUrl: z.string().min(1),
+	remoteWorkspaceId: z.string().min(1),
+	credential_ref: z.string().min(1),
+	encryption_key_ref: z.string().min(1),
+	deviceId: z.string().min(1),
+});
+
 export const localWorkspaceConfigSchema = z.strictObject({
 	type: z.literal('local').optional(),
 	name: z.string().min(1),
 	path: z.string().min(1),
 	description: z.string().min(1).optional(),
+	sync: workspaceSyncConfigSchema.optional(),
 });
 
 export const cloudWorkspaceConfigSchema = z.strictObject({
@@ -158,6 +168,7 @@ export interface CelebrationSettings {
 	chime: boolean;
 	voice: boolean;
 }
+export type WorkspaceSyncConfig = z.infer<typeof workspaceSyncConfigSchema>;
 export type LocalWorkspaceConfig = z.infer<typeof localWorkspaceConfigSchema>;
 export type CloudWorkspaceConfig = z.infer<typeof cloudWorkspaceConfigSchema>;
 export type WorkspaceConfig = z.infer<typeof workspaceConfigSchema>;
