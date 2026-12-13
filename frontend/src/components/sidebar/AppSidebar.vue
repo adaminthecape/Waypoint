@@ -1,6 +1,7 @@
 <script setup lang="ts">
+import { computed } from 'vue';
 import type { CloudConnectionState } from '@core/cloud/CloudConnectionManager.js';
-import type { Integration, WorkspaceConfig } from '@core/config/app-config.js';
+import { isCloudWorkspace, type Integration, type WorkspaceConfig } from '@core/config/app-config.js';
 import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceSummary } from '@core/pipeline/instances/types.js';
 import type { ModelLoadStatus } from '@core/llm/local/model-load.js';
@@ -9,22 +10,25 @@ import { APP_META } from '@/config/appMeta.js';
 import { formatTimerDisplay } from '@/state/focusState.js';
 import AppIcon from '@/components/common/AppIcon.vue';
 import SidebarAiPicker from '@/components/sidebar/SidebarAiPicker.vue';
+import SidebarCategoryItem from '@/components/sidebar/SidebarCategoryItem.vue';
 import SidebarModelLoad from '@/components/sidebar/SidebarModelLoad.vue';
-import SidebarWorkspaceItem from '@/components/sidebar/SidebarWorkspaceItem.vue';
+import SidebarWorkspaceSwitcher from '@/components/sidebar/SidebarWorkspaceSwitcher.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiSidebarDrawer from '@/components/ui/UiSidebarDrawer.vue';
+import { categoryKey } from '@/state/sidebarState.js';
 
-withDefaults(
+const props = withDefaults(
 	defineProps<{
 		open: boolean;
 		persistent?: boolean;
 		activeView: ActiveView;
 		workspaces: Record<string, WorkspaceConfig>;
+		activeWorkspaceId?: string | null;
 		cloudStates?: Record<string, CloudConnectionState>;
 		highlightedWorkspaceId: string | null;
 		highlightedCategoryKey: string | null;
 		highlightedTaskKey: string | null;
-		expandedWorkspaceIds: readonly string[];
+		expandedWorkspaceIds?: readonly string[];
 		expandedCategoryKeys: readonly string[];
 		workspaceCategories: Record<string, readonly CategoryMetadata[]>;
 		loadingWorkspaces: Record<string, boolean>;
@@ -45,6 +49,8 @@ withDefaults(
 	}>(),
 	{
 		persistent: false,
+		activeWorkspaceId: null,
+		expandedWorkspaceIds: () => [],
 		integrations: () => ({}),
 		selectedIntegrationId: null,
 		selectedModel: '',
@@ -77,6 +83,44 @@ const emit = defineEmits<{
 	openDailyBuckets: [];
 	openCompletedToday: [];
 }>();
+
+const selectedWorkspaceId = computed<string | null>(() => {
+	if (props.activeWorkspaceId && props.workspaces[props.activeWorkspaceId]) {
+		return props.activeWorkspaceId;
+	}
+	if (props.highlightedWorkspaceId && props.workspaces[props.highlightedWorkspaceId]) {
+		return props.highlightedWorkspaceId;
+	}
+	return Object.keys(props.workspaces)[0] ?? null;
+});
+
+const selectedWorkspace = computed(() =>
+	selectedWorkspaceId.value ? props.workspaces[selectedWorkspaceId.value] ?? null : null,
+);
+
+const isSelectedWorkspaceOffline = computed(() => {
+	const wid = selectedWorkspaceId.value;
+	const ws = selectedWorkspace.value;
+	return Boolean(wid && ws && isCloudWorkspace(ws) && props.cloudStates?.[wid]?.status !== 'connected');
+});
+
+const selectedCategories = computed(() =>
+	selectedWorkspaceId.value ? props.workspaceCategories[selectedWorkspaceId.value] ?? [] : [],
+);
+
+function catId(category: CategoryMetadata): string {
+	return category.name ?? category.title;
+}
+
+function highlightedTaskForCategory(wid: string, cid: string): string | null {
+	if (!props.highlightedTaskKey) {
+		return null;
+	}
+	const prefix = `${wid}:${cid}:`;
+	return props.highlightedTaskKey.startsWith(prefix)
+		? props.highlightedTaskKey.slice(prefix.length)
+		: null;
+}
 </script>
 
 <template>
@@ -114,62 +158,89 @@ const emit = defineEmits<{
 		<section class="sidebar-quick-nav" aria-label="Cadence">
 			<UiButton
 				variant="secondary"
-				size="sm"
+				size="xs"
 				icon="assistant"
-				label="Sparks"
+				tooltip="Sparks"
+				tooltip-position="bottom"
+				aria-label="Sparks"
 				block
+				class="quick-nav-btn"
 				@click="emit('openSparks')"
 			/>
 			<UiButton
 				variant="secondary"
-				size="sm"
+				size="xs"
 				icon="category"
-				label="Daily Buckets"
+				tooltip="Daily Buckets"
+				tooltip-position="bottom"
+				aria-label="Daily Buckets"
 				block
 				:active="activeView === 'daily-buckets'"
+				class="quick-nav-btn"
 				@click="emit('openDailyBuckets')"
 			/>
 			<UiButton
 				variant="secondary"
-				size="sm"
+				size="xs"
 				icon="check"
-				label="Completed Today"
+				tooltip="Completed Today"
+				tooltip-position="left"
+				aria-label="Completed Today"
 				block
 				:active="activeView === 'completed-today'"
+				class="quick-nav-btn"
 				@click="emit('openCompletedToday')"
 			/>
 		</section>
-
-		<h2 class="section-heading">Workspaces</h2>
 
 		<p v-if="Object.keys(workspaces).length === 0" class="empty-state">
 			No workspaces configured yet.
 		</p>
 
-		<div v-else class="workspace-tree">
-			<SidebarWorkspaceItem
-				v-for="(ws, wid) in workspaces"
-				:key="wid"
-				:workspace-id="String(wid)"
-				:workspace="ws"
-				:cloud-state="cloudStates?.[String(wid)]"
-				:highlighted="wid === highlightedWorkspaceId"
-				:highlighted-category-key="highlightedCategoryKey"
-				:highlighted-task-key="highlightedTaskKey"
-				:expanded="expandedWorkspaceIds.includes(String(wid))"
-				:loading="Boolean(loadingWorkspaces[String(wid)])"
-				:categories="workspaceCategories[String(wid)] ?? []"
-				:expanded-category-keys="expandedCategoryKeys"
-				:category-instances="categoryInstances"
-				:loading-categories="loadingCategories"
-				@toggle="(id) => emit('toggleWorkspace', id)"
+		<template v-else-if="selectedWorkspaceId">
+			<SidebarWorkspaceSwitcher
+				:workspaces="workspaces"
+				:selected-workspace-id="selectedWorkspaceId"
+				:cloud-states="cloudStates"
+				:highlighted="selectedWorkspaceId === highlightedWorkspaceId"
 				@select-workspace="(id) => emit('selectWorkspace', id)"
-				@reconnect-workspace="(id) => emit('reconnectWorkspace', id)"
-				@toggle-category="(w, c) => emit('toggleCategory', w, c)"
-				@select-category="(w, c) => emit('selectCategory', w, c)"
-				@select-task="(w, c, t) => emit('selectTask', w, c, t)"
 			/>
-		</div>
+
+			<div v-if="isSelectedWorkspaceOffline" class="sidebar-offline">
+				<span class="sidebar-note">
+					{{ cloudStates?.[selectedWorkspaceId]?.status === 'connecting' ? 'Connecting...' : 'Cloud offline' }}
+				</span>
+				<UiButton
+					v-if="cloudStates?.[selectedWorkspaceId]?.status !== 'connecting'"
+					variant="ghost"
+					size="xs"
+					color="accent"
+					label="Reconnect"
+					class="reconnect-link"
+					@click="emit('reconnectWorkspace', selectedWorkspaceId)"
+				/>
+			</div>
+			<p v-else-if="loadingWorkspaces[selectedWorkspaceId]" class="sidebar-note">
+				Loading categories...
+			</p>
+			<p v-else-if="selectedCategories.length === 0" class="sidebar-note">No categories</p>
+			<div v-else class="category-tree">
+				<SidebarCategoryItem
+					v-for="cat in selectedCategories"
+					:key="catId(cat)"
+					:workspace-id="selectedWorkspaceId"
+					:category="cat"
+					:expanded="expandedCategoryKeys.includes(categoryKey(selectedWorkspaceId, catId(cat)))"
+					:highlighted="highlightedCategoryKey === categoryKey(selectedWorkspaceId, catId(cat))"
+					:highlighted-task-id="highlightedTaskForCategory(selectedWorkspaceId, catId(cat))"
+					:loading="Boolean(loadingCategories[categoryKey(selectedWorkspaceId, catId(cat))])"
+					:instances="categoryInstances[categoryKey(selectedWorkspaceId, catId(cat))] ?? []"
+					@toggle="(wid, cid) => emit('toggleCategory', wid, cid)"
+					@select="(wid, cid) => emit('selectCategory', wid, cid)"
+					@select-task="(wid, cid, tid) => emit('selectTask', wid, cid, tid)"
+				/>
+			</div>
+		</template>
 
 		<template #footer>
 			<SidebarModelLoad :status="modelLoad" />
@@ -201,10 +272,13 @@ const emit = defineEmits<{
 
 <style scoped>
 .sidebar-quick-nav {
-	display: flex;
-	flex-direction: column;
+	display: grid;
+	grid-template-columns: repeat(3, minmax(0, 1fr));
 	gap: var(--space-xs);
-	margin-bottom: var(--space-md);
+}
+
+.quick-nav-btn {
+	padding: 0.35rem 0.25rem;
 }
 
 .sidebar-focus-card {
@@ -265,27 +339,30 @@ const emit = defineEmits<{
 	text-overflow: ellipsis;
 }
 
-.section-heading {
-	margin: 0;
-	padding: 0 0.4rem;
-	font-size: 0.75rem;
-	font-weight: 600;
-	text-transform: uppercase;
-	letter-spacing: 0.06em;
-	color: var(--text);
-}
-
-.empty-state {
-	margin: 0;
-	padding: 0.4rem;
-	font-size: 0.85rem;
-	opacity: 0.75;
-}
-
-.workspace-tree {
+.category-tree {
 	display: flex;
 	flex-direction: column;
-	gap: 0.35rem;
+	gap: 0.1rem;
+}
+
+.sidebar-offline {
+	display: flex;
+	align-items: center;
+	gap: var(--space-xs);
+	padding: 0.15rem 0.3rem;
+}
+
+.sidebar-note {
+	margin: 0.1rem 0;
+	padding: 0.2rem 0.35rem;
+	font-size: 0.78rem;
+	opacity: 0.75;
+	text-align: left;
+}
+
+.reconnect-link {
+	padding: 0.1rem 0.35rem;
+	font-size: 0.75rem;
 }
 
 .sidebar-footer {

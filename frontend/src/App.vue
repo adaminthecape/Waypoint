@@ -354,6 +354,16 @@ function handleBeforeUnload(event: BeforeUnloadEvent): void {
 	}
 }
 
+watch(
+	() => appState.activeWorkspaceId,
+	(wid) => {
+		if (wid) {
+			void sidebar.loadWorkspaceCategories(wid);
+		}
+	},
+	{ immediate: true },
+);
+
 onMounted(async () => {
 	if (typeof window !== 'undefined') {
 		window.addEventListener('beforeunload', handleBeforeUnload);
@@ -365,7 +375,10 @@ onMounted(async () => {
 		if (event.workspaceId === appState.activeWorkspaceId && activeView.value === 'dashboard') {
 			void loadDashboard();
 		}
-		if (sidebar.expandedWorkspaceIds.value.includes(event.workspaceId)) {
+		if (
+			event.workspaceId === appState.activeWorkspaceId ||
+			sidebar.expandedWorkspaceIds.value.includes(event.workspaceId)
+		) {
 			void sidebar.loadWorkspaceCategories(event.workspaceId);
 		}
 	});
@@ -447,6 +460,7 @@ watch(
 				:persistent="sidebar.isPersistentMode.value"
 				:active-view="activeView"
 				:workspaces="appState.settings?.workspaces ?? {}"
+				:active-workspace-id="appState.activeWorkspaceId"
 				:cloud-states="cloudStates"
 				:highlighted-workspace-id="highlightedWorkspaceId"
 				:highlighted-category-key="highlightedCategoryKey"

@@ -1040,13 +1040,13 @@ export function createPipelineService({
 				if (models.length > 0) return { current, models: choiceList(models, current) };
 				return {
 					current,
-					models: choiceList(FALLBACK_MODELS, current),
+					models: current ? [current] : [...FALLBACK_MODELS],
 					reason: 'the provider returned no models.',
 				};
 			} catch (err) {
 				return {
 					current,
-					models: choiceList(FALLBACK_MODELS, current),
+					models: current ? [current] : [...FALLBACK_MODELS],
 					reason: err instanceof Error ? err.message : String(err),
 				};
 			}

@@ -89,7 +89,7 @@ const visibleInstances = computed(() => {
 .category-row {
 	display: flex;
 	align-items: center;
-	gap: 0.15rem;
+	gap: 0;
 	border-radius: var(--radius-md);
 }
 
@@ -102,13 +102,14 @@ const visibleInstances = computed(() => {
 	display: inline-flex;
 	align-items: center;
 	justify-content: center;
-	width: 1.45rem;
-	height: 1.75rem;
+	width: 1.1rem;
+	height: 1.65rem;
 	padding: 0;
 	border: none;
-	border-radius: var(--radius-md);
+	border-radius: var(--radius-sm);
 	background: transparent;
 	color: var(--text-h);
+	font-size: 0.7rem;
 	cursor: pointer;
 	flex-shrink: 0;
 }
@@ -122,16 +123,22 @@ const visibleInstances = computed(() => {
 	min-width: 0;
 	display: flex;
 	align-items: center;
-	gap: 0.45rem;
-	padding: 0.35rem 0.45rem 0.35rem 0.15rem;
+	gap: var(--space-xs);
+	padding: 0.28rem 0.35rem 0.28rem 0.05rem;
 	border: none;
 	border-radius: var(--radius-md);
 	background: transparent;
 	color: var(--text-h);
 	font: inherit;
-	font-size: 0.85rem;
+	font-size: 0.84rem;
 	text-align: left;
 	cursor: pointer;
+}
+
+.category-select :deep(.ui-btn-label) {
+	overflow: hidden;
+	text-overflow: ellipsis;
+	white-space: nowrap;
 }
 
 .category-label {
@@ -152,14 +159,14 @@ const visibleInstances = computed(() => {
 }
 
 .category-children {
-	margin-left: 1.15rem;
-	padding-left: 0.5rem;
+	margin-left: 0.55rem;
+	padding-left: 0.4rem;
 	border-left: 1px solid var(--border);
 	display: flex;
 	flex-direction: column;
-	gap: 0.2rem;
-	margin-top: 0.15rem;
-	margin-bottom: 0.25rem;
+	gap: 0.1rem;
+	margin-top: 0.1rem;
+	margin-bottom: 0.2rem;
 }
 
 .sidebar-note {

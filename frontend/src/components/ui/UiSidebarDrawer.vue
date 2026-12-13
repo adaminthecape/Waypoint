@@ -136,8 +136,8 @@ onBeforeUnmount(() => {
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
-	gap: 0.75rem;
-	padding: 0.9rem 1rem;
+	gap: 0.5rem;
+	padding: 0.6rem 0.75rem;
 	border-bottom: 1px solid var(--border);
 }
 
@@ -164,8 +164,8 @@ onBeforeUnmount(() => {
 }
 
 .close-btn {
-	width: 2rem;
-	height: 2rem;
+	width: 1.75rem;
+	height: 1.75rem;
 	padding: 0;
 	display: inline-flex;
 	align-items: center;
@@ -186,14 +186,14 @@ onBeforeUnmount(() => {
 .sidebar-body {
 	flex: 1;
 	overflow-y: auto;
-	padding: 1rem 0.85rem;
+	padding: 0.65rem 0.6rem;
 	display: flex;
 	flex-direction: column;
-	gap: 0.65rem;
+	gap: 0.45rem;
 }
 
 .sidebar-footer {
-	padding: 0.75rem 0.85rem;
+	padding: 0.55rem 0.6rem;
 	border-top: 1px solid var(--border);
 }
 

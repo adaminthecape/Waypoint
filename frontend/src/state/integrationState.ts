@@ -109,6 +109,8 @@ function ensureModelsWatcher(): void {
 	watch(
 		() => settings.value?.selected_integration,
 		() => {
+			availableModels.value = [];
+			modelsFallbackReason.value = null;
 			void refreshModels();
 		},
 		{ immediate: true },
