@@ -41,6 +41,8 @@ export function createNavigationKey(
 		case 'settings':
 		case 'ai-queue':
 		case 'focus':
+		case 'daily-buckets':
+		case 'completed-today':
 		case 'voice-test':
 			return snapshot.view;
 	}

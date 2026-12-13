@@ -17,7 +17,10 @@ import {
 	updateNote as updateNoteInText,
 	type NoteEntry,
 	addContentSection,
-	formatTimelineEntry
+	formatTimelineEntry,
+	getTimelineRepeats,
+	logRepeatEntry,
+	type RepeatTimelineEntry,
 } from "./document-helpers.js";
 import { Stage } from "../utils.js";
 import { InstanceFile } from "./types.js";
@@ -147,6 +150,20 @@ export class InstanceDocument {
 	addTimelineEntry(note: string, now: Date = new Date()) {
 		this.text = appendLinesToSection(this.text, 'Timeline', [formatTimelineEntry(note, now)]);
 		return this;
+	}
+
+	getTimelineRepeats(): RepeatTimelineEntry[] {
+		return getTimelineRepeats(this.text);
+	}
+
+	logRepeat(now: Date = new Date()): { repeatNumber: number; completedItems: string[]; timestamp: string } {
+		const result = logRepeatEntry(this.text, now);
+		this.text = result.text;
+		return {
+			repeatNumber: result.repeatNumber,
+			completedItems: result.completedItems,
+			timestamp: result.timestamp,
+		};
 	}
 
 }

@@ -484,3 +484,77 @@ export function addContentSection(text: string): string {
 export function formatTimelineEntry(note: string, now: Date = new Date()): string {
 	return `- ${localTimestamp(now)} ${note}`;
 }
+
+export const TIMELINE_REPEAT_PATTERN = /^-\s+(\d{4}-\d{2}-\d{2})[T\s](\d{2}:\d{2}:\d{2})(?:[+-]\d{2}:\d{2}|Z)?\s+repeat \[(\d+)\]:\s*(.*)$/;
+
+export interface RepeatTimelineEntry {
+	id: number;
+	date: string;
+	time: string;
+	timestamp: string;
+	summary: string;
+	completedItems: string[];
+}
+
+/**
+ * Returns all enumerated `repeat [N]: ...` entries from `## Timeline`, including any
+ * indented checklist items recorded beneath each repeat entry.
+ */
+export function getTimelineRepeats(text: string): RepeatTimelineEntry[] {
+	const { lines } = getEolAndLines(text);
+	const section = findSection(lines, 'Timeline');
+	if (!section) {
+		return [];
+	}
+	const entries: RepeatTimelineEntry[] = [];
+	for (let i = section.start + 1; i < section.end; i++) {
+		const match = TIMELINE_REPEAT_PATTERN.exec(lines[i].trim());
+		if (!match) {
+			continue;
+		}
+		const completedItems: string[] = [];
+		let j = i + 1;
+		while (j < section.end && /^\s{2,}-\s+/.test(lines[j])) {
+			completedItems.push(lines[j].replace(/^\s+-\s+/, '').trim());
+			j++;
+		}
+		entries.push({
+			id: Number(match[3]),
+			date: match[1],
+			time: match[2],
+			timestamp: `${match[1]} ${match[2]}`,
+			summary: match[4].trim(),
+			completedItems,
+		});
+		i = j - 1;
+	}
+	return entries;
+}
+
+/** Returns the highest repeat ID present in `## Timeline`, or 0 if none exist. */
+export function getHighestRepeatId(text: string): number {
+	return getTimelineRepeats(text).reduce((max, entry) => Math.max(max, entry.id), 0);
+}
+
+/**
+ * Logs a repeat completion entry (`repeat [N]: completed`) in `## Timeline`, records
+ * any checked `## Checklist` items as sub-bullets beneath the entry, and resets all
+ * checklist items to unchecked for the next run.
+ */
+export function logRepeatEntry(
+	text: string,
+	now: Date = new Date(),
+): { text: string; repeatNumber: number; completedItems: string[]; timestamp: string } {
+	const completedItems = getChecklistEntries(text)
+		.filter((entry) => entry.done)
+		.map((entry) => entry.text);
+	const reset = resetChecklistItems(text);
+	const repeatNumber = getHighestRepeatId(reset) + 1;
+	const timestamp = localTimestamp(now);
+	const lines = [`- ${timestamp} repeat [${repeatNumber}]: completed`];
+	for (const item of completedItems) {
+		lines.push(`  - ${item}`);
+	}
+	const updated = appendLinesToSection(reset, 'Timeline', lines);
+	return { text: updated, repeatNumber, completedItems, timestamp };
+}

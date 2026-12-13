@@ -6,6 +6,8 @@ import AppSidebar from '@/components/sidebar/AppSidebar.vue';
 import BottomNavBar from '@/components/sidebar/BottomNavBar.vue';
 import { buildBreadcrumbs } from '@/components/sidebar/breadcrumbs.js';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
+import CelebrationOverlay from '@/components/common/CelebrationOverlay.vue';
+import SparksModal from '@/components/cadence/SparksModal.vue';
 import FiredReminderBanner from '@/components/common/FiredReminderBanner.vue';
 import DemoScreenshotButton from '@/components/common/DemoScreenshotButton.vue';
 import { buildScreenshotLocationName, isDemoScreenshotEnabled } from '@/services/screenshot.js';
@@ -20,6 +22,8 @@ import WorkspaceSettingsView from '@/views/WorkspaceSettingsView.vue';
 import CategorySettingsView from '@/views/CategorySettingsView.vue';
 import AiQueueView from '@/views/AiQueueView.vue';
 import FocusModeView from '@/views/FocusModeView.vue';
+import DailyBucketsView from '@/views/DailyBucketsView.vue';
+import CompletedTodayView from '@/views/CompletedTodayView.vue';
 import VoiceModelTestView from '@/views/VoiceModelTestView.vue';
 import { useAppState } from '@/state/appState.js';
 import { useDashboardState } from '@/state/dashboardState.js';
@@ -33,6 +37,7 @@ import { categoryKey, useSidebarState } from '@/state/sidebarState.js';
 import { useThemeState } from '@/state/themeState.js';
 import { useCloudState } from '@/state/cloudState.js';
 import { useFocusState } from '@/state/focusState.js';
+import { useCadenceState } from '@/state/cadenceState.js';
 import { useNotificationState } from '@/state/notificationState.js';
 
 const {
@@ -47,6 +52,7 @@ const {
 	openFocusMode,
 	restoreNavigationState,
 } = useNavigationState();
+const { openSparks } = useCadenceState();
 const {
 	entries: historyEntries,
 	recordLocation,
@@ -475,6 +481,9 @@ watch(
 				@select-model="setIntegrationModel"
 				@refresh-models="refreshModels"
 				@open-settings="handleOpenSettings"
+				@open-sparks="void openSparks(appState.activeWorkspaceId ?? undefined)"
+				@open-daily-buckets="guardLeaveFocusMode(() => navigateTo('daily-buckets'))"
+				@open-completed-today="guardLeaveFocusMode(() => navigateTo('completed-today'))"
 			/>
 		</template>
 
@@ -545,6 +554,20 @@ watch(
 			v-else-if="activeView === 'focus'"
 			@exit="navigateTo('dashboard')"
 		/>
+		<DailyBucketsView
+			v-else-if="activeView === 'daily-buckets'"
+			:workspace-id="appState.activeWorkspaceId"
+			@back="navigateTo('dashboard')"
+			@open-wins="navigateTo('completed-today')"
+			@open-task="(cid, tid, stage) => appState.activeWorkspaceId && openTaskOverview(appState.activeWorkspaceId, cid, tid, stage)"
+		/>
+		<CompletedTodayView
+			v-else-if="activeView === 'completed-today'"
+			:workspace-id="appState.activeWorkspaceId"
+			@back="navigateTo('dashboard')"
+			@open-buckets="navigateTo('daily-buckets')"
+			@open-task="(cid, tid, stage) => appState.activeWorkspaceId && openTaskOverview(appState.activeWorkspaceId, cid, tid, stage)"
+		/>
 		<VoiceModelTestView v-else-if="activeView === 'voice-test'" />
 		<SettingsView
 			v-else
@@ -578,6 +601,12 @@ watch(
 		</template>
 
 		<template #overlays>
+			<CelebrationOverlay />
+			<SparksModal
+				:workspace-id="appState.activeWorkspaceId"
+				@open-task="(cid, tid, stage) => appState.activeWorkspaceId && openTaskOverview(appState.activeWorkspaceId, cid, tid, stage)"
+				@open-wins="navigateTo('completed-today')"
+			/>
 			<DemoScreenshotButton
 				v-if="!isTauriRuntime() && isDemoScreenshotEnabled()"
 				:location-name="buildScreenshotLocationName(breadcrumbs, activeView)"

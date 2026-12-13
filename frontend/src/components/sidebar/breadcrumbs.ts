@@ -63,6 +63,54 @@ function resolveTaskLabel(
 export function buildBreadcrumbs(input: BuildBreadcrumbsInput): BreadcrumbItem[] {
 	const { activeView } = input;
 
+	if (activeView === 'daily-buckets') {
+		const rootLabel = input.activeWorkspaceId
+			? resolveWorkspaceLabel(input.workspaces, input.activeWorkspaceId)
+			: 'Workspace';
+		return [
+			{
+				id: input.activeWorkspaceId ? `ws:${input.activeWorkspaceId}` : 'home',
+				label: rootLabel,
+				icon: 'workspace',
+				kind: 'workspace',
+				clickable: Boolean(input.activeWorkspaceId),
+				active: false,
+			},
+			{
+				id: 'daily-buckets',
+				label: 'Daily Buckets',
+				icon: 'category',
+				kind: 'settings',
+				clickable: false,
+				active: true,
+			},
+		];
+	}
+
+	if (activeView === 'completed-today') {
+		const rootLabel = input.activeWorkspaceId
+			? resolveWorkspaceLabel(input.workspaces, input.activeWorkspaceId)
+			: 'Workspace';
+		return [
+			{
+				id: input.activeWorkspaceId ? `ws:${input.activeWorkspaceId}` : 'home',
+				label: rootLabel,
+				icon: 'workspace',
+				kind: 'workspace',
+				clickable: Boolean(input.activeWorkspaceId),
+				active: false,
+			},
+			{
+				id: 'completed-today',
+				label: 'Completed Today',
+				icon: 'check',
+				kind: 'settings',
+				clickable: false,
+				active: true,
+			},
+		];
+	}
+
 	if (activeView === 'focus') {
 		const focusContextLabel = input.focusTaskTarget
 			? input.focusTaskTarget.title ||

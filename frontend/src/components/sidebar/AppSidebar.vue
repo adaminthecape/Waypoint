@@ -73,6 +73,9 @@ const emit = defineEmits<{
 	refreshModels: [];
 	openSettings: [];
 	returnToFocus: [];
+	openSparks: [];
+	openDailyBuckets: [];
+	openCompletedToday: [];
 }>();
 </script>
 
@@ -106,6 +109,35 @@ const emit = defineEmits<{
 			>
 				Return to Focus Mode
 			</UiButton>
+		</section>
+
+		<section class="sidebar-quick-nav" aria-label="Cadence">
+			<UiButton
+				variant="secondary"
+				size="sm"
+				icon="assistant"
+				label="Sparks"
+				block
+				@click="emit('openSparks')"
+			/>
+			<UiButton
+				variant="secondary"
+				size="sm"
+				icon="category"
+				label="Daily Buckets"
+				block
+				:active="activeView === 'daily-buckets'"
+				@click="emit('openDailyBuckets')"
+			/>
+			<UiButton
+				variant="secondary"
+				size="sm"
+				icon="check"
+				label="Completed Today"
+				block
+				:active="activeView === 'completed-today'"
+				@click="emit('openCompletedToday')"
+			/>
 		</section>
 
 		<h2 class="section-heading">Workspaces</h2>
@@ -168,6 +200,13 @@ const emit = defineEmits<{
 </template>
 
 <style scoped>
+.sidebar-quick-nav {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-xs);
+	margin-bottom: var(--space-md);
+}
+
 .sidebar-focus-card {
 	display: flex;
 	flex-direction: column;

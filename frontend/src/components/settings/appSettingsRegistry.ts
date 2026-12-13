@@ -37,10 +37,10 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 	},
 	{
 		id: 'notifications',
-		label: 'Notifications',
-		description: 'Control global reminder notifications and background firing when the app is closed.',
+		label: 'Notifications & Feedback',
+		description: 'Control reminder notifications and celebration feedback (confetti, chime, voice).',
 		icon: 'bell',
-		keywords: ['notifications', 'reminders', 'alerts', 'tray', 'background', 'closed'],
+		keywords: ['notifications', 'reminders', 'alerts', 'tray', 'background', 'closed', 'confetti', 'chime', 'voice', 'celebration', 'sparks', 'cadence'],
 	},
 	{
 		id: 'theme',

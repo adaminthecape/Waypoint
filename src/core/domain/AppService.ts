@@ -12,6 +12,7 @@ import { ReminderService } from './ReminderService.js';
 import { AgentService } from './AgentService.js';
 import { CategoryService } from './CategoryService.js';
 import { InstanceService } from './InstanceService.js';
+import { CadenceService } from './CadenceService.js';
 import { AppConfig } from '../config/app-config.js';
 
 /**
@@ -83,6 +84,10 @@ export class App {
 	/** Provides access to instance-level services, which manage instances and their associated data. */
 	instances() {
 		return new InstanceService(this.appDataManager);
+	}
+	/** Provides access to Cadence features (Sparks, Daily Buckets, Completed Today). */
+	cadence() {
+		return new CadenceService(this.appDataManager);
 	}
 
 	// Workspace-level helpers

@@ -1,6 +1,7 @@
 <script setup lang="ts">
 import { computed, onMounted, ref, watch } from 'vue';
 import type { Stage } from '@core/pipeline/utils.js';
+import { REPEATABLE_STAGE } from '@core/pipeline/utils.js';
 import ChatPanel from '@/components/chat/ChatPanel.vue';
 import ConfirmDialog from '@/components/common/ConfirmDialog.vue';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
@@ -19,6 +20,7 @@ import type { PageHeaderAction } from '@/components/ui/UiPageHeader.vue';
 import { isTauriRuntime } from '@/services/platform.js';
 import { splitTaskDocument } from '@/utils/taskDocument.js';
 import { useFocusState } from '@/state/focusState.js';
+import { useCadenceState } from '@/state/cadenceState.js';
 import { useNavigationState } from '@/state/navigationState.js';
 import { useTaskChatState } from '@/state/taskChatState.js';
 import { useTaskState } from '@/state/taskState.js';
@@ -32,6 +34,10 @@ const emit = defineEmits<{
 
 const { activeTaskTarget, openFocusMode } = useNavigationState();
 const { startFocusSession } = useFocusState();
+const { isSpark, toggleSparkItem, logTaskRepeat } = useCadenceState();
+const onSparks = ref(false);
+const sparkBusy = ref(false);
+const repeatBusy = ref(false);
 const {
 	task,
 	loading,
@@ -189,6 +195,54 @@ async function handleConfirmDelete(): Promise<void> {
 	}
 }
 
+watch(
+	() => [workspaceId.value, categoryId.value, taskId.value] as const,
+	async ([wid, cid, tid]) => {
+		if (!wid || !cid || !tid) {
+			onSparks.value = false;
+			return;
+		}
+		try {
+			onSparks.value = await isSpark(wid, cid, tid);
+		} catch {
+			onSparks.value = false;
+		}
+	},
+	{ immediate: true },
+);
+
+async function handleToggleSpark(): Promise<void> {
+	if (!workspaceId.value || !categoryId.value || !taskId.value) return;
+	sparkBusy.value = true;
+	try {
+		onSparks.value = await toggleSparkItem(
+			workspaceId.value,
+			categoryId.value,
+			taskId.value,
+			onSparks.value,
+		);
+	} finally {
+		sparkBusy.value = false;
+	}
+}
+
+async function handleLogRepeat(): Promise<void> {
+	if (!workspaceId.value || !categoryId.value || !taskId.value || !task.value) return;
+	repeatBusy.value = true;
+	try {
+		await logTaskRepeat(
+			workspaceId.value,
+			categoryId.value,
+			task.value.stage,
+			taskId.value,
+			task.value.title || taskId.value,
+		);
+		await loadTask(workspaceId.value, categoryId.value, taskId.value, task.value.stage);
+	} finally {
+		repeatBusy.value = false;
+	}
+}
+
 const headerActions = computed<PageHeaderAction[]>(() => {
 	if (!task.value || !workspaceId.value || !categoryId.value || !taskId.value) {
 		return [];
@@ -281,6 +335,33 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 							:busy="transitioning"
 							@transition="handleTransition"
 						/>
+					</div>
+				</UiCard>
+
+				<UiCard padding="sm" class="stage-bar-card">
+					<div class="stage-bar-row">
+						<span class="section-label">Sparks &amp; Repeats</span>
+						<div class="cadence-manage-actions">
+							<UiButton
+								:variant="onSparks ? 'primary' : 'secondary'"
+								size="sm"
+								icon="assistant"
+								:loading="sparkBusy"
+								@click="handleToggleSpark"
+							>
+								{{ onSparks ? 'In Sparks' : 'Add to Sparks' }}
+							</UiButton>
+							<UiButton
+								v-if="task.stage === REPEATABLE_STAGE"
+								variant="primary"
+								size="sm"
+								icon="reset"
+								:loading="repeatBusy"
+								@click="handleLogRepeat"
+							>
+								Log Repeat
+							</UiButton>
+						</div>
 					</div>
 				</UiCard>
 
@@ -536,5 +617,12 @@ const headerActions = computed<PageHeaderAction[]>(() => {
 	font-size: 0.82rem;
 	color: var(--text);
 	opacity: 0.78;
+}
+
+.cadence-manage-actions {
+	display: flex;
+	align-items: center;
+	gap: var(--space-sm);
+	flex-wrap: wrap;
 }
 </style>

@@ -3,7 +3,7 @@ import type { CategoryMetadata } from '@core/file-api/CategoryFileApi.js';
 import type { InstanceFile, InstanceListing } from '@core/pipeline/instances/types.js';
 import {
 	resolveAllowedTransitions,
-	resolveCategoryStages,
+	resolveCategoryStagesWithRepeatable,
 	type Stage,
 } from '@core/pipeline/utils.js';
 import { getPipelineService } from '@/services/tauriApp.js';
@@ -23,7 +23,7 @@ const runner = createAsyncRunner();
 const createTaskRunner = createAsyncRunner();
 let runningPollTimer: ReturnType<typeof setTimeout> | null = null;
 
-const stages = computed<readonly Stage[]>(() => resolveCategoryStages(metadata.value));
+const stages = computed<readonly Stage[]>(() => resolveCategoryStagesWithRepeatable(metadata.value));
 const stageColors = computed<Record<string, string>>(() => ({
 	...(metadata.value?.stageColors ?? {}),
 }));

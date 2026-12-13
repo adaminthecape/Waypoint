@@ -2,7 +2,7 @@ import { computed, ref, readonly } from 'vue';
 import type { Reminder } from '@core/domain/ReminderService.js';
 import type { ChecklistEntry, InstanceMeta, NoteEntry } from '@core/pipeline/instances/document-helpers.js';
 import type { ChecklistAction, InstanceDetail, PipelineService } from '@core/service/pipeline-service.js';
-import { resolveAllowedTransitions, resolveCategoryStages, type Stage } from '@core/pipeline/utils.js';
+import { resolveAllowedTransitions, resolveCategoryStagesWithRepeatable, type Stage } from '@core/pipeline/utils.js';
 import { localTimestamp } from '@core/utils/time.js';
 import { getPipelineService } from '@/services/tauriApp.js';
 import { createAsyncRunner, toErrorMessage } from '@/state/asyncState.js';
@@ -78,7 +78,7 @@ export async function loadTask(
 			service.getCategoryMetadata(categoryId, workspaceId),
 			service.listCategoryReminders(categoryId, workspaceId),
 		]);
-		const stages = resolveCategoryStages(categoryMeta);
+		const stages = resolveCategoryStagesWithRepeatable(categoryMeta);
 		const allowedTransitions = resolveAllowedTransitions(
 			stages,
 			detail.stage,
@@ -129,7 +129,7 @@ export async function transitionTask(targetStage: Stage): Promise<boolean> {
 			id: current.id,
 		});
 		const meta = await service.getCategoryMetadata(current.categoryId, current.workspaceId);
-		const stages = resolveCategoryStages(meta);
+		const stages = resolveCategoryStagesWithRepeatable(meta);
 		task.value = {
 			...applyInstanceDetail(current, detail),
 			stages,

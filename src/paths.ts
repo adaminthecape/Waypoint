@@ -44,6 +44,24 @@ class WorkspacePathBuilder {
 			type: 'log'
 		};
 	}
+
+	static sparks(workspace: string): FileSystemPath {
+		return {
+			scope: 'workspace',
+			workspace,
+			name: 'sparks',
+			type: 'json'
+		};
+	}
+
+	static dailyBuckets(workspace: string): FileSystemPath {
+		return {
+			scope: 'workspace',
+			workspace,
+			name: 'daily-buckets',
+			type: 'json'
+		};
+	}
 }
 
 class CategoryPathBuilder {

@@ -4,7 +4,7 @@ import { DataAccessLayer } from "../../types.js";
 import { MarkdownFileApi, JsonFileApi } from "./FileTypeApis.js";
 import { ChatHistoryFile, ChatHistoryTurn } from "../pipeline/chat-history.js";
 import { INSTANCE_ID_PATTERN } from "../pipeline/instances/document-helpers.js";
-import { resolveCategoryStages, Stage } from "../pipeline/utils.js";
+import { resolveCategoryStagesWithRepeatable, Stage } from "../pipeline/utils.js";
 import { InstanceDocument } from "../pipeline/instances/instance-document.js";
 import { InstanceFile, InstanceSummary } from "../pipeline/instances/types.js";
 import { instanceIdFromDate } from "../utils/time.js";
@@ -26,7 +26,7 @@ export class InstanceFileApi {
 
 	private async getStages(category: string = this.categoryId): Promise<readonly Stage[]> {
 		const metadata = await new CategoryFileApi(this.crudApi, this.workspaceId, category).loadMetadata();
-		return resolveCategoryStages(metadata);
+		return resolveCategoryStagesWithRepeatable(metadata);
 	}
 
 	private async searchInstances(
@@ -106,6 +106,8 @@ export class InstanceFileApi {
 		stage: Stage;
 		id: string;
 	}, data: string): Promise<void> {
+		const stageDir = PathBuilder.instance.stageDir(this.workspaceId, this.categoryId, ref.stage);
+		await this.crudApi.createDirectory(stageDir);
 		const path = PathBuilder.instance.document(this.workspaceId, this.categoryId, ref.stage, ref.id);
 		const fileApi = new MarkdownFileApi(this.crudApi);
 		await fileApi.write(path, data);
@@ -135,6 +137,8 @@ export class InstanceFileApi {
 		if (data === null) {
 			throw new Error(`Instance ${ref.id} not found in stage ${from}`);
 		}
+		const stageDir = PathBuilder.instance.stageDir(this.workspaceId, this.categoryId, to);
+		await this.crudApi.createDirectory(stageDir);
 		await fileApi.write(toPath, data);
 		await fileApi.delete(fromPath);
 	}

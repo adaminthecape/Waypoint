@@ -19,6 +19,13 @@ import WorkspacesSettingsSection from '@/components/settings/sections/Workspaces
 import AiIntegrationsSettingsSection from '@/components/settings/sections/AiIntegrationsSettingsSection.vue';
 import SpeechSettingsSection from '@/components/settings/sections/SpeechSettingsSection.vue';
 import NotificationsSettingsSection from '@/components/settings/sections/NotificationsSettingsSection.vue';
+import CelebrationSettingsSection from '@/components/settings/sections/CelebrationSettingsSection.vue';
+import {
+	loadCelebrationSettings,
+	triggerCelebration,
+	updateCelebrationSettings,
+	useCelebrationState,
+} from '@/services/celebration.js';
 import ThemeSettingsSection from '@/components/settings/sections/ThemeSettingsSection.vue';
 import AdvancedSettingsSection from '@/components/settings/sections/AdvancedSettingsSection.vue';
 import SettingsFileSection from '@/components/settings/sections/SettingsFileSection.vue';
@@ -98,6 +105,8 @@ const {
 	setFireWhenClosed,
 } = useNotificationState();
 
+const { celebrationSettings } = useCelebrationState();
+
 const {
 	presets,
 	resolvedTheme,
@@ -125,6 +134,7 @@ onMounted(() => {
 	void load.then(() => refreshIntegrationSecrets());
 	void loadSttSettings();
 	void loadNotificationSettings();
+	void loadCelebrationSettings();
 });
 
 function handleSelectCategory(categoryId: string): void {
@@ -334,15 +344,21 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 				@toggle-test-record="handleToggleSttRecord"
 			/>
 
-			<NotificationsSettingsSection
-				v-else-if="activeCategory === 'notifications'"
-				:enabled="notificationState.enabled"
-				:fire-when-closed="notificationState.fireWhenClosed"
-				:loading="notificationState.loading"
-				:error="notificationState.error"
-				@toggle-enabled="setNotificationsEnabled"
-				@toggle-fire-when-closed="setFireWhenClosed"
-			/>
+			<template v-else-if="activeCategory === 'notifications'">
+				<NotificationsSettingsSection
+					:enabled="notificationState.enabled"
+					:fire-when-closed="notificationState.fireWhenClosed"
+					:loading="notificationState.loading"
+					:error="notificationState.error"
+					@toggle-enabled="setNotificationsEnabled"
+					@toggle-fire-when-closed="setFireWhenClosed"
+				/>
+				<CelebrationSettingsSection
+					:settings="celebrationSettings"
+					@update="updateCelebrationSettings"
+					@test="triggerCelebration('Test win!')"
+				/>
+			</template>
 
 			<ThemeSettingsSection
 				v-else-if="activeCategory === 'theme'"

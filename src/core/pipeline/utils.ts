@@ -3,6 +3,7 @@ import { PipelineError } from '../utils/errors.js';
 // Stages
 
 export const DEFAULT_STAGES = ['pending', 'active', 'paused', 'completed', 'archived'] as const;
+export const REPEATABLE_STAGE = 'repeatable' as const;
 export const STAGES = DEFAULT_STAGES;
 export type DefaultStage = (typeof DEFAULT_STAGES)[number];
 export type Stage = string;
@@ -41,6 +42,15 @@ export function resolveCategoryStages(metadata?: { stages?: readonly string[] } 
 }
 
 /**
+ * Resolves the ordered stages for a category including the permanent `repeatable` virtual stage
+ * at the far right (without duplicating it if already present).
+ */
+export function resolveCategoryStagesWithRepeatable(metadata?: { stages?: readonly string[] } | null): readonly Stage[] {
+	const base = resolveCategoryStages(metadata);
+	return base.includes(REPEATABLE_STAGE) ? base : [...base, REPEATABLE_STAGE];
+}
+
+/**
  * Resolves the allowed target stages from `from` within a category.
  * Uses explicit `transitions` when configured; otherwise uses `DEFAULT_TRANSITIONS` for the default stage list,
  * or allows moving to any other configured stage for custom stage lists.
@@ -50,11 +60,22 @@ export function resolveAllowedTransitions(
 	from: Stage,
 	transitions?: Readonly<Record<string, readonly string[]>>,
 ): readonly Stage[] {
+	const baseStages = stages.filter((stage) => stage !== REPEATABLE_STAGE);
+	if (from === REPEATABLE_STAGE) {
+		if (isDefaultStageList(baseStages)) {
+			return ['active', 'paused', 'archived'];
+		}
+		return baseStages;
+	}
 	if (transitions) {
 		return transitions[from] ?? [];
 	}
-	if (isDefaultStageList(stages)) {
-		return DEFAULT_TRANSITIONS[from as DefaultStage] ?? [];
+	if (isDefaultStageList(baseStages)) {
+		const defaults = DEFAULT_TRANSITIONS[from as DefaultStage] ?? [];
+		if (stages.includes(REPEATABLE_STAGE) && from !== 'completed' && from !== 'archived') {
+			return [...defaults, REPEATABLE_STAGE];
+		}
+		return defaults;
 	}
 	return stages.filter((stage) => stage !== from);
 }

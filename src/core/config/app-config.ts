@@ -101,6 +101,12 @@ const notificationsConfigSchema = z.strictObject({
 	fire_when_closed: z.boolean().optional(),
 });
 
+const celebrationConfigSchema = z.strictObject({
+	confetti: z.boolean().optional(),
+	chime: z.boolean().optional(),
+	voice: z.boolean().optional(),
+});
+
 const sharedFields = {
 	workspaces: z.record(z.string(), workspaceConfigSchema),
 	selected_workspace: z.string().trim().optional(),
@@ -119,6 +125,7 @@ const sharedFields = {
 	theme: themeConfigSchema.optional(),
 	saved_themes: z.record(z.string(), savedThemeSchema).optional(),
 	notifications: notificationsConfigSchema.optional(),
+	celebration: celebrationConfigSchema.optional(),
 	// Reserved by the proposal for default times and sounds; unused in v1.
 	defaults: z.unknown().optional(),
 };
@@ -145,6 +152,11 @@ export interface VoiceSettings {
 export interface NotificationSettings {
 	enabled: boolean;
 	fireWhenClosed: boolean;
+}
+export interface CelebrationSettings {
+	confetti: boolean;
+	chime: boolean;
+	voice: boolean;
 }
 export type LocalWorkspaceConfig = z.infer<typeof localWorkspaceConfigSchema>;
 export type CloudWorkspaceConfig = z.infer<typeof cloudWorkspaceConfigSchema>;
@@ -352,6 +364,23 @@ export class AppNotificationSettings {
 		return {
 			...config,
 			notifications: { ...config.notifications, fire_when_closed },
+		};
+	}
+}
+
+export class AppCelebrationSettings {
+	static settingsOf(config: AppConfig): CelebrationSettings {
+		return {
+			confetti: config.celebration?.confetti ?? true,
+			chime: config.celebration?.chime ?? false,
+			voice: config.celebration?.voice ?? false,
+		};
+	}
+
+	static update(config: AppConfig, patch: Partial<CelebrationSettings>): AppConfig {
+		return {
+			...config,
+			celebration: { ...config.celebration, ...patch },
 		};
 	}
 }

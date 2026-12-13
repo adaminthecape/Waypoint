@@ -5,6 +5,8 @@ export type ActiveView =
 	| 'dashboard'
 	| 'category-overview'
 	| 'task-overview'
+	| 'daily-buckets'
+	| 'completed-today'
 	| 'focus'
 	| 'voice-test'
 	| 'settings'

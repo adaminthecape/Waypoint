@@ -1,15 +1,25 @@
 import {
+	AppCelebrationSettings,
 	AppConfigStore,
 	AppNotificationSettings,
 	AppSettings,
 	AppVoiceSettings,
 	type AppConfig,
+	type CelebrationSettings,
 	type NotificationSettings,
 	type VoiceSettings,
 	type WorkspaceConfig,
 } from '../config/app-config.js';
 import type { WorkspaceRegistry } from '../config/workspace-config.js';
+import type {
+	CompletedTodayReport,
+	DailyBucketsState,
+	SparkEntry,
+} from '../domain/CadenceService.js';
+import { todayDateString } from '../domain/CadenceService.js';
+import type { EnergyBucket, SparksFile } from '../file-api/WorkspaceFileApi.js';
 import { transitionInstance, type TransitionResult } from '../pipeline/transitions.js';
+import { REPEATABLE_STAGE } from '../pipeline/utils.js';
 import { AgentOrchestrator } from '../llm/orchestrator.js';
 import { AiQueue, type AiQueueFailure } from '../llm/ai-queue.js';
 import type { AiQueueEntry, AiQueueJob } from '../llm/ai-queue-schema.js';
@@ -330,6 +340,8 @@ export interface PipelineService {
 	getNotificationSettings(): Promise<NotificationSettings>;
 	setNotificationsEnabled(enabled: boolean): Promise<void>;
 	setFireRemindersWhenClosed(fireWhenClosed: boolean): Promise<void>;
+	getCelebrationSettings(): Promise<CelebrationSettings>;
+	updateCelebrationSettings(patch: Partial<CelebrationSettings>): Promise<CelebrationSettings>;
 	setSttModel(model: string): Promise<void>;
 	listSttModels(): Promise<SttModelInfo[]>;
 	transcribeAudio(samples: Float32Array, options?: SttTranscribeOptions): Promise<string>;
@@ -350,6 +362,40 @@ export interface PipelineService {
 	hasSecret(name: string): Promise<boolean>;
 	setSecret(name: string, value: string): Promise<void>;
 	deleteSecret(name: string): Promise<void>;
+
+	// Cadence features (Repeatable, Sparks, Daily Buckets, Completed Today)
+	logInstanceRepeat(input: {
+		workspaceId?: string;
+		category: string;
+		stage: Stage;
+		id: string;
+	}): Promise<{ repeatNumber: number; completedItems: string[]; timestamp: string; detail: InstanceDetail }>;
+	getSparks(workspaceId?: string): Promise<SparkEntry[]>;
+	isSpark(input: { workspaceId?: string; category: string; id: string }): Promise<boolean>;
+	addToSparks(input: { workspaceId?: string; category: string; id: string }): Promise<SparksFile>;
+	removeFromSparks(input: { workspaceId?: string; category: string; id: string }): Promise<SparksFile>;
+	completeSpark(input: {
+		workspaceId?: string;
+		category: string;
+		stage: Stage;
+		id: string;
+	}): Promise<{ kind: 'repeat' | 'completed'; repeatNumber?: number }>;
+	getDailyBuckets(input?: { workspaceId?: string; date?: string }): Promise<DailyBucketsState>;
+	addToDailyBucket(input: {
+		workspaceId?: string;
+		date?: string;
+		bucket: EnergyBucket;
+		category: string;
+		id: string;
+	}): Promise<void>;
+	removeFromDailyBucket(input: {
+		workspaceId?: string;
+		date?: string;
+		category: string;
+		id: string;
+	}): Promise<void>;
+	carryOverPreviousDayBuckets(input?: { workspaceId?: string; date?: string }): Promise<number>;
+	getCompletedToday(input?: { workspaceId?: string; date?: string }): Promise<CompletedTodayReport>;
 }
 
 function requireText(value: string, label: string): string {
@@ -953,6 +999,15 @@ export function createPipelineService({
 			await config.update((app) => AppNotificationSettings.setFireWhenClosed(app, fireWhenClosed));
 		},
 
+		async getCelebrationSettings() {
+			return AppCelebrationSettings.settingsOf(await config.get());
+		},
+
+		async updateCelebrationSettings(patch) {
+			const updated = await config.update((app) => AppCelebrationSettings.update(app, patch));
+			return AppCelebrationSettings.settingsOf(updated);
+		},
+
 		async setSttModel(model) {
 			await config.update((app) => AppVoiceSettings.setSttModel(app, model));
 		},
@@ -1058,6 +1113,89 @@ export function createPipelineService({
 
 		async deleteSecret(name) {
 			await credentials?.delete?.(name);
+		},
+
+		async logInstanceRepeat(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			const result = await app.instances().logInstanceRepeat(wid, input.category, input.stage, input.id);
+			const doc = await app.instances().getInstanceDocument(wid, input.category, input.stage, input.id);
+			return {
+				...result,
+				detail: toInstanceDetail(input.id, input.stage, doc),
+			};
+		},
+
+		async getSparks(workspaceId) {
+			const wid = workspaceId ?? (await this.wid());
+			return app.cadence().getSparks(wid);
+		},
+
+		async isSpark(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			return app.cadence().isSpark(wid, input.category, input.id);
+		},
+
+		async addToSparks(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			return app.cadence().addToSparks(wid, input.category, input.id);
+		},
+
+		async removeFromSparks(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			return app.cadence().removeFromSparks(wid, input.category, input.id);
+		},
+
+		async completeSpark(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			if (input.stage === REPEATABLE_STAGE) {
+				const res = await app.instances().logInstanceRepeat(wid, input.category, input.stage, input.id);
+				return { kind: 'repeat', repeatNumber: res.repeatNumber };
+			}
+			await app.instances().moveInstance(
+				wid,
+				{ id: input.id, category: input.category, stage: input.stage },
+				'completed',
+			);
+			await app.appendToAuditLog(wid, {
+				category: input.category,
+				stage: 'completed',
+				id: input.id,
+				notes: 'spark win',
+			});
+			await app.cadence().removeFromSparks(wid, input.category, input.id);
+			return { kind: 'completed' };
+		},
+
+		async getDailyBuckets(input = {}) {
+			const wid = input.workspaceId ?? (await this.wid());
+			return app.cadence().getDailyBuckets(wid, input.date ?? todayDateString());
+		},
+
+		async addToDailyBucket(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			await app.cadence().addToDailyBucket(wid, input.date ?? todayDateString(), input.bucket, input.category, input.id);
+		},
+
+		async removeFromDailyBucket(input) {
+			assertCategoryName(input.category);
+			const wid = input.workspaceId ?? (await this.wid());
+			await app.cadence().removeFromDailyBucket(wid, input.date ?? todayDateString(), input.category, input.id);
+		},
+
+		async carryOverPreviousDayBuckets(input = {}) {
+			const wid = input.workspaceId ?? (await this.wid());
+			return app.cadence().carryOverPreviousDayBuckets(wid, input.date ?? todayDateString());
+		},
+
+		async getCompletedToday(input = {}) {
+			const wid = input.workspaceId ?? (await this.wid());
+			return app.cadence().getCompletedToday(wid, input.date ?? todayDateString());
 		},
 	};
 }

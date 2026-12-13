@@ -1,7 +1,8 @@
-import type { AppConfig, NotificationSettings } from '../config/app-config.js';
+import type { AppConfig, CelebrationSettings, NotificationSettings } from '../config/app-config.js';
 import type { CategoryOverviewData, WorkspaceDashboardData } from '../../types.js';
 import type { Reminder } from '../domain/ReminderService.js';
 import type { CategoryMetadata } from '../file-api/CategoryFileApi.js';
+import type { EnergyBucket } from '../file-api/WorkspaceFileApi.js';
 import type { StageAgent } from '../llm/agent-document.js';
 import type { AiQueueEntry, AiQueueJob } from '../llm/ai-queue-schema.js';
 import type { AiQueueFailure } from '../llm/ai-queue.js';
@@ -663,6 +664,16 @@ export class CachedPipelineService implements PipelineService {
 		this.invalidatePrefix('app:');
 	}
 
+	async getCelebrationSettings(): Promise<CelebrationSettings> {
+		return this.inner.getCelebrationSettings();
+	}
+
+	async updateCelebrationSettings(patch: Partial<CelebrationSettings>): Promise<CelebrationSettings> {
+		const updated = await this.inner.updateCelebrationSettings(patch);
+		this.invalidatePrefix('app:');
+		return updated;
+	}
+
 	async setSttModel(model: string): Promise<void> {
 		await this.inner.setSttModel(model);
 		this.invalidatePrefix('app:');
@@ -729,5 +740,85 @@ export class CachedPipelineService implements PipelineService {
 
 	async deleteSecret(name: string): Promise<void> {
 		await this.inner.deleteSecret(name);
+	}
+
+	async logInstanceRepeat(input: {
+		workspaceId?: string;
+		category: string;
+		stage: Stage;
+		id: string;
+	}) {
+		const wid = await this.resolveWid(input.workspaceId);
+		const result = await this.inner.logInstanceRepeat({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:`);
+		return result;
+	}
+
+	async getSparks(workspaceId?: string) {
+		const wid = await this.resolveWid(workspaceId);
+		return this.inner.getSparks(wid);
+	}
+
+	async isSpark(input: { workspaceId?: string; category: string; id: string }) {
+		const wid = await this.resolveWid(input.workspaceId);
+		return this.inner.isSpark({ ...input, workspaceId: wid });
+	}
+
+	async addToSparks(input: { workspaceId?: string; category: string; id: string }) {
+		const wid = await this.resolveWid(input.workspaceId);
+		return this.inner.addToSparks({ ...input, workspaceId: wid });
+	}
+
+	async removeFromSparks(input: { workspaceId?: string; category: string; id: string }) {
+		const wid = await this.resolveWid(input.workspaceId);
+		return this.inner.removeFromSparks({ ...input, workspaceId: wid });
+	}
+
+	async completeSpark(input: {
+		workspaceId?: string;
+		category: string;
+		stage: Stage;
+		id: string;
+	}) {
+		const wid = await this.resolveWid(input.workspaceId);
+		const result = await this.inner.completeSpark({ ...input, workspaceId: wid });
+		this.invalidatePrefix(`ws:${wid}:`);
+		return result;
+	}
+
+	async getDailyBuckets(input?: { workspaceId?: string; date?: string }) {
+		const wid = await this.resolveWid(input?.workspaceId);
+		return this.inner.getDailyBuckets({ ...input, workspaceId: wid });
+	}
+
+	async addToDailyBucket(input: {
+		workspaceId?: string;
+		date?: string;
+		bucket: EnergyBucket;
+		category: string;
+		id: string;
+	}) {
+		const wid = await this.resolveWid(input.workspaceId);
+		await this.inner.addToDailyBucket({ ...input, workspaceId: wid });
+	}
+
+	async removeFromDailyBucket(input: {
+		workspaceId?: string;
+		date?: string;
+		category: string;
+		id: string;
+	}) {
+		const wid = await this.resolveWid(input.workspaceId);
+		await this.inner.removeFromDailyBucket({ ...input, workspaceId: wid });
+	}
+
+	async carryOverPreviousDayBuckets(input?: { workspaceId?: string; date?: string }) {
+		const wid = await this.resolveWid(input?.workspaceId);
+		return this.inner.carryOverPreviousDayBuckets({ ...input, workspaceId: wid });
+	}
+
+	async getCompletedToday(input?: { workspaceId?: string; date?: string }) {
+		const wid = await this.resolveWid(input?.workspaceId);
+		return this.inner.getCompletedToday({ ...input, workspaceId: wid });
 	}
 }

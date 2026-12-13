@@ -1,11 +1,49 @@
+import z from "zod";
 import { PathBuilder } from "../../paths.js";
 import { DataAccessLayer } from "../../types.js";
 import { parseJson } from "../utils/json.js";
 import { localTimestamp } from "../utils/time.js";
+import { JsonFileApi } from "./FileTypeApis.js";
 import { CategoryFileApi, CategoryProvisioningApi } from "./CategoryFileApi.js";
 import { InstanceFileApi } from "./InstanceFileApi.js";
 import { assertCategoryName, Stage } from "../pipeline/utils.js";
 import { CategoryDocuments, AuditEntry, AuditRecord } from "../pipeline/types.js";
+
+export const sparkItemSchema = z.strictObject({
+	category: z.string().min(1),
+	id: z.string().min(1),
+	addedAt: z.string().min(1),
+});
+
+export const sparksFileSchema = z.strictObject({
+	items: z.array(sparkItemSchema),
+});
+
+export type SparkItem = z.infer<typeof sparkItemSchema>;
+export type SparksFile = z.infer<typeof sparksFileSchema>;
+
+export const energyBucketSchema = z.enum(['high', 'medium', 'low']);
+export type EnergyBucket = z.infer<typeof energyBucketSchema>;
+
+export const dailyBucketTaskRefSchema = z.strictObject({
+	category: z.string().min(1),
+	id: z.string().min(1),
+	addedAt: z.string().min(1),
+});
+
+export const dailyBucketsDaySchema = z.strictObject({
+	high: z.array(dailyBucketTaskRefSchema),
+	medium: z.array(dailyBucketTaskRefSchema),
+	low: z.array(dailyBucketTaskRefSchema),
+});
+
+export const dailyBucketsFileSchema = z.strictObject({
+	days: z.record(z.string(), dailyBucketsDaySchema),
+});
+
+export type DailyBucketTaskRef = z.infer<typeof dailyBucketTaskRefSchema>;
+export type DailyBucketsDay = z.infer<typeof dailyBucketsDaySchema>;
+export type DailyBucketsFile = z.infer<typeof dailyBucketsFileSchema>;
 
 /**
  * Provides file-level access to the contents of a workspace, including workspace-level directories, audit logs, and access to category and instance APIs for managing category-specific and instance-specific files.
@@ -26,6 +64,8 @@ export class WorkspaceFileApi {
 	async deleteWorkspaceData(): Promise<void> {
 		await this.crudApi.deleteDirectory(PathBuilder.workspace.categories(this.workspaceId));
 		await this.crudApi.deleteText(PathBuilder.workspace.audit(this.workspaceId));
+		await this.crudApi.deleteJson(PathBuilder.workspace.sparks(this.workspaceId));
+		await this.crudApi.deleteJson(PathBuilder.workspace.dailyBuckets(this.workspaceId));
 	}
 	async listCategories(): Promise<string[]> {
 		const list = await this.crudApi.listDirectory(PathBuilder.workspace.categories(this.workspaceId));
@@ -67,6 +107,22 @@ export class WorkspaceFileApi {
 			.split('\n')
 			.filter(Boolean)
 			.map((line) => parseJson(line, 'audit log entry') as AuditRecord);
+	}
+	async readSparks(): Promise<SparksFile> {
+		const api = new JsonFileApi<SparksFile>(this.crudApi, sparksFileSchema);
+		return (await api.read(PathBuilder.workspace.sparks(this.workspaceId))) ?? { items: [] };
+	}
+	async writeSparks(sparks: SparksFile): Promise<void> {
+		const api = new JsonFileApi<SparksFile>(this.crudApi, sparksFileSchema);
+		await api.write(PathBuilder.workspace.sparks(this.workspaceId), sparks);
+	}
+	async readDailyBuckets(): Promise<DailyBucketsFile> {
+		const api = new JsonFileApi<DailyBucketsFile>(this.crudApi, dailyBucketsFileSchema);
+		return (await api.read(PathBuilder.workspace.dailyBuckets(this.workspaceId))) ?? { days: {} };
+	}
+	async writeDailyBuckets(store: DailyBucketsFile): Promise<void> {
+		const api = new JsonFileApi<DailyBucketsFile>(this.crudApi, dailyBucketsFileSchema);
+		await api.write(PathBuilder.workspace.dailyBuckets(this.workspaceId), store);
 	}
 
 	// Category-level

@@ -3,7 +3,7 @@ import { ChatHistoryTurn, chatFileSchema, ChatHistoryToolCall } from "../pipelin
 import { ID_QUERY_PATTERN, appendLinesToSection, addContentSection, promoteSectionHeadings, INSTANCE_ID_PATTERN, type NoteEntry } from "../pipeline/instances/document-helpers.js";
 import { InstanceDocument } from "../pipeline/instances/instance-document.js";
 import { InstanceSummary, InstanceFile } from "../pipeline/instances/types.js";
-import { resolveAllowedTransitions, resolveCategoryStages, Stage } from "../pipeline/utils.js";
+import { resolveAllowedTransitions, resolveCategoryStagesWithRepeatable, REPEATABLE_STAGE, Stage } from "../pipeline/utils.js";
 import { formatZodIssues, PipelineError } from "../utils/errors.js";
 import { localTimestamp } from "../utils/time.js";
 
@@ -177,6 +177,36 @@ export class InstanceService {
 		await this.adm.instance(wid, cid).updateInstance({ stage, id }, doc.getText());
 	}
 
+	/**
+	 * Logs a repeat completion on a repeatable instance: appends an enumerated `repeat [N]: completed`
+	 * entry to `## Timeline`, records any checked checklist items under the entry, resets checklist items
+	 * to unchecked, and appends an audit log entry.
+	 */
+	async logInstanceRepeat(
+		wid: string,
+		cid: string,
+		stage: Stage,
+		id: string,
+		now: Date = new Date(),
+	): Promise<{ repeatNumber: number; completedItems: string[]; timestamp: string }> {
+		if (stage !== REPEATABLE_STAGE) {
+			throw new PipelineError(
+				`Instance "${id}" is in stage "${stage}", not "${REPEATABLE_STAGE}".`,
+				'invalid',
+			);
+		}
+		const doc = await this.getInstanceDocument(wid, cid, stage, id);
+		const result = doc.logRepeat(now);
+		await this.adm.instance(wid, cid).updateInstance({ stage, id }, doc.getText());
+		await this.adm.workspace(wid).appendAudit({
+			category: cid,
+			stage,
+			id,
+			notes: `repeat [${result.repeatNumber}]: completed`,
+		});
+		return result;
+	}
+
 	// Instance reminders (stored in the category's reminders file)
 
 	// Instance transitions
@@ -187,7 +217,7 @@ export class InstanceService {
 	async moveInstance(wid: string, ref: InstanceFile, to: Stage): Promise<InstanceFile> {
 		const from = ref.stage;
 		const categoryMeta = await this.adm.category(wid, ref.category).loadMetadata();
-		const stages = resolveCategoryStages(categoryMeta);
+		const stages = resolveCategoryStagesWithRepeatable(categoryMeta);
 		if (!stages.includes(to)) {
 			throw new PipelineError(
 				`Cannot move ${ref.id} from ${from} to ${to}. Unknown stage "${to}" for category "${ref.category}". Allowed stages: ${stages.join(', ')}.`,
@@ -195,7 +225,7 @@ export class InstanceService {
 			);
 		}
 		const allowed = resolveAllowedTransitions(stages, from, categoryMeta?.transitions);
-		if (!allowed.includes(to)) {
+		if (to !== REPEATABLE_STAGE && !allowed.includes(to)) {
 			const reason =
 				allowed.length === 0
 					? `${from} is a terminal stage`
@@ -239,7 +269,7 @@ export class InstanceService {
 					stages = [options.stage];
 				} else {
 					const categoryMeta = await this.adm.category(wid, category).loadMetadata();
-					stages = resolveCategoryStages(categoryMeta);
+					stages = resolveCategoryStagesWithRepeatable(categoryMeta);
 				}
 				const perStage = await Promise.all(
 					stages.map(async (stage) => {

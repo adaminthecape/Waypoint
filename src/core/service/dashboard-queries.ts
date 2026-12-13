@@ -4,7 +4,7 @@ import type { CategoryMetadata } from '../file-api/CategoryFileApi.js';
 import { INSTANCE_ID_PATTERN } from '../pipeline/instances/document-helpers.js';
 import { InstanceDocument } from '../pipeline/instances/instance-document.js';
 import type { InstanceListing } from '../pipeline/instances/types.js';
-import { assertCategoryName, resolveCategoryStages } from '../pipeline/utils.js';
+import { assertCategoryName, resolveCategoryStagesWithRepeatable } from '../pipeline/utils.js';
 
 async function readCategoryInstances(
 	app: App,
@@ -12,7 +12,7 @@ async function readCategoryInstances(
 	cid: string,
 	metadata: CategoryMetadata | null,
 ): Promise<InstanceListing[]> {
-	const stages = resolveCategoryStages(metadata);
+	const stages = resolveCategoryStagesWithRepeatable(metadata);
 	const instanceApi = app.data().instance(wid, cid);
 	const [stageEntries, queueFile] = await Promise.all([
 		Promise.all(
