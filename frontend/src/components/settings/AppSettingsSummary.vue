@@ -1,5 +1,7 @@
 <script setup lang="ts">
 import type { AppConfig } from '@core/config/app-config.js';
+import UiCard from '@/components/ui/UiCard.vue';
+import UiHeading from '@/components/ui/UiHeading.vue';
 
 defineProps<{
 	settings: AppConfig | null;
@@ -7,8 +9,8 @@ defineProps<{
 </script>
 
 <template>
-	<section class="settings-summary" aria-labelledby="settings-summary-heading">
-		<h2 id="settings-summary-heading">App Settings File</h2>
+	<UiCard padding="md" class="settings-summary" aria-labelledby="settings-summary-heading">
+		<UiHeading id="settings-summary-heading" :level="2">App Settings File</UiHeading>
 
 		<p v-if="!settings" class="empty-note">
 			No <code>data/settings.json</code> file found yet. Adding a workspace will create it.
@@ -38,24 +40,26 @@ defineProps<{
 				</div>
 			</dl>
 		</div>
-	</section>
+	</UiCard>
 </template>
 
 <style scoped>
 .settings-summary {
 	display: flex;
 	flex-direction: column;
-	gap: 0.75rem;
-	padding: 1rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	text-align: left;
+	gap: var(--space-md);
 	min-width: 0;
 }
 
-.settings-summary h2 {
-	margin: 0;
-	font-size: 1.1rem;
+.summary-grid code {
+	display: inline-block;
+	padding: 0.15rem 0.45rem;
+	border: 1px solid var(--border);
+	border-radius: var(--radius-sm);
+	background: var(--bg);
+	font-family: var(--mono);
+	font-size: 0.84rem;
+	color: var(--text-h);
 }
 
 .empty-note {

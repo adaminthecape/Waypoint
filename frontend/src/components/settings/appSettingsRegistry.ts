@@ -9,8 +9,7 @@ export type AppSettingsCategoryId =
 	| 'speech'
 	| 'notifications'
 	| 'theme'
-	| 'advanced'
-	| 'config';
+	| 'advanced';
 
 /** Top-level categories for the App Settings navigation container. */
 export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
@@ -52,16 +51,9 @@ export const APP_SETTINGS_CATEGORIES: readonly CategorizedNavItem[] = [
 	{
 		id: 'advanced',
 		label: 'Advanced',
-		description: 'Experimental and diagnostic tools for local models and runtime testing.',
+		description: 'Experimental tools, diagnostics, and settings.json inspection.',
 		icon: 'assistant',
-		keywords: ['advanced', 'experimental', 'voice', 'tts', 'kokoro', 'test', 'diagnostics'],
-	},
-	{
-		id: 'config',
-		label: 'Settings File',
-		description: 'Inspect the resolved settings.json summary and raw configuration.',
-		icon: 'file',
-		keywords: ['settings.json', 'config', 'raw', 'json', 'debug', 'summary'],
+		keywords: ['advanced', 'experimental', 'voice', 'tts', 'kokoro', 'test', 'diagnostics', 'settings.json', 'config', 'raw', 'json', 'summary'],
 	},
 ];
 
@@ -167,10 +159,10 @@ export const APP_SETTINGS_SEARCH_ITEMS: readonly CategorizedSearchItem[] = [
 	},
 	{
 		id: 'settings-summary',
-		categoryId: 'config',
+		categoryId: 'advanced',
 		label: 'App Settings File',
 		description: 'View current settings summary.',
-		keywords: ['settings', 'file', 'summary', 'inspect'],
+		keywords: ['settings', 'file', 'summary', 'inspect', 'settings.json', 'raw', 'json'],
 	},
 ];
 
@@ -188,7 +180,7 @@ export function getAppSettingsCategories(
 		if (options.enabledCategories && !options.enabledCategories.includes(cat.id as AppSettingsCategoryId)) {
 			return false;
 		}
-		return options.isTauri || cat.id !== 'config';
+		return true;
 	}).map(
 		(cat) => {
 			if (cat.id === 'workspaces' && !options.canOpenFolder) {
@@ -219,7 +211,7 @@ export function getAppSettingsSearchItems(
 		) {
 			return false;
 		}
-		if (!options.isTauri && item.categoryId === 'config') {
+		if (!options.isTauri && item.id === 'settings-summary') {
 			return false;
 		}
 		if (!options.canOpenFolder && item.id === 'notifications-fire-when-closed') {

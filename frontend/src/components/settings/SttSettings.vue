@@ -5,6 +5,8 @@ import { isAndroidPlatform } from '@/services/nativeStt.js';
 import { canOpenLocalFolder, isTauriRuntime } from '@/services/platform.js';
 import ErrorBanner from '@/components/common/ErrorBanner.vue';
 import UiButton from '@/components/ui/UiButton.vue';
+import UiCard from '@/components/ui/UiCard.vue';
+import UiHeading from '@/components/ui/UiHeading.vue';
 
 const props = withDefaults(
 	defineProps<{
@@ -53,12 +55,12 @@ function handleModelChange(event: Event): void {
 </script>
 
 <template>
-	<section class="stt-card" aria-labelledby="stt-settings-heading">
+	<UiCard padding="md" class="stt-card" aria-labelledby="stt-settings-heading">
 		<div class="stt-header">
 			<div>
-				<h2 id="stt-settings-heading">
+				<UiHeading id="stt-settings-heading" :level="2">
 					{{ props.isAndroid ? 'Speech-to-Text (Android)' : 'Speech-to-Text (Whisper)' }}
-				</h2>
+				</UiHeading>
 				<p v-if="props.isAndroid" class="subtitle">
 					Uses Android's built-in SpeechRecognizer for voice dictation. Enable speech features and test microphone input.
 				</p>
@@ -142,18 +144,14 @@ function handleModelChange(event: Event): void {
 				“{{ props.lastTranscript }}”
 			</span>
 		</div>
-	</section>
+	</UiCard>
 </template>
 
 <style scoped>
 .stt-card {
 	display: flex;
 	flex-direction: column;
-	gap: 0.85rem;
-	padding: 1rem;
-	border: 1px solid var(--border);
-	border-radius: var(--radius-md);
-	text-align: left;
+	gap: var(--space-md);
 	min-width: 0;
 }
 

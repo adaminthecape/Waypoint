@@ -1,7 +1,19 @@
 <script setup lang="ts">
+import type { AppConfig } from '@core/config/app-config.js';
+import SettingsFileSection from '@/components/settings/sections/SettingsFileSection.vue';
 import UiButton from '@/components/ui/UiButton.vue';
 import UiCard from '@/components/ui/UiCard.vue';
 import UiHeading from '@/components/ui/UiHeading.vue';
+
+withDefaults(
+	defineProps<{
+		settings: AppConfig | null;
+		isTauri?: boolean;
+	}>(),
+	{
+		isTauri: false,
+	},
+);
 
 const emit = defineEmits<{
 	openVoiceTest: [];
@@ -9,7 +21,8 @@ const emit = defineEmits<{
 </script>
 
 <template>
-	<UiCard padding="md" class="advanced-section">
+	<div class="advanced-tab">
+		<UiCard padding="md" class="advanced-section">
 		<UiHeading
 			:level="2"
 			subtitle="Experimental and diagnostic tools that run locally in your browser."
@@ -34,10 +47,19 @@ const emit = defineEmits<{
 				Open Voice Test
 			</UiButton>
 		</div>
-	</UiCard>
+		</UiCard>
+
+		<SettingsFileSection v-if="isTauri" :settings="settings" />
+	</div>
 </template>
 
 <style scoped>
+.advanced-tab {
+	display: flex;
+	flex-direction: column;
+	gap: var(--space-md);
+}
+
 .advanced-section {
 	display: flex;
 	flex-direction: column;

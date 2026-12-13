@@ -76,18 +76,16 @@ describe('filterCategorizedSearch', () => {
 	});
 
 	it('excludes Settings File and tray notifications in web mode', () => {
-		const webCategories = getAppSettingsCategories({ isTauri: false, canOpenFolder: false });
 		const webItems = getAppSettingsSearchItems({ isTauri: false, canOpenFolder: false });
 
-		expect(webCategories.some((c) => c.id === 'config')).toBe(false);
-		expect(webItems.some((i) => i.categoryId === 'config')).toBe(false);
+		expect(webItems.some((i) => i.id === 'settings-summary')).toBe(false);
 		expect(webItems.some((i) => i.id === 'notifications-fire-when-closed')).toBe(false);
 
 		const desktopCategories = getAppSettingsCategories({ isTauri: true, canOpenFolder: true });
 		const desktopItems = getAppSettingsSearchItems({ isTauri: true, canOpenFolder: true });
 
-		expect(desktopCategories.some((c) => c.id === 'config')).toBe(true);
-		expect(desktopItems.some((i) => i.categoryId === 'config')).toBe(true);
+		expect(desktopCategories.some((c) => c.id === 'advanced')).toBe(true);
+		expect(desktopItems.some((i) => i.id === 'settings-summary' && i.categoryId === 'advanced')).toBe(true);
 		expect(desktopItems.some((i) => i.id === 'notifications-fire-when-closed')).toBe(true);
 	});
 });

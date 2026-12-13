@@ -28,7 +28,6 @@ import {
 } from '@/services/celebration.js';
 import ThemeSettingsSection from '@/components/settings/sections/ThemeSettingsSection.vue';
 import AdvancedSettingsSection from '@/components/settings/sections/AdvancedSettingsSection.vue';
-import SettingsFileSection from '@/components/settings/sections/SettingsFileSection.vue';
 import {
 	useAppState,
 	type IntegrationPayload,
@@ -409,12 +408,9 @@ const headerActions = computed<PageHeaderAction[]>(() => [
 
 			<AdvancedSettingsSection
 				v-else-if="activeCategory === 'advanced'"
-				@open-voice-test="navigateTo('voice-test')"
-			/>
-
-			<SettingsFileSection
-				v-else-if="isTauri && activeCategory === 'config'"
 				:settings="state.settings"
+				:is-tauri="isTauri"
+				@open-voice-test="navigateTo('voice-test')"
 			/>
 
 			<slot name="extra-sections" :active-category="activeCategory" />
