@@ -78,6 +78,7 @@ withDefaults(
 
 <style scoped>
 .ui-page-header {
+	container-type: inline-size;
 	display: flex;
 	align-items: center;
 	justify-content: space-between;
@@ -153,11 +154,13 @@ withDefaults(
 	display: none;
 }
 
-@media (max-width: 640px) {
+@media (max-width: 800px) {
 	.ui-page-header {
 		gap: var(--space-sm);
 	}
+}
 
+@container (max-width: 800px) {
 	.header-actions {
 		gap: var(--space-xs);
 	}
